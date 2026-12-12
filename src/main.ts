@@ -13,6 +13,8 @@ type Particle = {
   trail: THREE.Vector3[]
   trailCursor: number
   trailCount: number
+  depth: number
+  hasSplit: boolean
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!
@@ -140,16 +142,18 @@ function updateCamera() {
 }
 updateCamera()
 
-function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24)) {
-  const count = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
+function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0) {
+  const baseCount = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
+  const count = depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : baseCount
   const color = new THREE.Color(selectedColor)
   const group = new THREE.Group()
   scene.add(group)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
-  const trailPositions = new Float32Array(count * 4 * 3)
-  const trailColors = new Float32Array(count * 4 * 3)
-  for (let i = 0; i < count * 4; i++) trailPositions[i * 3 + 1] = -10000
+  // 每个粒子保留 4 个轨迹点，并以 3 条线段连续连接，避免点状拖尾断裂。
+  const trailPositions = new Float32Array(count * 3 * 2 * 3)
+  const trailColors = new Float32Array(count * 3 * 2 * 3)
+  for (let i = 0; i < count * 18; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -166,8 +170,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.PointsMaterial({ size: 0.11, vertexColors: true, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
-  const trailCloud = new THREE.Points(trailGeometry, trailMaterial)
+  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false })
+  const trailCloud = new THREE.LineSegments(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   group.add(trailCloud)
 
@@ -197,8 +201,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const speed = 5.5 + power * 3.8
   for (let i = 0; i < count; i++) {
     const d = directions[i]
-    const velocity = d.multiplyScalar(speed * (0.65 + Math.random() * 0.65))
-    particles.push({ position: origin.clone(), velocity, life: 1.8 + Math.random() * 1.25, color: particleColors[i], group, index: i, trail: Array.from({ length: 4 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0 })
+    const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.55 : 1) * (0.65 + Math.random() * 0.65))
+    particles.push({ position: origin.clone(), velocity, life: (depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25), color: particleColors[i], group, index: i, trail: Array.from({ length: 4 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false })
   }
   // 中心闪光
   const flash = new THREE.PointLight(color, 75, 22)
@@ -254,15 +258,28 @@ function animate() {
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
       const fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
 
+      // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
+      if (p.depth === 0 && !p.hasSplit && p.life < 1.15 && p.index % 37 === 0) {
+        p.hasSplit = true
+        burst(p.position.clone(), 1)
+      }
+
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
       colorAttr.setXYZ(p.index, p.color.r * fade, p.color.g * fade, p.color.b * fade)
-      for (let j = 0; j < 4; j++) {
-        const trailIndex = p.index * 4 + j
-        const point = j < p.trailCount ? p.trail[(p.trailCursor - j + 4) % 4] : undefined
-        if (point) trailPositionAttr.setXYZ(trailIndex, point.x, point.y, point.z)
-        else trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
-        const trailFade = fade * (1 - j / 4) * 0.72
-        trailColorAttr.setXYZ(trailIndex, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
+      for (let j = 0; j < 3; j++) {
+        const a = j < p.trailCount ? p.trail[(p.trailCursor - j + 4) % 4] : undefined
+        const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + 4) % 4] : undefined
+        const vertex = p.index * 6 + j * 2
+        const valid = Boolean(a && b)
+        if (valid) {
+          trailPositionAttr.setXYZ(vertex, a!.x, a!.y, a!.z)
+          trailPositionAttr.setXYZ(vertex + 1, b!.x, b!.y, b!.z)
+        } else {
+          trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
+          trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
+        }
+        const trailFade = valid ? fade * (1 - j / 3) * 0.82 : 0
+        for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
       positionAttr.needsUpdate = true
       colorAttr.needsUpdate = true
@@ -273,8 +290,8 @@ function animate() {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
         colorAttr.setXYZ(p.index, 0, 0, 0)
-        for (let j = 0; j < 4; j++) {
-          const trailIndex = p.index * 4 + j
+        for (let j = 0; j < 18; j++) {
+          const trailIndex = p.index * 18 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
