@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { stepParticle } from './physics'
+import { getAllowedParticleCount, stepParticle } from './physics'
 
 describe('三维粒子物理', () => {
   it('重力会使粒子产生向下加速度', () => {
@@ -48,5 +48,25 @@ describe('三维粒子物理', () => {
 
     expect(positionA.distanceTo(positionB)).toBeLessThan(1e-10)
     expect(velocityA.distanceTo(velocityB)).toBeLessThan(1e-10)
+  })
+})
+
+
+describe('粒子预算保护', () => {
+  it('正常情况下允许请求的粒子数', () => {
+    expect(getAllowedParticleCount(200, 300, 1000)).toBe(200)
+  })
+
+  it('接近上限时只允许剩余容量', () => {
+    expect(getAllowedParticleCount(300, 900, 1000)).toBe(100)
+  })
+
+  it('达到上限后阻止继续生成', () => {
+    expect(getAllowedParticleCount(100, 1000, 1000)).toBe(0)
+  })
+
+  it('无效参数不会产生粒子', () => {
+    expect(getAllowedParticleCount(Number.NaN, 0, 100)).toBe(0)
+    expect(getAllowedParticleCount(100, 0, Number.POSITIVE_INFINITY)).toBe(0)
   })
 })
