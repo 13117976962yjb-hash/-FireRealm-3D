@@ -11,6 +11,8 @@ type Particle = {
   group: THREE.Group
   index: number
   trail: THREE.Vector3[]
+  trailCursor: number
+  trailCount: number
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!
@@ -190,7 +192,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   for (let i = 0; i < count; i++) {
     const d = directions[i]
     const velocity = d.multiplyScalar(speed * (0.65 + Math.random() * 0.65))
-    particles.push({ position: origin.clone(), velocity, life: 1.8 + Math.random() * 1.25, color: particleColors[i], group, index: i, trail: [] })
+    particles.push({ position: origin.clone(), velocity, life: 1.8 + Math.random() * 1.25, color: particleColors[i], group, index: i, trail: Array.from({ length: 4 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0 })
   }
   // 中心闪光
   const flash = new THREE.PointLight(color, 75, 22)
@@ -234,8 +236,9 @@ function animate() {
       const p = particles[i]
       p.life -= dt
       stepParticle(p.position, p.velocity, dt)
-      p.trail.unshift(p.position.clone())
-      if (p.trail.length > 4) p.trail.pop()
+      p.trailCursor = (p.trailCursor + 1) % 4
+      p.trail[p.trailCursor].copy(p.position)
+      p.trailCount = Math.min(p.trailCount + 1, 4)
 
       const cloud = p.group.children[0] as THREE.Points
       const trailCloud = p.group.children[1] as THREE.Points
@@ -249,7 +252,7 @@ function animate() {
       colorAttr.setXYZ(p.index, p.color.r * fade, p.color.g * fade, p.color.b * fade)
       for (let j = 0; j < 4; j++) {
         const trailIndex = p.index * 4 + j
-        const point = p.trail[j]
+        const point = j < p.trailCount ? p.trail[(p.trailCursor - j + 4) % 4] : undefined
         if (point) trailPositionAttr.setXYZ(trailIndex, point.x, point.y, point.z)
         else trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
         const trailFade = fade * (1 - j / 4) * 0.72
