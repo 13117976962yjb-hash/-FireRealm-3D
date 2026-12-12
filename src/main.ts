@@ -123,6 +123,7 @@ let auto = true
 let lastLaunch = 0
 let drag = false
 let previous = { x: 0, y: 0 }
+let pointerStart = { x: 0, y: 0 }
 let yaw = 0
 let pitch = 0.12
 let cameraDistance = 35
@@ -288,7 +289,7 @@ document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e 
 })
 
 renderer.domElement.addEventListener('pointerdown', e => {
-  drag = true; previous = { x: e.clientX, y: e.clientY }
+  drag = true; previous = { x: e.clientX, y: e.clientY }; pointerStart = { x: e.clientX, y: e.clientY }
   renderer.domElement.setPointerCapture(e.pointerId)
 })
 renderer.domElement.addEventListener('pointermove', e => {
@@ -304,12 +305,10 @@ renderer.domElement.addEventListener('pointermove', e => {
 renderer.domElement.addEventListener('pointerup', e => {
   if (!drag) return
   drag = false
-  const dx = e.clientX - previous.x, dy = e.clientY - previous.y
-  if (Math.abs(dx) + Math.abs(dy) < 3 && e.pointerType !== 'mouse') launchAt(e.clientX, e.clientY)
+  const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y
+  if (Math.hypot(dx, dy) < 7) launchAt(e.clientX, e.clientY)
 })
-renderer.domElement.addEventListener('click', e => {
-  if ((e as MouseEvent).detail > 0) launchAt(e.clientX, e.clientY)
-})
+renderer.domElement.addEventListener('pointercancel', () => { drag = false })
 renderer.domElement.addEventListener('wheel', e => {
   cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * 0.025, 16, 70)
   updateCamera()
