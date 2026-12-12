@@ -3,10 +3,6 @@ name: Publish real firework audio clips
 on:
   push:
     branches: [main]
-    paths:
-      - 'src/audio.ts'
-      - 'scripts/prepare_firework_audio.py'
-      - '.github/workflows/publish-audio-assets.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,6 +15,7 @@ concurrency:
 
 jobs:
   prepare-and-commit:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Add real firework recording clips'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
