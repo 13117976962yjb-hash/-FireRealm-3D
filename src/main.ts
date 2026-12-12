@@ -295,7 +295,7 @@ function animate() {
       }
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
-      colorAttr.setXYZ(p.index, p.color.r * fade, p.color.g * fade, p.color.b * fade)
+      colorAttr.setXYZ(p.index, displayColor.r * fade, displayColor.g * fade, displayColor.b * fade)
       for (let j = 0; j < 5; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + 6) % 6] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + 6) % 6] : undefined
