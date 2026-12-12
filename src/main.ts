@@ -29,13 +29,63 @@ type Particle = {
   displayColor: THREE.Color
 }
 
+let audioContext: AudioContext | null = null
+let audioNoiseBuffer: AudioBuffer | null = null
+let soundEnabled = true
+function unlockAudio() {
+  if (!soundEnabled) return
+  try {
+    audioContext ??= new AudioContext()
+    if (audioContext.state === 'suspended') void audioContext.resume()
+    if (!audioNoiseBuffer) {
+      audioNoiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate, audioContext.sampleRate)
+      const data = audioNoiseBuffer.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (0.65 + Math.random() * 0.35)
+    }
+  } catch { /* 音频不可用时不影响视觉功能 */ }
+}
+function playLaunchSound() {
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  const now = audioContext.currentTime
+  const oscillator = audioContext.createOscillator()
+  const tone = audioContext.createGain()
+  oscillator.type = 'triangle'
+  oscillator.frequency.setValueAtTime(600, now)
+  oscillator.frequency.exponentialRampToValueAtTime(115, now + 0.34)
+  tone.gain.setValueAtTime(0.0001, now)
+  tone.gain.exponentialRampToValueAtTime(0.05, now + 0.035)
+  tone.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
+  oscillator.connect(tone).connect(audioContext.destination)
+  oscillator.start(now); oscillator.stop(now + 0.4)
+  if (audioNoiseBuffer) {
+    const noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), gain = audioContext.createGain()
+    noise.buffer = audioNoiseBuffer; filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(1100, now); filter.frequency.exponentialRampToValueAtTime(380, now + 0.28)
+    gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.02, now + 0.04); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3)
+    noise.connect(filter).connect(gain).connect(audioContext.destination); noise.start(now); noise.stop(now + 0.31)
+  }
+}
+function playBurstSound(presetId: string) {
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  const now = audioContext.currentTime
+  const pop = audioContext.createOscillator(), popGain = audioContext.createGain()
+  pop.type = 'sine'; pop.frequency.setValueAtTime(110, now); pop.frequency.exponentialRampToValueAtTime(42, now + 0.19)
+  popGain.gain.setValueAtTime(0.0001, now); popGain.gain.exponentialRampToValueAtTime(0.11, now + 0.008); popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22)
+  pop.connect(popGain).connect(audioContext.destination); pop.start(now); pop.stop(now + 0.23)
+  if (audioNoiseBuffer) {
+    const noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), gain = audioContext.createGain()
+    noise.buffer = audioNoiseBuffer; filter.type = presetId === 'crackle' ? 'highpass' : 'lowpass'; filter.frequency.setValueAtTime(presetId === 'crackle' ? 1800 : 1250, now)
+    gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(presetId === 'crackle' ? 0.07 : 0.04, now + 0.012); gain.gain.exponentialRampToValueAtTime(0.0001, now + (presetId === 'crackle' ? 0.42 : 0.27))
+    noise.connect(filter).connect(gain).connect(audioContext.destination); noise.start(now); noise.stop(now + (presetId === 'crackle' ? 0.43 : 0.28))
+  }
+}
 const root = document.querySelector<HTMLDivElement>('#app')!
 root.innerHTML = `
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark">焰</span><span><b>焰界</b><small>三维烟花创作引擎</small></span></a>
       <div class="top-actions">
-        <span class="status"><i></i> 本地实时渲染</span>
+        <span class="status"><i></i> 本地实时渲染</span><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
         <button id="fullscreen" class="icon-btn" aria-label="全屏">⛶</button>
       </div>
     </header>
@@ -189,9 +239,10 @@ function disposeParticleGroup(group: THREE.Group) {
   groupParticleCounts.delete(group)
 }
 
-function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number) {
+function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true) {
+  if (playSound) playBurstSound(presetId)
   const preset = getFireworkPreset(presetId)
-  const baseCount = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
+  const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
   const requestedCount = countOverride ?? (depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : preset.pattern === 'comet' ? Math.round(baseCount * 0.62) : baseCount)
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return
@@ -201,16 +252,23 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
   // 每个粒子保留 6 个轨迹点，并以 5 条线段连续连接，形成更长的连续拖尾。
-  const trailPositions = new Float32Array(count * 5 * 2 * 3)
-  const trailColors = new Float32Array(count * 5 * 2 * 3)
-  for (let i = 0; i < count * 10; i++) trailPositions[i * 3 + 1] = -10000
+  const trailPositions = new Float32Array(count * 3 * 2 * 3)
+  const trailColors = new Float32Array(count * 3 * 2 * 3)
+  for (let i = 0; i < count * 6; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const material = new THREE.PointsMaterial({ size: quality === '极致' ? 0.22 : 0.28, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+  const sparkCanvas = document.createElement('canvas')
+  sparkCanvas.width = 64; sparkCanvas.height = 64
+  const sparkContext = sparkCanvas.getContext('2d')!
+  const sparkGradient = sparkContext.createRadialGradient(32, 32, 0, 32, 32, 32)
+  sparkGradient.addColorStop(0, 'rgba(255,255,255,1)'); sparkGradient.addColorStop(0.16, 'rgba(255,255,255,0.72)'); sparkGradient.addColorStop(0.48, 'rgba(255,255,255,0.16)'); sparkGradient.addColorStop(1, 'rgba(255,255,255,0)')
+  sparkContext.fillStyle = sparkGradient; sparkContext.fillRect(0, 0, 64, 64)
+  const sparkTexture = new THREE.CanvasTexture(sparkCanvas)
+  const material = new THREE.PointsMaterial({ map: sparkTexture, alphaTest: 0.015, size: quality === '极致' ? 0.15 : 0.12, vertexColors: true, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
   const cloud = new THREE.Points(geometry, material)
   cloud.frustumCulled = false
   group.add(cloud)
@@ -220,7 +278,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false })
+  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
   const trailCloud = new THREE.LineSegments(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   group.add(trailCloud)
@@ -256,7 +314,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
       d.normalize()
     }
     directions.push(d)
-    const c = color.clone().lerp(new THREE.Color('#fff4d6'), Math.random() * 0.55)
+    const c = color.clone().lerp(new THREE.Color('#fff0cf'), Math.random() * 0.28)
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
@@ -264,13 +322,13 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const speed = (5.5 + power * 3.8) * preset.speedScale
   for (let i = 0; i < count; i++) {
     const d = directions[i]
-    const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.55 : 1) * (0.65 + Math.random() * 0.65))
+    const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * (0.78 + Math.random() * 0.42))
     const maxLife = ((depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25)) * preset.lifeScale
     particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: 6 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
   }
   groupParticleCounts.set(group, count)
   // 中心闪光
-  const flash = new THREE.PointLight(color, 75, 22)
+  const flash = new THREE.PointLight(color, 34, 14)
   flash.position.copy(origin)
   group.add(flash)
   window.setTimeout(() => { flash.intensity = 0 }, 160)
@@ -278,6 +336,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3) {
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= PARTICLE_LIMIT[quality] * 0.88) return false
+  unlockAudio()
+  playLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(selectedColor)
@@ -373,7 +433,7 @@ function animate() {
       emitter.remaining -= dt
       emitter.accumulator += dt
       while (emitter.accumulator >= 0.14 && emitter.remaining > 0) {
-        burst(emitter.position, 0, emitter.presetId, 18)
+        burst(emitter.position, 0, emitter.presetId, 12, false)
         emitter.accumulator -= 0.14
       }
       if (emitter.remaining <= 0) fountainEmitters.splice(i, 1)
@@ -428,7 +488,7 @@ function animate() {
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
-      let fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
+      let fade = Math.pow(THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1), 1.35)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
       const displayColor = p.displayColor.copy(p.color)
@@ -446,10 +506,10 @@ function animate() {
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
       colorAttr.setXYZ(p.index, displayColor.r * fade, displayColor.g * fade, displayColor.b * fade)
-      for (let j = 0; j < 5; j++) {
+      for (let j = 0; j < 3; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + 6) % 6] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + 6) % 6] : undefined
-        const vertex = p.index * 10 + j * 2
+        const vertex = p.index * 6 + j * 2
         const valid = Boolean(a && b)
         if (valid) {
           trailPositionAttr.setXYZ(vertex, a!.x, a!.y, a!.z)
@@ -458,15 +518,15 @@ function animate() {
           trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
           trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
         }
-        const trailFade = valid ? fade * (1 - j / 5) * 0.42 * p.trailScale : 0
+        const trailFade = valid ? fade * (1 - j / 3) * 0.2 * Math.min(p.trailScale, 1.5) : 0
         for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
       if (p.life <= 0) {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
         colorAttr.setXYZ(p.index, 0, 0, 0)
-        for (let j = 0; j < 10; j++) {
-          const trailIndex = p.index * 10 + j
+        for (let j = 0; j < 6; j++) {
+          const trailIndex = p.index * 6 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
@@ -506,7 +566,14 @@ function animate() {
 animate()
 document.querySelector('#loading')?.remove()
 
-document.querySelector('#launch')!.addEventListener('click', () => launchSelected())
+document.querySelector('#launch')!.addEventListener('click', () => { unlockAudio(); launchSelected() })
+document.querySelector('#sound-toggle')!.addEventListener('click', e => {
+  soundEnabled = !soundEnabled
+  const button = e.currentTarget as HTMLButtonElement
+  button.textContent = soundEnabled ? '声音：开' : '声音：关'
+  button.setAttribute('aria-pressed', String(soundEnabled))
+  if (soundEnabled) unlockAudio()
+})
 document.querySelector('#auto')!.addEventListener('click', e => {
   auto = !auto
   ;(e.currentTarget as HTMLButtonElement).textContent = auto ? '自动演示：开' : '自动演示：关'
@@ -586,6 +653,7 @@ let pinchStartZoom = cameraDistance
 let gestureWasPinch = false
 
 renderer.domElement.addEventListener('pointerdown', e => {
+  unlockAudio()
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   renderer.domElement.setPointerCapture(e.pointerId)
   if (activePointers.size === 2) {
