@@ -19,7 +19,13 @@ describe('真实烟花音效映射', () => {
     expect(getSoundFamily('ground-fountain')).toBe('silent')
   })
 
-  it('未知预设安全回退到通用单次烟花录音', () => {
-    expect(getSoundFamily('unknown-preset')).toBe('single')
+  it('未经人工试听批准的录音不得进入正式播放', () => {
+    for (const preset of FIREWORK_PRESETS) {
+      expect(getSoundFamily(preset.id)).toBe('silent')
+    }
+  })
+
+  it('未知预设默认静音，不能误播通用录音', () => {
+    expect(getSoundFamily('unknown-preset')).toBe('silent')
   })
 })
