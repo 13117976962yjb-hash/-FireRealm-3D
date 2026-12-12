@@ -41,8 +41,19 @@ export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   'ground-fountain': 'silent',
 }
 
+// 安全闸门：候选录音尚未经过人工试听确认前，生产环境一律静音。
+// 完成试听、逐条确认内容与使用权后，才可将对应来源加入正式批准清单。
+const HUMAN_APPROVED_AUDIO_SOURCES = new Set<number>()
+const SOURCE_IDS_BY_FAMILY: Record<'single' | 'display', number[]> = {
+  single: [422079],
+  display: [409055],
+}
+
 export function getSoundFamily(presetId: string): 'single' | 'display' | 'silent' {
-  return SOUND_FAMILY[presetId] ?? 'single'
+  const candidate = SOUND_FAMILY[presetId]
+  if (!candidate || candidate === 'silent') return 'silent'
+  const approved = SOURCE_IDS_BY_FAMILY[candidate].some(id => HUMAN_APPROVED_AUDIO_SOURCES.has(id))
+  return approved ? candidate : 'silent'
 }
 
 function audioUrl(file: string) {
