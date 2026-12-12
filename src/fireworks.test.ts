@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
 
 describe('商业烟花效果预设目录', () => {
-  it('首批目录包含 16 种有独立 ID 的预设', () => {
-    expect(FIREWORK_PRESETS).toHaveLength(16)
-    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(16)
+  it('首批目录包含 20 种有独立 ID 的预设', () => {
+    expect(FIREWORK_PRESETS).toHaveLength(20)
+    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(20)
   })
 
   it('每个预设都有完整且有效的表现参数', () => {
@@ -16,6 +16,12 @@ describe('商业烟花效果预设目录', () => {
       expect(preset.lifeScale).toBeGreaterThan(0)
       expect(preset.trailScale).toBeGreaterThan(0)
     }
+  })
+
+  it('火箭、罗马烛光和地面喷花使用独立发射模式', () => {
+    expect(getFireworkPreset('rocket-peony').launchMode).toBe('rocket')
+    expect(getFireworkPreset('roman-candle').launchMode).toBe('roman-candle')
+    expect(getFireworkPreset('ground-fountain').launchMode).toBe('fountain')
   })
 
   it('按 ID 返回对应预设', () => {
