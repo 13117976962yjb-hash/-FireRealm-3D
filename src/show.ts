@@ -46,9 +46,9 @@ export const SHOW_PLANS: ShowPlan[] = [
   { id: 'v-shape', name: 'V形齐射', description: '左右对称的火箭沿两翼向上展开。', duration: 2.1, cues: [{ at: 0, launches: vShape('rocket-peony') }, { at: 0.8, launches: [{ x: -7, z: -10, vx: 2.7, vz: 0, presetId: 'rocket-willow' }, { x: 7, z: -10, vx: -2.7, vz: 0, presetId: 'rocket-willow' }] }] },
   { id: 'cross', name: '交叉发射', description: '两侧火箭向中心交汇，交错形成空中花束。', duration: 2.2, cues: [{ at: 0, launches: cross('rocket-peony') }, { at: 0.65, launches: [{ x: -8, z: -10, vx: 3.4, vz: 0, presetId: 'rocket-willow' }, { x: 8, z: -10, vx: -3.4, vz: 0, presetId: 'rocket-willow' }] }] },
   { id: 'finale', name: '多层尾声', description: '先以低密度暖色开场，再逐层叠加柳枝、牡丹与密集齐射。', duration: 4.8, cues: [
-    { at: 0, launches: fan('rocket-willow', 3, 5, 1.2) },
-    { at: 1.25, launches: fan('rocket-peony', 5, 8, 2) },
-    { at: 2.65, launches: [...fan('rocket-peony', 5, 10, 2.4), ...fan('rocket-willow', 3, 6, 1.6)] },
+    { at: 0, launches: fan('rocket-willow', 2, 5, 1.2) },
+    { at: 1.25, launches: fan('rocket-peony', 4, 8, 2) },
+    { at: 2.65, launches: [...fan('rocket-peony', 4, 10, 2.4), ...fan('rocket-willow', 2, 6, 1.6)] },
   ] },
 ]
 
@@ -66,7 +66,9 @@ export function validateShowPlans(): string[] {
     ids.add(plan.id)
     if (!Number.isFinite(plan.duration) || plan.duration <= 0) errors.push(`无效时长：${plan.id}`)
     let previous = -1
+    let totalLaunches = 0
     for (const cue of plan.cues) {
+      totalLaunches += cue.launches.length
       if (!Number.isFinite(cue.at) || cue.at < 0 || cue.at < previous || cue.at > plan.duration) errors.push(`无效 Cue 时间：${plan.id}`)
       previous = cue.at
       if (cue.launches.length > 12) errors.push(`单组发射超出预算：${plan.id}`)
@@ -75,6 +77,7 @@ export function validateShowPlans(): string[] {
         if (![launch.x, launch.z, launch.vx, launch.vz].every(Number.isFinite)) errors.push(`无效发射参数：${plan.id}`)
       }
     }
+    if (totalLaunches > 12) errors.push(`整场发射超出硬上限：${plan.id}`)
   }
   return errors
 }
