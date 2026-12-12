@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { stepParticle } from './physics'
 import './style.css'
 
 type Quality = '省电' | '均衡' | '极致'
@@ -232,9 +233,7 @@ function animate() {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
       p.life -= dt
-      p.velocity.y -= 5.2 * dt
-      p.velocity.multiplyScalar(Math.pow(0.985, dt * 60))
-      p.position.addScaledVector(p.velocity, dt)
+      stepParticle(p.position, p.velocity, dt)
       p.trail.unshift(p.position.clone())
       if (p.trail.length > 4) p.trail.pop()
 
@@ -339,11 +338,13 @@ document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e 
 const activePointers = new Map<number, { x: number; y: number }>()
 let pinchStartDistance = 0
 let pinchStartZoom = cameraDistance
+let gestureWasPinch = false
 
 renderer.domElement.addEventListener('pointerdown', e => {
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   renderer.domElement.setPointerCapture(e.pointerId)
   if (activePointers.size === 2) {
+    gestureWasPinch = true
     drag = false
     const points = [...activePointers.values()]
     pinchStartDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
@@ -379,14 +380,16 @@ renderer.domElement.addEventListener('pointerup', e => {
   const wasSinglePointer = activePointers.size === 1
   const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y
   activePointers.delete(e.pointerId)
-  if (wasSinglePointer && drag && Math.hypot(dx, dy) < 7) launchAt(e.clientX, e.clientY)
+  if (wasSinglePointer && drag && !gestureWasPinch && Math.hypot(dx, dy) < 7) launchAt(e.clientX, e.clientY)
   drag = false
   pinchStartDistance = 0
+  if (activePointers.size === 0) gestureWasPinch = false
 })
 renderer.domElement.addEventListener('pointercancel', e => {
   activePointers.delete(e.pointerId)
   drag = false
   pinchStartDistance = 0
+  if (activePointers.size === 0) gestureWasPinch = false
 })
 renderer.domElement.addEventListener('wheel', e => {
   cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * 0.025, 16, 70)
