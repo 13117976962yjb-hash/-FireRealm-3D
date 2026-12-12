@@ -154,7 +154,6 @@ function disposeParticleGroup(group: THREE.Group) {
       if (Array.isArray(material)) material.forEach(item => item.dispose())
       else material.dispose()
     }
-    if (object instanceof THREE.PointLight) object.dispose?.()
   })
   groupParticleCounts.delete(group)
 }
