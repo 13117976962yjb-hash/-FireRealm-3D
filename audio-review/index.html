@@ -29,6 +29,15 @@
   if(!assets.length) throw new Error('清单中没有录音');
   status.textContent='已载入 '+assets.length+' 条录音。建议戴耳机逐条试听。';
   const players=[];
+  // 标签只依据 Freesound 来源标题，不代表已完成人耳听辨或最终用途验收。
+  const candidateLabels={
+   '840511':'升空声候选（来源标题）',
+   '347163':'单发火箭声候选（来源标题）',
+   '336008':'哨音与爆响组合候选（来源标题）',
+   '750682':'噼啪声候选（来源标题）',
+   '409055':'烟花表演长录音（来源标题）',
+   '422079':'单次烟花爆响候选（来源标题）'
+  };
   for(const item of assets){
    const card=document.createElement('article'); card.className='track';
    const meta=document.createElement('div'); meta.className='meta';
@@ -37,7 +46,7 @@
    meta.append(id,duration);
    const title=document.createElement('h2'); title.textContent=item.name||item.filename;
    const author=document.createElement('p'); author.className='author'; author.textContent='录音作者：'+(item.username||'未知')+' · '+(item.license||'许可待核对');
-   const desc=document.createElement('p'); desc.className='desc'; desc.textContent=item.classification||'真实录音候选，具体用途请以试听为准。';
+   const desc=document.createElement('p'); desc.className='desc'; desc.textContent=(candidateLabels[String(item.id)]||'真实录音候选')+'；标签仅依据来源标题，尚未人工听辨确认。'+(item.sha256?' SHA256：'+item.sha256.slice(0,12)+'…':'');
    const audio=document.createElement('audio'); audio.controls=true; audio.preload='none'; audio.src='./'+encodeURIComponent(item.filename);
    audio.addEventListener('play',()=>players.forEach(other=>{if(other!==audio)other.pause()})); players.push(audio);
    const source=document.createElement('a'); source.textContent='查看原始录音与许可页面'; source.href=typeof item.source==='string'&&item.source.startsWith('https://freesound.org/')?item.source:'#'; source.target='_blank'; source.rel='noopener noreferrer';
