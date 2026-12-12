@@ -193,7 +193,7 @@ function disposeParticleGroup(group: THREE.Group) {
 
 function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number) {
   const preset = getFireworkPreset(presetId)
-  fireworkAudio.burst(preset.pattern)
+  if (depth === 0 && preset.pattern !== 'fountain') fireworkAudio.burst(preset.pattern)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
   const requestedCount = countOverride ?? (depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : preset.pattern === 'comet' ? Math.round(baseCount * 0.62) : baseCount)
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
