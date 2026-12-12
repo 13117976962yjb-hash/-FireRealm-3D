@@ -1,0 +1,64 @@
+name: 发布真实烟花录音试听台
+
+on:
+  workflow_run:
+    workflows: ["获取 Freesound 真实烟花录音预览"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-audio-review
+  cancel-in-progress: false
+
+jobs:
+  publish-review:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取项目
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 下载本次运行的录音候选
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            echo "workflow_dispatch 需要后续手动指定来源运行；本工作流通常由素材获取成功事件自动触发。"
+            exit 1
+          fi
+          RUN_ID="$SOURCE_RUN_ID"
+          ARTIFACT_ID="$(gh api -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "freesound-cc0-preview-audio" and .expired == false) | .id' | head -n 1)"
+          test -n "$ARTIFACT_ID"
+          gh api -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID/zip" > /tmp/audio-review.zip
+          mkdir -p public/audio-review
+          unzip -o /tmp/audio-review.zip -d /tmp/audio-review
+          find /tmp/audio-review -type f -name '*.ogg' -exec cp {} public/audio-review/ \;
+          test -s /tmp/audio-review/manifest.json
+          cp /tmp/audio-review/manifest.json public/audio-review/manifest.json
+          cp audio-review/index.html public/audio-review/index.html
+          test "$(find public/audio-review -maxdepth 1 -type f -name '*.ogg' | wc -l)" -ge 6
+      - name: 发布试听页面
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/audio-review
+          if git diff --cached --quiet; then
+            echo "试听素材没有变化。"
+            exit 0
+          fi
+          git commit -m "Publish verified firework audio review page"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
