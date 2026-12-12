@@ -175,10 +175,10 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   scene.add(group)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
-  // 每个粒子保留 4 个轨迹点，并以 3 条线段连续连接，避免点状拖尾断裂。
-  const trailPositions = new Float32Array(count * 3 * 2 * 3)
-  const trailColors = new Float32Array(count * 3 * 2 * 3)
-  for (let i = 0; i < count * 6; i++) trailPositions[i * 3 + 1] = -10000
+  // 每个粒子保留 6 个轨迹点，并以 5 条线段连续连接，形成更长的连续拖尾。
+  const trailPositions = new Float32Array(count * 5 * 2 * 3)
+  const trailColors = new Float32Array(count * 5 * 2 * 3)
+  for (let i = 0; i < count * 10; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -227,7 +227,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   for (let i = 0; i < count; i++) {
     const d = directions[i]
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.55 : 1) * (0.65 + Math.random() * 0.65))
-    particles.push({ position: origin.clone(), velocity, life: (depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25), color: particleColors[i], group, index: i, trail: Array.from({ length: 4 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false })
+    particles.push({ position: origin.clone(), velocity, life: (depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25), color: particleColors[i], group, index: i, trail: Array.from({ length: 6 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false })
   }
   groupParticleCounts.set(group, count)
   // 中心闪光
@@ -275,9 +275,9 @@ function animate() {
       const p = particles[i]
       p.life -= dt
       stepParticle(p.position, p.velocity, dt)
-      p.trailCursor = (p.trailCursor + 1) % 4
+      p.trailCursor = (p.trailCursor + 1) % 6
       p.trail[p.trailCursor].copy(p.position)
-      p.trailCount = Math.min(p.trailCount + 1, 4)
+      p.trailCount = Math.min(p.trailCount + 1, 6)
 
       const cloud = p.group.children[0] as THREE.Points
       const trailCloud = p.group.children[1] as THREE.LineSegments
@@ -296,10 +296,10 @@ function animate() {
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
       colorAttr.setXYZ(p.index, p.color.r * fade, p.color.g * fade, p.color.b * fade)
-      for (let j = 0; j < 3; j++) {
-        const a = j < p.trailCount ? p.trail[(p.trailCursor - j + 4) % 4] : undefined
-        const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + 4) % 4] : undefined
-        const vertex = p.index * 6 + j * 2
+      for (let j = 0; j < 5; j++) {
+        const a = j < p.trailCount ? p.trail[(p.trailCursor - j + 6) % 6] : undefined
+        const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + 6) % 6] : undefined
+        const vertex = p.index * 10 + j * 2
         const valid = Boolean(a && b)
         if (valid) {
           trailPositionAttr.setXYZ(vertex, a!.x, a!.y, a!.z)
@@ -308,15 +308,15 @@ function animate() {
           trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
           trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
         }
-        const trailFade = valid ? fade * (1 - j / 3) * 0.82 : 0
+        const trailFade = valid ? fade * (1 - j / 5) * 0.82 : 0
         for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
       if (p.life <= 0) {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
         colorAttr.setXYZ(p.index, 0, 0, 0)
-        for (let j = 0; j < 6; j++) {
-          const trailIndex = p.index * 6 + j
+        for (let j = 0; j < 10; j++) {
+          const trailIndex = p.index * 10 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
