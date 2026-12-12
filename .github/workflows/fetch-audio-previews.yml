@@ -39,4 +39,4 @@ jobs:
           name: freesound-cc0-preview-audio
           path: artifacts/freesound-previews/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
