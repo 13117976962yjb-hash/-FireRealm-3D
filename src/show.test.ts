@@ -24,6 +24,6 @@ describe('组合烟花编排', () => {
   it('多层尾声按时间分层并控制单组规模', () => {
     const finale = getShowPlan('finale')
     expect(finale.cues.map(cue => cue.at)).toEqual([0, 1.25, 2.65])
-    expect(Math.max(...finale.cues.map(cue => cue.launches.length))).toBeLessThanOrEqual(12)
+    expect(finale.cues.reduce((total, cue) => total + cue.launches.length, 0)).toBe(12)
   })
 })
