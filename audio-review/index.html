@@ -6,21 +6,21 @@
 <meta name="color-scheme" content="dark">
 <title>焰界｜真实烟花录音试听台</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080d19;color:#edf2ff;font:16px/1.55 system-ui,-apple-system,"Noto Sans SC",sans-serif;padding:22px 14px 40px}main{max-width:760px;margin:auto}.eyebrow{color:#f5bb72;letter-spacing:.14em;font-size:12px}h1{font-size:27px;margin:8px 0}.intro,.muted{color:#aebbd2}.notice{background:#151e30;border:1px solid #34425c;border-radius:12px;padding:13px;margin:16px 0 20px;font-size:14px}.track{background:#111a2b;border:1px solid #273650;border-radius:15px;padding:16px;margin:13px 0}.meta{display:flex;justify-content:space-between;gap:10px;color:#9eacc5;font-size:12px}.id{color:#f3bd79}h2{font-size:18px;margin:8px 0 2px}.author{color:#aebbd2;font-size:13px;margin:3px 0 10px}.desc{font-size:14px;color:#c4cee0;margin:8px 0 12px}audio{display:block;width:100%;height:42px;margin:8px 0 12px}a{color:#8ed7ff;font-size:13px}.state{padding:18px;color:#b9c6dc;background:#111a2b;border-radius:12px}footer{font-size:12px;color:#8391a9;margin-top:24px}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080d19;color:#edf2ff;font:16px/1.55 system-ui,-apple-system,"Noto Sans SC",sans-serif;padding:22px 14px 40px}main{max-width:760px;margin:auto}.eyebrow{color:#f5bb72;letter-spacing:.14em;font-size:12px}h1{font-size:27px;margin:8px 0}.intro,.muted{color:#aebbd2}.notice{background:#151e30;border:1px solid #34425c;border-radius:12px;padding:13px;margin:16px 0 20px;font-size:14px}.track{background:#111a2b;border:1px solid #273650;border-radius:15px;padding:16px;margin:13px 0}.meta{display:flex;justify-content:space-between;gap:10px;color:#9eacc5;font-size:12px}.id{color:#f3bd79}h2{font-size:18px;margin:8px 0 2px}.author{color:#aebbd2;font-size:13px;margin:3px 0 10px}.desc{font-size:14px;color:#c4cee0;margin:8px 0 12px}audio{display:block;width:100%;height:42px;margin:8px 0 12px}a{color:#8ed7ff;font-size:13px}.state{padding:18px;color:#b9c6dc;background:#111a2b;border-radius:12px}footer{font-size:12px;color:#8391a9;margin-top:24px}.review{border-top:1px solid #2a3952;margin-top:14px;padding-top:12px}.review label{display:block;color:#aebbd2;font-size:13px;margin-bottom:6px}.review select,.review button,.export{font:inherit;border:1px solid #40516d;border-radius:9px;background:#18243a;color:#edf2ff;padding:9px 11px;margin:4px 5px 4px 0}.review button.pass{border-color:#36795f}.review button.reject{border-color:#895052}.review-state{font-size:13px;color:#f3bd79;margin-top:5px}.review-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.review-hint{font-size:12px;color:#9eacc5}
 </style>
 </head>
 <body><main>
 <div class="eyebrow">FIREREALM 3D · AUDIO REVIEW</div>
 <h1>真实烟花录音试听台</h1>
-<p class="intro">这里集中试听自动核验过来源信息的录音。点播放即可试听；播放另一条时会自动暂停上一条，适合手机操作。</p>
+<p class="intro">这里集中试听自动核验过来源信息的录音。点播放即可试听；播放另一条时会自动暂停上一条，适合手机操作。 每条录音下方可以记录你的人工判断；记录只保存在当前手机浏览器，可导出后发回给我。</p>
 <div class="notice"><b>试听与许可说明</b><br>录音来源、作者和许可信息来自 Freesound API 元数据。页面中的文件是 HQ OGG 预览，不是原始无损 WAV。自动核验不等于人工听辨：请按实际听感判断它适合发射、哨音、爆响还是噼啪声。CC0 素材许可与 Freesound API 的使用条款是两件事；本页仅用于非商业开发评审，商业使用前仍需另行核实 API 条款。</div>
-<div id="status" class="state">正在读取录音清单…</div>
+<div id="status" class="state">正在读取录音清单…</div><div class="review-tools"><button id="export-review" class="export" type="button">导出我的试听记录</button><span class="review-hint">试听结论保存在本机，不会自动上传。</span></div>
 <div id="tracks"></div>
 <footer>焰界 FireRealm 3D · 录音保留原始来源链接和 SHA256 清单。</footer>
 </main>
 <script>
 (async()=>{
- const status=document.getElementById('status'), root=document.getElementById('tracks');
+ const status=document.getElementById('status'), root=document.getElementById('tracks');\n const reviewKey='firerealm-audio-review-v1';\n const readReviews=()=>{try{return JSON.parse(localStorage.getItem(reviewKey)||'{}')}catch{return {}}};\n const saveReviews=value=>{try{localStorage.setItem(reviewKey,JSON.stringify(value));return true}catch{return false}};\n const reviews=readReviews();\n document.getElementById('export-review').addEventListener('click',()=>{const payload={project:'FireRealm 3D',exported_at:new Date().toISOString(),storage:'local-device-only',reviews};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='firerealm-audio-review.json';link.click();URL.revokeObjectURL(url)});
  try{
   const response=await fetch('./manifest.json',{cache:'no-store'});
   if(!response.ok) throw new Error('录音清单暂不可用');
@@ -52,8 +52,22 @@
    audio.addEventListener('error',()=>{desc.textContent='音频文件加载失败。请检查网络连接，稍后重试；不要据此判断录音本身无声。'});
    audio.addEventListener('loadedmetadata',()=>{if(Number.isFinite(audio.duration)&&audio.duration>0)duration.textContent=audio.duration.toFixed(2)+' 秒 · '+(Number(item.sample_rate_hz)?(Number(item.sample_rate_hz)/1000).toFixed(1)+' kHz':'采样率未知')+' · '+(item.channels===1?'单声道':item.channels===2?'双声道':'声道未知')});
    players.push(audio);
+   const review=document.createElement('section'); review.className='review';
+   const categoryLabel=document.createElement('label'); categoryLabel.textContent='你听到的主要声音类型';
+   const category=document.createElement('select');
+   for(const [value,label] of [['unclassified','请选择声音类型'],['launch','发射/点火声'],['ascending','火箭升空声'],['whistle','升空哨音'],['burst','空中爆响'],['crackle','连续噼啪声'],['tail','余响/回声'],['mixed','多种声音混合'],['other','其他']]){const option=document.createElement('option');option.value=value;option.textContent=label;category.append(option)}
+   const saved=reviews[String(item.id)]||{}; category.value=saved.category||'unclassified';
+   const pass=document.createElement('button');pass.type='button';pass.className='pass';pass.textContent='听辨通过';
+   const reject=document.createElement('button');reject.type='button';reject.className='reject';reject.textContent='不适合使用';
+   const reviewState=document.createElement('div');reviewState.className='review-state';
+   const updateState=()=>{const current=reviews[String(item.id)]||{};reviewState.textContent='人工结论：'+(current.verdict==='pass'?'通过':current.verdict==='reject'?'不适合':'尚未验收')+'；声音分类：'+(category.options[category.selectedIndex]?.text||'未选择')};
+   categoryLabel.append(category); review.append(categoryLabel,pass,reject,reviewState);
+   category.addEventListener('change',()=>{reviews[String(item.id)]={...(reviews[String(item.id)]||{}),category:category.value};if(!saveReviews(reviews))reviewState.textContent='本机存储不可用，请导出记录前不要关闭页面。';else updateState()});
+   pass.addEventListener('click',()=>{reviews[String(item.id)]={...(reviews[String(item.id)]||{}),category:category.value,verdict:'pass',reviewed_at:new Date().toISOString()};if(!saveReviews(reviews))reviewState.textContent='保存失败：浏览器本机存储不可用。';else updateState()});
+   reject.addEventListener('click',()=>{reviews[String(item.id)]={...(reviews[String(item.id)]||{}),category:category.value,verdict:'reject',reviewed_at:new Date().toISOString()};if(!saveReviews(reviews))reviewState.textContent='保存失败：浏览器本机存储不可用。';else updateState()});
+   updateState();
    const source=document.createElement('a'); source.textContent='查看原始录音与许可页面'; source.href=typeof item.source==='string'&&item.source.startsWith('https://freesound.org/')?item.source:'#'; source.target='_blank'; source.rel='noopener noreferrer';
-   card.append(meta,title,author,desc,audio,source); root.append(card);
+   card.append(meta,title,author,desc,audio,review,source); root.append(card);
   }
  }catch(error){status.textContent='试听清单加载失败：'+error.message+'。请稍后重试。'}
 })();
