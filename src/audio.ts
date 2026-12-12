@@ -17,7 +17,7 @@ const lastByFamily = new Map<string, number>()
 
 // 目前素材只有两条原始录音的裁剪版本，不能假称每一种烟花都有专属实录。
 // 先按视觉/燃放形态分组，固定从对应音色池取片段，避免所有类型共用完全随机的声音池。
-const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
+export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   peony: 'single',
   chrysanthemum: 'display',
   ring: 'single',
@@ -39,6 +39,10 @@ const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   'roman-candle': 'single',
   // 喷泉是持续燃烧/喷射，不是空中礼花弹爆炸；缺少对应实录时保持静音，避免错配爆响。
   'ground-fountain': 'silent',
+}
+
+export function getSoundFamily(presetId: string): 'single' | 'display' | 'silent' {
+  return SOUND_FAMILY[presetId] ?? 'single'
 }
 
 function audioUrl(file: string) {
@@ -77,7 +81,7 @@ export function playBurstSound(presetId = 'peony') {
     }
   }
 
-  const family = SOUND_FAMILY[presetId] ?? 'single'
+  const family = getSoundFamily(presetId)
   if (family === 'silent') return
   const pool = family === 'single' ? [clips.single] : clips.display
   const previous = lastByFamily.get(family) ?? -1
