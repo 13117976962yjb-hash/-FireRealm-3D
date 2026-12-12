@@ -1,0 +1,37 @@
+name: 获取 Freesound 真实烟花录音预览
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freesound-preview-fetch
+  cancel-in-progress: false
+
+jobs:
+  fetch-previews:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 拉取项目
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 获取并核验 CC0 预览音频
+        env:
+          FREESOUND_API_KEY: ${{ secrets.FREESOUND_API_KEY }}
+        run: python scripts/fetch_freesound_previews.py
+
+      - name: 上传待人工听辨的音频素材
+        uses: actions/upload-artifact@v4
+        with:
+          name: freesound-cc0-preview-audio
+          path: artifacts/freesound-previews/
+          if-no-files-found: error
+          retention-days: 3
