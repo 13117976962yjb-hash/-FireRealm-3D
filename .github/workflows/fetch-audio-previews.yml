@@ -1,6 +1,11 @@
 name: 获取 Freesound 真实烟花录音预览
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/fetch_freesound_previews.py'
+      - '.github/workflows/fetch-audio-previews.yml'
   workflow_dispatch:
 
 permissions:
