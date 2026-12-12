@@ -150,6 +150,8 @@ const MAX_FOUNTAIN_EMITTERS = 2
 // 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
 const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
+const TRAIL_POINT_COUNT = 6
+const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
 let selectedColor = '#ffbd65'
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
@@ -203,9 +205,9 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
   // 每个粒子保留 6 个轨迹点，并以 5 条线段连续连接，形成更长的连续拖尾。
-  const trailPositions = new Float32Array(count * 3 * 2 * 3)
-  const trailColors = new Float32Array(count * 3 * 2 * 3)
-  for (let i = 0; i < count * 6; i++) trailPositions[i * 3 + 1] = -10000
+  const trailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 2 * 3)
+  const trailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 2 * 3)
+  for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 2; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -275,7 +277,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     const d = directions[i]
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * (0.78 + Math.random() * 0.42))
     const maxLife = ((depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25)) * preset.lifeScale
-    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: 6 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
+    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
   }
   groupParticleCounts.set(group, count)
   // 中心闪光
@@ -427,7 +429,7 @@ function animate() {
       p.life -= dt
       p.age += dt
       stepParticle(p.position, p.velocity, dt)
-      p.trailCursor = (p.trailCursor + 1) % 6
+      p.trailCursor = (p.trailCursor + 1) % TRAIL_POINT_COUNT
       p.trail[p.trailCursor].copy(p.position)
       p.trailCount = Math.min(p.trailCount + 1, 6)
 
@@ -455,10 +457,10 @@ function animate() {
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
       colorAttr.setXYZ(p.index, displayColor.r * fade, displayColor.g * fade, displayColor.b * fade)
-      for (let j = 0; j < 3; j++) {
-        const a = j < p.trailCount ? p.trail[(p.trailCursor - j + 6) % 6] : undefined
-        const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + 6) % 6] : undefined
-        const vertex = p.index * 6 + j * 2
+      for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
+        const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
+        const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
+        const vertex = p.index * TRAIL_SEGMENT_COUNT * 2 + j * 2
         const valid = Boolean(a && b)
         if (valid) {
           trailPositionAttr.setXYZ(vertex, a!.x, a!.y, a!.z)
@@ -474,8 +476,8 @@ function animate() {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
         colorAttr.setXYZ(p.index, 0, 0, 0)
-        for (let j = 0; j < 6; j++) {
-          const trailIndex = p.index * 6 + j
+        for (let j = 0; j < TRAIL_SEGMENT_COUNT * 2; j++) {
+          const trailIndex = p.index * TRAIL_SEGMENT_COUNT * 2 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
