@@ -3,6 +3,7 @@ import { getAllowedParticleCount, stepParticle } from './physics'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
+import { fireworkAudio } from './sound'
 
 type Quality = '省电' | '均衡' | '极致'
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string }
@@ -36,6 +37,7 @@ root.innerHTML = `
       <a class="brand" href="./"><span class="brand-mark">焰</span><span><b>焰界</b><small>三维烟花创作引擎</small></span></a>
       <div class="top-actions">
         <span class="status"><i></i> 本地实时渲染</span>
+        <button id="audio-toggle" class="icon-btn" type="button" aria-pressed="true">声音：开</button>
         <button id="fullscreen" class="icon-btn" aria-label="全屏">⛶</button>
       </div>
     </header>
@@ -191,7 +193,8 @@ function disposeParticleGroup(group: THREE.Group) {
 
 function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number) {
   const preset = getFireworkPreset(presetId)
-  const baseCount = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
+  fireworkAudio.burst(preset.pattern)
+  const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
   const requestedCount = countOverride ?? (depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : preset.pattern === 'comet' ? Math.round(baseCount * 0.62) : baseCount)
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return
@@ -210,7 +213,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const material = new THREE.PointsMaterial({ size: quality === '极致' ? 0.22 : 0.28, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+  const material = new THREE.PointsMaterial({ size: quality === '极致' ? 0.14 : 0.16, vertexColors: true, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
   const cloud = new THREE.Points(geometry, material)
   cloud.frustumCulled = false
   group.add(cloud)
@@ -220,7 +223,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false })
+  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
   const trailCloud = new THREE.LineSegments(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   group.add(trailCloud)
@@ -256,7 +259,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
       d.normalize()
     }
     directions.push(d)
-    const c = color.clone().lerp(new THREE.Color('#fff4d6'), Math.random() * 0.55)
+    const c = color.clone().lerp(new THREE.Color('#fff4d6'), Math.random() * 0.28)
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
@@ -270,22 +273,23 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   }
   groupParticleCounts.set(group, count)
   // 中心闪光
-  const flash = new THREE.PointLight(color, 75, 22)
+  const flash = new THREE.PointLight(color, 30, 16)
   flash.position.copy(origin)
   group.add(flash)
-  window.setTimeout(() => { flash.intensity = 0 }, 160)
+  window.setTimeout(() => { flash.intensity = 0 }, 95)
 }
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3) {
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= PARTICLE_LIMIT[quality] * 0.88) return false
+  fireworkAudio.launch()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(selectedColor)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor }))
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor }))
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
   trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
-  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }))
+  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending }))
   group.add(trail)
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((Math.random() - 0.5) * 0.7, 15 + Math.random() * 2, (Math.random() - 0.5) * 0.7)
@@ -302,10 +306,12 @@ function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8
     if (pendingLaunches.length + 5 > MAX_PENDING_LAUNCHES) return
     for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 1.2, 0, 0)), presetId: preset.id })
   } else if (preset.launchMode === 'fountain') {
+    fireworkAudio.launch()
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const ground = target.clone(); ground.y = -14
     fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id })
   } else {
+    fireworkAudio.launch()
     burst(target, 0, preset.id)
   }
 }
@@ -428,7 +434,7 @@ function animate() {
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
-      let fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
+      let fade = THREE.MathUtils.smoothstep(p.life / p.maxLife, 0, 0.24)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
       const displayColor = p.displayColor.copy(p.color)
@@ -458,7 +464,7 @@ function animate() {
           trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
           trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
         }
-        const trailFade = valid ? fade * (1 - j / 5) * 0.42 * p.trailScale : 0
+        const trailFade = valid ? fade * (1 - j / 5) * 0.16 * Math.min(p.trailScale, 1.35) : 0
         for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
       if (p.life <= 0) {
@@ -506,7 +512,15 @@ function animate() {
 animate()
 document.querySelector('#loading')?.remove()
 
-document.querySelector('#launch')!.addEventListener('click', () => launchSelected())
+document.querySelector('#launch')!.addEventListener('click', () => { fireworkAudio.unlock(); launchSelected() })
+const audioToggle = document.querySelector<HTMLButtonElement>('#audio-toggle')!
+audioToggle.addEventListener('click', () => {
+  const enabled = !fireworkAudio.isEnabled()
+  fireworkAudio.setEnabled(enabled)
+  if (enabled) fireworkAudio.unlock()
+  audioToggle.textContent = enabled ? '声音：开' : '声音：关'
+  audioToggle.setAttribute('aria-pressed', String(enabled))
+})
 document.querySelector('#auto')!.addEventListener('click', e => {
   auto = !auto
   ;(e.currentTarget as HTMLButtonElement).textContent = auto ? '自动演示：开' : '自动演示：关'
@@ -551,7 +565,7 @@ for (const plan of SHOW_PLANS) {
 showSelect.addEventListener('change', () => {
   showDescription.textContent = getShowPlan(showSelect.value).description
 })
-document.querySelector('#launch-show')!.addEventListener('click', launchShow)
+document.querySelector('#launch-show')!.addEventListener('click', () => { fireworkAudio.unlock(); launchShow() })
 const presetSelect = document.querySelector<HTMLSelectElement>('#firework-preset')!
 const presetDescription = document.querySelector<HTMLElement>('#firework-description')!
 for (const preset of FIREWORK_PRESETS) {
@@ -625,7 +639,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   const wasSinglePointer = activePointers.size === 1
   const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y
   activePointers.delete(e.pointerId)
-  if (wasSinglePointer && drag && !gestureWasPinch && Math.hypot(dx, dy) < 7) launchAt(e.clientX, e.clientY)
+  if (wasSinglePointer && drag && !gestureWasPinch && Math.hypot(dx, dy) < 7) { fireworkAudio.unlock(); launchAt(e.clientX, e.clientY) }
   drag = false
   pinchStartDistance = 0
   if (activePointers.size === 0) gestureWasPinch = false
