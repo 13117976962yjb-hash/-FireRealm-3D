@@ -23,6 +23,17 @@ npm run build
 
 提交前必须通过单元测试、TypeScript 类型检查和生产构建，详细规则见 [QUALITY.md](./QUALITY.md)。
 
+## 首次启用在线部署
+
+GitHub Actions 可以自动检查代码并构建网站。首次发布前，仓库管理员需要在 GitHub 中手动启用 Pages：
+
+1. 打开仓库的 **Settings**。
+2. 进入 **Pages**。
+3. 在 **Build and deployment** 的 **Source** 中选择 **GitHub Actions**。
+4. 保存后，回到 **Actions** 查看“部署焰界到 GitHub Pages”工作流。
+
+这是 GitHub 仓库设置权限限制：当前自动化连接可以提交代码和运行检查，但不能替用户创建 Pages 站点。未完成这一步前，不应宣称网站已经上线。
+
 ## 本地运行
 需要 Node.js 20 或更高版本。
 
