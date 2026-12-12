@@ -45,7 +45,8 @@ function unlockAudio() {
   } catch { /* 音频不可用时不影响视觉功能 */ }
 }
 function playLaunchSound() {
-  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  if (!soundEnabled || !audioContext) return
+  if (audioContext.state !== 'running') { void audioContext.resume().then(() => playLaunchSound()).catch(() => undefined); return }
   const now = audioContext.currentTime
   const oscillator = audioContext.createOscillator()
   const tone = audioContext.createGain()
@@ -66,7 +67,8 @@ function playLaunchSound() {
   }
 }
 function playBurstSound(presetId: string) {
-  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  if (!soundEnabled || !audioContext) return
+  if (audioContext.state !== 'running') { void audioContext.resume().then(() => playBurstSound(presetId)).catch(() => undefined); return }
   const now = audioContext.currentTime
   const pop = audioContext.createOscillator(), popGain = audioContext.createGain()
   pop.type = 'sine'; pop.frequency.setValueAtTime(110, now); pop.frequency.exponentialRampToValueAtTime(42, now + 0.19)
