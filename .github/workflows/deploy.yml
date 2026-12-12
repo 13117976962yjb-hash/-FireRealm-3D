@@ -30,8 +30,10 @@ jobs:
         run: npm test
       - name: 类型检查与构建
         run: npm run build
-      - name: 配置 Pages
+      - name: 启用并配置 Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: 上传网站产物
         uses: actions/upload-pages-artifact@v3
         with:
