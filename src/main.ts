@@ -4,6 +4,8 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import './style.css'
 
 type Quality = '省电' | '均衡' | '极致'
+type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string }
+type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -126,6 +128,8 @@ floor.position.y = -15
 scene.add(floor)
 
 const particles: Particle[] = []
+const rockets: Rocket[] = []
+const pendingLaunches: PendingLaunch[] = []
 // 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
 const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
@@ -213,7 +217,10 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     const theta = 2 * Math.PI * u
     const phi = Math.acos(2 * v - 1)
     let d = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
-    if (preset.pattern === 'ring') {
+    if (preset.pattern === 'fountain') {
+      const angle = (Math.random() - 0.5) * 1.15
+      d.set(Math.sin(angle), 0.72 + Math.random() * 0.28, Math.cos(angle) * 0.25).normalize()
+    } else if (preset.pattern === 'ring') {
       d.y = (Math.random() - 0.5) * 0.10
       d.normalize()
     } else if (preset.pattern === 'double' && i % 2 === 0) {
@@ -253,6 +260,36 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   window.setTimeout(() => { flash.intensity = 0 }, 160)
 }
 
+function spawnRocket(target: THREE.Vector3, presetId: string) {
+  const start = target.clone(); start.y = -14
+  const group = new THREE.Group()
+  const presetColor = new THREE.Color(selectedColor)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor }))
+  group.add(head)
+  const trailGeometry = new THREE.BufferGeometry()
+  trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
+  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }))
+  group.add(trail)
+  scene.add(group)
+  const velocity = new THREE.Vector3((Math.random() - 0.5) * 0.7, 15 + Math.random() * 2, (Math.random() - 0.5) * 0.7)
+  const history = Array.from({ length: 8 }, () => start.clone())
+  rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId })
+}
+
+function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8, -12 - Math.random() * 16)) {
+  const preset = getFireworkPreset(selectedPresetId)
+  if (preset.launchMode === 'rocket') {
+    spawnRocket(target, preset.id)
+  } else if (preset.launchMode === 'roman-candle') {
+    for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 1.2, 0, 0)), presetId: preset.id })
+  } else if (preset.launchMode === 'fountain') {
+    const ground = target.clone(); ground.y = -14
+    burst(ground, 0, preset.id)
+  } else {
+    burst(target, 0, preset.id)
+  }
+}
+
 function launchAt(clientX: number, clientY: number) {
   const rect = renderer.domElement.getBoundingClientRect()
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1
@@ -262,8 +299,8 @@ function launchAt(clientX: number, clientY: number) {
   if (raycaster.ray.intersectPlane(launchPlane, target)) {
     target.y = THREE.MathUtils.clamp(target.y, -2, 28)
     target.x = THREE.MathUtils.clamp(target.x, -28, 28)
-    burst(target)
-  } else burst()
+    launchSelected(target)
+  } else launchSelected()
 }
 
 function resize() {
@@ -283,8 +320,42 @@ function animate() {
     const occupancy = particles.length / PARTICLE_LIMIT[quality]
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && occupancy < 0.92 && clock.elapsedTime - lastLaunch > launchInterval) {
-      burst()
+      launchSelected()
       lastLaunch = clock.elapsedTime
+    }
+    for (let i = pendingLaunches.length - 1; i >= 0; i--) {
+      const pending = pendingLaunches[i]
+      pending.delay -= dt
+      if (pending.delay <= 0) { spawnRocket(pending.target, pending.presetId); pendingLaunches.splice(i, 1) }
+    }
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const rocket = rockets[i]
+      rocket.age += dt
+      rocket.velocity.y -= 5.2 * dt
+      rocket.position.addScaledVector(rocket.velocity, dt)
+      rocket.trail.shift(); rocket.trail.push(rocket.position.clone())
+      rocket.group.position.copy(rocket.position)
+      const trail = rocket.group.children[1] as THREE.Line
+      const attr = trail.geometry.attributes.position as THREE.BufferAttribute
+      for (let j = 0; j < rocket.trail.length; j++) {
+        const point = rocket.trail[j].clone().sub(rocket.position)
+        attr.setXYZ(j, point.x, point.y, point.z)
+      }
+      attr.needsUpdate = true
+      if (rocket.velocity.y <= 0 || rocket.age > 4) {
+        const burstPosition = rocket.position.clone()
+        rocket.group.traverse(object => {
+          if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+            object.geometry.dispose()
+            const material = object.material
+            if (Array.isArray(material)) material.forEach(item => item.dispose())
+            else material.dispose()
+          }
+        })
+        scene.remove(rocket.group)
+        rockets.splice(i, 1)
+        burst(burstPosition, 0, rocket.presetId)
+      }
     }
     const dirtyGroups = new Set<THREE.Group>()
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -380,7 +451,7 @@ function animate() {
 animate()
 document.querySelector('#loading')?.remove()
 
-document.querySelector('#launch')!.addEventListener('click', () => burst())
+document.querySelector('#launch')!.addEventListener('click', () => launchSelected())
 document.querySelector('#auto')!.addEventListener('click', e => {
   auto = !auto
   ;(e.currentTarget as HTMLButtonElement).textContent = auto ? '自动演示：开' : '自动演示：关'
@@ -393,6 +464,19 @@ document.querySelector('#pause')!.addEventListener('click', e => {
 document.querySelector('#clear')!.addEventListener('click', () => {
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
   particles.length = 0
+  for (const rocket of rockets) {
+    rocket.group.traverse(object => {
+      if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+        object.geometry.dispose()
+        const material = object.material
+        if (Array.isArray(material)) material.forEach(item => item.dispose())
+        else material.dispose()
+      }
+    })
+    scene.remove(rocket.group)
+  }
+  rockets.length = 0
+  pendingLaunches.length = 0
 })
 document.querySelector('#fullscreen')!.addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
