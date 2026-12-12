@@ -3,6 +3,7 @@ import { getAllowedParticleCount, stepParticle } from './physics'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
+import { unlockAudio, playBurstSound, toggleSound } from './audio'
 
 type Quality = '省电' | '均衡' | '极致'
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string }
@@ -29,58 +30,6 @@ type Particle = {
   displayColor: THREE.Color
 }
 
-let audioContext: AudioContext | null = null
-let audioNoiseBuffer: AudioBuffer | null = null
-let soundEnabled = true
-function unlockAudio() {
-  if (!soundEnabled) return
-  try {
-    audioContext ??= new AudioContext()
-    if (audioContext.state === 'suspended') void audioContext.resume()
-    if (!audioNoiseBuffer) {
-      audioNoiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate, audioContext.sampleRate)
-      const data = audioNoiseBuffer.getChannelData(0)
-      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (0.65 + Math.random() * 0.35)
-    }
-  } catch { /* 音频不可用时不影响视觉功能 */ }
-}
-function playLaunchSound() {
-  if (!soundEnabled || !audioContext) return
-  if (audioContext.state !== 'running') { void audioContext.resume().then(() => playLaunchSound()).catch(() => undefined); return }
-  const now = audioContext.currentTime
-  const oscillator = audioContext.createOscillator()
-  const tone = audioContext.createGain()
-  oscillator.type = 'triangle'
-  oscillator.frequency.setValueAtTime(600, now)
-  oscillator.frequency.exponentialRampToValueAtTime(115, now + 0.34)
-  tone.gain.setValueAtTime(0.0001, now)
-  tone.gain.exponentialRampToValueAtTime(0.05, now + 0.035)
-  tone.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
-  oscillator.connect(tone).connect(audioContext.destination)
-  oscillator.start(now); oscillator.stop(now + 0.4)
-  if (audioNoiseBuffer) {
-    const noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), gain = audioContext.createGain()
-    noise.buffer = audioNoiseBuffer; filter.type = 'bandpass'
-    filter.frequency.setValueAtTime(1100, now); filter.frequency.exponentialRampToValueAtTime(380, now + 0.28)
-    gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.02, now + 0.04); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3)
-    noise.connect(filter).connect(gain).connect(audioContext.destination); noise.start(now); noise.stop(now + 0.31)
-  }
-}
-function playBurstSound(presetId: string) {
-  if (!soundEnabled || !audioContext) return
-  if (audioContext.state !== 'running') { void audioContext.resume().then(() => playBurstSound(presetId)).catch(() => undefined); return }
-  const now = audioContext.currentTime
-  const pop = audioContext.createOscillator(), popGain = audioContext.createGain()
-  pop.type = 'sine'; pop.frequency.setValueAtTime(110, now); pop.frequency.exponentialRampToValueAtTime(42, now + 0.19)
-  popGain.gain.setValueAtTime(0.0001, now); popGain.gain.exponentialRampToValueAtTime(0.11, now + 0.008); popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22)
-  pop.connect(popGain).connect(audioContext.destination); pop.start(now); pop.stop(now + 0.23)
-  if (audioNoiseBuffer) {
-    const noise = audioContext.createBufferSource(), filter = audioContext.createBiquadFilter(), gain = audioContext.createGain()
-    noise.buffer = audioNoiseBuffer; filter.type = presetId === 'crackle' ? 'highpass' : 'lowpass'; filter.frequency.setValueAtTime(presetId === 'crackle' ? 1800 : 1250, now)
-    gain.gain.setValueAtTime(0.0001, now); gain.gain.exponentialRampToValueAtTime(presetId === 'crackle' ? 0.07 : 0.04, now + 0.012); gain.gain.exponentialRampToValueAtTime(0.0001, now + (presetId === 'crackle' ? 0.42 : 0.27))
-    noise.connect(filter).connect(gain).connect(audioContext.destination); noise.start(now); noise.stop(now + (presetId === 'crackle' ? 0.43 : 0.28))
-  }
-}
 const root = document.querySelector<HTMLDivElement>('#app')!
 root.innerHTML = `
   <main class="shell">
@@ -338,8 +287,6 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3) {
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= PARTICLE_LIMIT[quality] * 0.88) return false
-  unlockAudio()
-  playLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(selectedColor)
@@ -358,7 +305,6 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
 
 function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8, -12 - Math.random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
-  if (preset.launchMode !== 'rocket' && preset.launchMode !== 'roman-candle') playLaunchSound()
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
   } else if (preset.launchMode === 'roman-candle') {
@@ -571,11 +517,11 @@ document.querySelector('#loading')?.remove()
 
 document.querySelector('#launch')!.addEventListener('click', () => { unlockAudio(); launchSelected() })
 document.querySelector('#sound-toggle')!.addEventListener('click', e => {
-  soundEnabled = !soundEnabled
+  const enabled = toggleSound()
   const button = e.currentTarget as HTMLButtonElement
-  button.textContent = soundEnabled ? '声音：开' : '声音：关'
-  button.setAttribute('aria-pressed', String(soundEnabled))
-  if (soundEnabled) unlockAudio()
+  button.textContent = enabled ? '声音：开' : '声音：关'
+  button.setAttribute('aria-pressed', String(enabled))
+  if (enabled) unlockAudio()
 })
 document.querySelector('#auto')!.addEventListener('click', e => {
   auto = !auto
