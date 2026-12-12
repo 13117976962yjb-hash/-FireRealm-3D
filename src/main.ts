@@ -232,8 +232,8 @@ function disposeParticleGroup(group: THREE.Group) {
     if (object instanceof THREE.Points || object instanceof THREE.LineSegments) {
       object.geometry.dispose()
       const material = object.material
-      if (Array.isArray(material)) material.forEach(item => item.dispose())
-      else material.dispose()
+      if (Array.isArray(material)) material.forEach(item => { item.map?.dispose(); item.dispose() })
+      else { material.map?.dispose(); material.dispose() }
     }
   })
   groupParticleCounts.delete(group)
@@ -356,6 +356,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
 
 function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8, -12 - Math.random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
+  if (preset.launchMode !== 'rocket' && preset.launchMode !== 'roman-candle') playLaunchSound()
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
   } else if (preset.launchMode === 'roman-candle') {
@@ -618,7 +619,7 @@ for (const plan of SHOW_PLANS) {
 showSelect.addEventListener('change', () => {
   showDescription.textContent = getShowPlan(showSelect.value).description
 })
-document.querySelector('#launch-show')!.addEventListener('click', launchShow)
+document.querySelector('#launch-show')!.addEventListener('click', () => { unlockAudio(); launchShow() })
 const presetSelect = document.querySelector<HTMLSelectElement>('#firework-preset')!
 const presetDescription = document.querySelector<HTMLElement>('#firework-description')!
 for (const preset of FIREWORK_PRESETS) {
