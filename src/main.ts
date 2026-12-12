@@ -30,6 +30,11 @@ root.innerHTML = `
     <section class="stage-wrap">
       <div id="stage" class="stage">
         <div class="stage-hint">拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射</div>
+        <div class="perf-monitor" aria-live="polite" aria-label="实时渲染性能">
+          <span>FPS <b id="fps-value">--</b></span>
+          <span>粒子 <b id="particle-value">0</b></span>
+          <span>画质 <b id="quality-value">均衡</b></span>
+        </div>
         <div class="crosshair">✦</div>
         <div class="loading" id="loading">正在点亮三维夜空…</div>
       </div>
@@ -135,6 +140,8 @@ let yaw = 0
 let pitch = 0.12
 let cameraDistance = 35
 const clock = new THREE.Clock()
+let fpsFrames = 0
+let fpsLastTime = performance.now()
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
 const launchPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
@@ -273,7 +280,7 @@ function animate() {
       p.trailCount = Math.min(p.trailCount + 1, 4)
 
       const cloud = p.group.children[0] as THREE.Points
-      const trailCloud = p.group.children[1] as THREE.Points
+      const trailCloud = p.group.children[1] as THREE.LineSegments
       const positionAttr = cloud.geometry.attributes.position as THREE.BufferAttribute
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
@@ -331,6 +338,20 @@ function animate() {
     }
   }
   renderer.render(scene, camera)
+  fpsFrames++
+  const now = performance.now()
+  const sampleDuration = now - fpsLastTime
+  if (sampleDuration >= 500) {
+    const fps = Math.round((fpsFrames * 1000) / sampleDuration)
+    const fpsElement = document.querySelector<HTMLElement>("#fps-value")
+    const particleElement = document.querySelector<HTMLElement>("#particle-value")
+    const qualityElement = document.querySelector<HTMLElement>("#quality-value")
+    if (fpsElement) fpsElement.textContent = String(fps)
+    if (particleElement) particleElement.textContent = String(particles.length)
+    if (qualityElement) qualityElement.textContent = quality
+    fpsFrames = 0
+    fpsLastTime = now
+  }
 }
 animate()
 document.querySelector('#loading')?.remove()
