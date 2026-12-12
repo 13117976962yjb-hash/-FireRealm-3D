@@ -154,15 +154,21 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
+  ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   const material = new THREE.PointsMaterial({ size: quality === '极致' ? 0.22 : 0.28, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
   const cloud = new THREE.Points(geometry, material)
+  cloud.frustumCulled = false
   group.add(cloud)
 
   const trailGeometry = new THREE.BufferGeometry()
   trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3))
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
+  ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
+  ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   const trailMaterial = new THREE.PointsMaterial({ size: 0.11, vertexColors: true, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
   const trailCloud = new THREE.Points(trailGeometry, trailMaterial)
+  trailCloud.frustumCulled = false
   group.add(trailCloud)
 
   const particleColors: THREE.Color[] = []
