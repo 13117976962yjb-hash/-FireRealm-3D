@@ -6,10 +6,9 @@ type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
   life: number
-  maxLife: number
-  size: number
   color: THREE.Color
   group: THREE.Group
+  index: number
   trail: THREE.Vector3[]
 }
 
@@ -145,12 +144,25 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   scene.add(group)
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
+  const trailPositions = new Float32Array(count * 4 * 3)
+  const trailColors = new Float32Array(count * 4 * 3)
+  for (let i = 0; i < count * 4; i++) trailPositions[i * 3 + 1] = -10000
+
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const material = new THREE.PointsMaterial({ size: quality === '极致' ? 0.22 : 0.28, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
   const cloud = new THREE.Points(geometry, material)
   group.add(cloud)
+
+  const trailGeometry = new THREE.BufferGeometry()
+  trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3))
+  trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
+  const trailMaterial = new THREE.PointsMaterial({ size: 0.11, vertexColors: true, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+  const trailCloud = new THREE.Points(trailGeometry, trailMaterial)
+  group.add(trailCloud)
+
+  const particleColors: THREE.Color[] = []
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
     const u = Math.random()
@@ -169,6 +181,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     }
     directions.push(d)
     const c = color.clone().lerp(new THREE.Color('#fff4d6'), Math.random() * 0.55)
+    particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
   geometry.attributes.color.needsUpdate = true
@@ -176,7 +189,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   for (let i = 0; i < count; i++) {
     const d = directions[i]
     const velocity = d.multiplyScalar(speed * (0.65 + Math.random() * 0.65))
-    particles.push({ position: origin.clone(), velocity, life: 1.8 + Math.random() * 1.25, maxLife: 3.05, size: 1, color, group, trail: [] })
+    particles.push({ position: origin.clone(), velocity, life: 1.8 + Math.random() * 1.25, color: particleColors[i], group, index: i, trail: [] })
   }
   // 中心闪光
   const flash = new THREE.PointLight(color, 75, 22)
@@ -223,22 +236,48 @@ function animate() {
       p.velocity.multiplyScalar(Math.pow(0.985, dt * 60))
       p.position.addScaledVector(p.velocity, dt)
       p.trail.unshift(p.position.clone())
-      if (p.trail.length > 5) p.trail.pop()
-      const geometry = (p.group.children[0] as THREE.Points).geometry
-      const attr = geometry.attributes.position as THREE.BufferAttribute
-      const idx = particles.slice(0, i).filter(x => x.group === p.group).length
-      attr.setXYZ(idx, p.position.x, p.position.y, p.position.z)
-      attr.needsUpdate = true
-      const fade = THREE.MathUtils.clamp(p.life / 0.7, 0, 1)
-      ;((p.group.children[0] as THREE.Points).material as THREE.PointsMaterial).opacity = fade
+      if (p.trail.length > 4) p.trail.pop()
+
+      const cloud = p.group.children[0] as THREE.Points
+      const trailCloud = p.group.children[1] as THREE.Points
+      const positionAttr = cloud.geometry.attributes.position as THREE.BufferAttribute
+      const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
+      const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
+      const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
+      const fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
+
+      positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
+      colorAttr.setXYZ(p.index, p.color.r * fade, p.color.g * fade, p.color.b * fade)
+      for (let j = 0; j < 4; j++) {
+        const trailIndex = p.index * 4 + j
+        const point = p.trail[j]
+        if (point) trailPositionAttr.setXYZ(trailIndex, point.x, point.y, point.z)
+        else trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
+        const trailFade = fade * (1 - j / 4) * 0.72
+        trailColorAttr.setXYZ(trailIndex, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
+      }
+      positionAttr.needsUpdate = true
+      colorAttr.needsUpdate = true
+      trailPositionAttr.needsUpdate = true
+      trailColorAttr.needsUpdate = true
+
       if (p.life <= 0) {
-        // 同一爆炸的粒子逐个结束；组在最后一个粒子结束时清理
         const group = p.group
+        positionAttr.setXYZ(p.index, 0, -10000, 0)
+        colorAttr.setXYZ(p.index, 0, 0, 0)
+        for (let j = 0; j < 4; j++) {
+          const trailIndex = p.index * 4 + j
+          trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
+          trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
+        }
         particles.splice(i, 1)
         if (!particles.some(x => x.group === group)) {
           scene.remove(group)
           group.traverse(o => {
-            if (o instanceof THREE.Points) { o.geometry.dispose(); (o.material as THREE.Material).dispose() }
+            if (o instanceof THREE.Points) {
+              o.geometry.dispose()
+              ;(o.material as THREE.Material).dispose()
+            }
           })
         }
       }
@@ -260,7 +299,16 @@ document.querySelector('#pause')!.addEventListener('click', e => {
   ;(e.currentTarget as HTMLButtonElement).textContent = paused ? '▶ 继续' : 'Ⅱ 暂停'
 })
 document.querySelector('#clear')!.addEventListener('click', () => {
-  for (const p of particles) scene.remove(p.group)
+  const groups = new Set(particles.map(p => p.group))
+  for (const group of groups) {
+    scene.remove(group)
+    group.traverse(o => {
+      if (o instanceof THREE.Points) {
+        o.geometry.dispose()
+        ;(o.material as THREE.Material).dispose()
+      }
+    })
+  }
   particles.length = 0
 })
 document.querySelector('#fullscreen')!.addEventListener('click', () => {
@@ -288,11 +336,36 @@ document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e 
   document.querySelector('#power-value')!.textContent = ['小型', '中等', '大型'][power]
 })
 
+const activePointers = new Map<number, { x: number; y: number }>()
+let pinchStartDistance = 0
+let pinchStartZoom = cameraDistance
+
 renderer.domElement.addEventListener('pointerdown', e => {
-  drag = true; previous = { x: e.clientX, y: e.clientY }; pointerStart = { x: e.clientX, y: e.clientY }
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   renderer.domElement.setPointerCapture(e.pointerId)
+  if (activePointers.size === 2) {
+    drag = false
+    const points = [...activePointers.values()]
+    pinchStartDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+    pinchStartZoom = cameraDistance
+  } else if (activePointers.size === 1) {
+    drag = true
+    previous = { x: e.clientX, y: e.clientY }
+    pointerStart = { x: e.clientX, y: e.clientY }
+  }
 })
 renderer.domElement.addEventListener('pointermove', e => {
+  if (!activePointers.has(e.pointerId)) return
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  if (activePointers.size >= 2) {
+    const points = [...activePointers.values()]
+    const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+    if (pinchStartDistance > 0 && distance > 0) {
+      cameraDistance = THREE.MathUtils.clamp(pinchStartZoom * pinchStartDistance / distance, 16, 70)
+      updateCamera()
+    }
+    return
+  }
   if (!drag) return
   const dx = e.clientX - previous.x, dy = e.clientY - previous.y
   if (Math.abs(dx) + Math.abs(dy) > 2) {
@@ -303,12 +376,18 @@ renderer.domElement.addEventListener('pointermove', e => {
   previous = { x: e.clientX, y: e.clientY }
 })
 renderer.domElement.addEventListener('pointerup', e => {
-  if (!drag) return
-  drag = false
+  const wasSinglePointer = activePointers.size === 1
   const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y
-  if (Math.hypot(dx, dy) < 7) launchAt(e.clientX, e.clientY)
+  activePointers.delete(e.pointerId)
+  if (wasSinglePointer && drag && Math.hypot(dx, dy) < 7) launchAt(e.clientX, e.clientY)
+  drag = false
+  pinchStartDistance = 0
 })
-renderer.domElement.addEventListener('pointercancel', () => { drag = false })
+renderer.domElement.addEventListener('pointercancel', e => {
+  activePointers.delete(e.pointerId)
+  drag = false
+  pinchStartDistance = 0
+})
 renderer.domElement.addEventListener('wheel', e => {
   cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * 0.025, 16, 70)
   updateCamera()
