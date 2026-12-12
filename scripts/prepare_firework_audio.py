@@ -27,12 +27,27 @@ events = [
 clips = []
 for filename, start, duration in events:
     target = OUTPUT / filename
+    audio_filter = (
+        f"atrim=start={start}:duration={duration},asetpts=PTS-STARTPTS,"
+        f"afade=t=in:st=0:d=0.035,afade=t=out:st={duration - 0.035}:d=0.035"
+    )
     subprocess.run([
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(LONG), "-ss", str(start), "-t", str(duration),
-        "-af", "afade=t=in:st=0:d=0.035,afade=t=out:st=3.165:d=0.035",
+        "-i", str(LONG), "-af", audio_filter,
         "-c:a", "libvorbis", "-q:a", "5", str(target)
     ], check=True)
+    probe = subprocess.run([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", str(target)
+    ], check=True, capture_output=True, text=True)
+    actual_duration = float(probe.stdout.strip())
+    if abs(actual_duration - duration) > 0.08 or target.stat().st_size < 12000:
+        raise SystemExit(f"Invalid or near-silent excerpt {filename}: duration={actual_duration:.3f}s, size={target.stat().st_size}")
+    loudness = subprocess.run([
+        "ffmpeg", "-hide_banner", "-i", str(target), "-af", "volumedetect", "-f", "null", "-"
+    ], check=True, capture_output=True, text=True)
+    if "max_volume: -inf dB" in loudness.stderr:
+        raise SystemExit(f"Silent excerpt detected: {filename}")
     clips.append({
         "file": filename, "source_id": "409055",
         "source_title": "Firework Display.wav",
