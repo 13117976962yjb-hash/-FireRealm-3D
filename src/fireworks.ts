@@ -11,8 +11,9 @@ export type FireworkPattern =
   | 'horsetail'
   | 'comet'
   | 'multi-break'
+  | 'fountain'
 
-export type FireworkCategory = '空中礼花弹' | '特殊星体效果' | '多段绽放'
+export type FireworkCategory = '空中礼花弹' | '特殊星体效果' | '多段绽放' | '升空发射' | '地面喷花'
 
 export type FireworkPreset = {
   id: string
@@ -24,6 +25,7 @@ export type FireworkPreset = {
   lifeScale: number
   trailScale: number
   split: boolean
+  launchMode?: 'shell' | 'rocket' | 'roman-candle' | 'fountain'
   description: string
 }
 
@@ -44,6 +46,10 @@ export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'multi-break', name: '多段开花', englishName: 'Multi-break', category: '多段绽放', pattern: 'multi-break', speedScale: 0.92, lifeScale: 1.25, trailScale: 1.1, split: true, description: '主层绽放后出现延迟的次级星团。' },
   { id: 'golden-brocade', name: '金色锦冠', englishName: 'Brocade Crown', category: '空中礼花弹', pattern: 'willow', speedScale: 0.8, lifeScale: 2, trailScale: 2.3, split: false, description: '金色长尾星缓慢舒展并向下垂落。' },
   { id: 'dahlia', name: '大丽花', englishName: 'Dahlia', category: '空中礼花弹', pattern: 'peony', speedScale: 1.12, lifeScale: 0.9, trailScale: 0.7, split: false, description: '较大半径、较短尾迹的饱满球状绽放。' },
+  { id: 'rocket-peony', name: '升空牡丹火箭', englishName: 'Rocket Peony', category: '升空发射', pattern: 'peony', speedScale: 1, lifeScale: 1, trailScale: 1.4, split: true, launchMode: 'rocket', description: '从地面拖着尾焰升空，在高点绽放成牡丹花球。' },
+  { id: 'rocket-willow', name: '升空金柳', englishName: 'Rocket Willow', category: '升空发射', pattern: 'willow', speedScale: 0.82, lifeScale: 1.9, trailScale: 2.4, split: false, launchMode: 'rocket', description: '火箭升空后绽放，金色长尾缓慢垂落。' },
+  { id: 'roman-candle', name: '罗马烛光', englishName: 'Roman Candle', category: '升空发射', pattern: 'comet', speedScale: 1.05, lifeScale: 1.1, trailScale: 1.8, split: false, launchMode: 'roman-candle', description: '从地面连续发射多颗带尾迹的星体，并在空中逐颗开花。' },
+  { id: 'ground-fountain', name: '地面喷泉', englishName: 'Ground Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 0.62, lifeScale: 0.72, trailScale: 1.8, split: false, launchMode: 'fountain', description: '从地面持续向上喷射扇形火星，不进行空中球形爆炸。' },
 ]
 
 const presetIds = new Set(FIREWORK_PRESETS.map(preset => preset.id))
