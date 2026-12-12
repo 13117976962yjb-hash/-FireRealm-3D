@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { stepParticle } from './physics'
+import { getAllowedParticleCount, stepParticle } from './physics'
 import './style.css'
 
 type Quality = '省电' | '均衡' | '极致'
@@ -118,6 +118,7 @@ floor.position.y = -15
 scene.add(floor)
 
 const particles: Particle[] = []
+const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
 let selectedColor = '#ffbd65'
 let selectedShape = '球形'
 let quality: Quality = '均衡'
@@ -144,7 +145,9 @@ updateCamera()
 
 function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0) {
   const baseCount = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
-  const count = depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : baseCount
+  const requestedCount = depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : baseCount
+  const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
+  if (count === 0) return
   const color = new THREE.Color(selectedColor)
   const group = new THREE.Group()
   scene.add(group)
