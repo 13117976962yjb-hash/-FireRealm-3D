@@ -51,7 +51,7 @@ root.innerHTML = `
         <div class="panel-heading"><div><span class="eyebrow">CREATE YOUR NIGHT</span><h1>创造一场<br>属于你的焰火</h1></div><span class="live-dot"></span></div>
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
-          <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 16 种可选预设</span></div>
+          <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 20 种可选预设</span></div>
           <select id="firework-preset" aria-label="选择烟花效果"></select>
           <p class="scene-description" id="firework-description">均匀球形星点向外扩散，形成饱满花球。</p>
         </div>
@@ -317,7 +317,7 @@ function animate() {
   requestAnimationFrame(animate)
   const dt = Math.min(clock.getDelta(), 0.04)
   if (!paused) {
-    const occupancy = particles.length / PARTICLE_LIMIT[quality]
+    const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100) / PARTICLE_LIMIT[quality])
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && occupancy < 0.92 && clock.elapsedTime - lastLaunch > launchInterval) {
       launchSelected()
