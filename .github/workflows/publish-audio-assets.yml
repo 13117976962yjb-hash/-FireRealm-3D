@@ -55,4 +55,8 @@ jobs:
             exit 0
           fi
           git commit -m "Add real firework recording clips"
+          # 其他工作流或人工提交可能在本工作流运行期间更新 main。
+          # 先基于最新 main 重放音频资源提交，避免非快进推送造成整次发布失败。
+          git fetch origin main
+          git rebase origin/main
           git push origin HEAD:main
