@@ -21,6 +21,7 @@ type Particle = {
   age: number
   maxLife: number
   trailScale: number
+  displayColor: THREE.Color
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!
@@ -129,6 +130,7 @@ const particles: Particle[] = []
 const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
 let selectedColor = '#ffbd65'
+const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
 let quality: Quality = '均衡'
 let power = 1
@@ -241,7 +243,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     const d = directions[i]
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.55 : 1) * (0.65 + Math.random() * 0.65))
     const maxLife = ((depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25)) * preset.lifeScale
-    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: 6 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale })
+    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: 6 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
   }
   groupParticleCounts.set(group, count)
   // 中心闪光
@@ -303,10 +305,10 @@ function animate() {
       let fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
-      let displayColor = p.color
+      const displayColor = p.displayColor.copy(p.color)
       if (p.pattern === 'color-change') {
         const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
-        displayColor = p.color.clone().lerp(new THREE.Color('#75dfff'), transition)
+        displayColor.lerp(COLOR_CHANGE_TARGET, transition)
       }
       dirtyGroups.add(p.group)
 
