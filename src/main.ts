@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { getAllowedParticleCount, stepParticle } from './physics'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
+import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
 
 type Quality = '省电' | '均衡' | '极致'
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string }
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
+type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -55,6 +57,12 @@ root.innerHTML = `
           <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 20 种可选预设</span></div>
           <select id="firework-preset" aria-label="选择烟花效果"></select>
           <p class="scene-description" id="firework-description">均匀球形星点向外扩散，形成饱满花球。</p>
+        </div>
+        <div class="control-block">
+          <div class="label-row"><label for="show-plan">组合烟花编排</label><span class="subtle">多发真实升空</span></div>
+          <select id="show-plan" aria-label="选择组合烟花编排"></select>
+          <p class="scene-description" id="show-description">多枚火箭按时间与空间位置协同发射。</p>
+          <button id="launch-show" class="show-launch">▶ 播放组合编排</button>
         </div>
         <div class="control-block">
           <div class="label-row"><label for="power">爆炸规模</label><output id="power-value">中等</output></div>
@@ -132,6 +140,12 @@ const particles: Particle[] = []
 const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
 const fountainEmitters: FountainEmitter[] = []
+const showQueue: ScheduledShowLaunch[] = []
+let showElapsed = 0
+let showRunning = false
+const MAX_ACTIVE_ROCKETS = 12
+const MAX_PENDING_LAUNCHES = 20
+const MAX_FOUNTAIN_EMITTERS = 2
 // 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
 const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
@@ -262,7 +276,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   window.setTimeout(() => { flash.intensity = 0 }, 160)
 }
 
-function spawnRocket(target: THREE.Vector3, presetId: string) {
+function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3) {
+  if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= PARTICLE_LIMIT[quality] * 0.88) return false
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(selectedColor)
@@ -273,9 +288,10 @@ function spawnRocket(target: THREE.Vector3, presetId: string) {
   const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }))
   group.add(trail)
   scene.add(group)
-  const velocity = new THREE.Vector3((Math.random() - 0.5) * 0.7, 15 + Math.random() * 2, (Math.random() - 0.5) * 0.7)
+  const velocity = launchVelocity?.clone() ?? new THREE.Vector3((Math.random() - 0.5) * 0.7, 15 + Math.random() * 2, (Math.random() - 0.5) * 0.7)
   const history = Array.from({ length: 8 }, () => start.clone())
   rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId })
+  return true
 }
 
 function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8, -12 - Math.random() * 16)) {
@@ -283,13 +299,30 @@ function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
   } else if (preset.launchMode === 'roman-candle') {
+    if (pendingLaunches.length + 5 > MAX_PENDING_LAUNCHES) return
     for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 1.2, 0, 0)), presetId: preset.id })
   } else if (preset.launchMode === 'fountain') {
+    if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const ground = target.clone(); ground.y = -14
     fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id })
   } else {
     burst(target, 0, preset.id)
   }
+}
+
+function launchShow() {
+  if (showRunning || rockets.length >= MAX_ACTIVE_ROCKETS - 4 || particles.length >= PARTICLE_LIMIT[quality] * 0.72) return
+  const plan = getShowPlan((document.querySelector<HTMLSelectElement>('#show-plan')?.value) || 'fan')
+  showQueue.length = 0
+  showElapsed = 0
+  for (const cue of plan.cues) {
+    for (const launch of cue.launches) showQueue.push({ at: cue.at, launch })
+  }
+  showQueue.sort((a, b) => a.at - b.at)
+  showRunning = showQueue.length > 0
+  auto = false
+  const autoButton = document.querySelector<HTMLButtonElement>('#auto')
+  if (autoButton) { autoButton.textContent = '自动演示：关'; autoButton.classList.remove('active') }
 }
 
 function launchAt(clientX: number, clientY: number) {
@@ -319,11 +352,21 @@ function animate() {
   requestAnimationFrame(animate)
   const dt = Math.min(clock.getDelta(), 0.04)
   if (!paused) {
-    const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + fountainEmitters.length * 120) / PARTICLE_LIMIT[quality])
+    const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + fountainEmitters.length * 120 + showQueue.length * 90) / PARTICLE_LIMIT[quality])
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
-    if (auto && occupancy < 0.92 && clock.elapsedTime - lastLaunch > launchInterval) {
+    if (auto && !showRunning && occupancy < 0.92 && clock.elapsedTime - lastLaunch > launchInterval) {
       launchSelected()
       lastLaunch = clock.elapsedTime
+    }
+    if (showRunning) {
+      showElapsed += dt
+      while (showQueue.length && showQueue[0].at <= showElapsed) {
+        const item = showQueue.shift()!
+        const launch = item.launch
+        const velocity = new THREE.Vector3(launch.vx, 16, launch.vz)
+        spawnRocket(new THREE.Vector3(launch.x, 8, launch.z), launch.presetId, velocity)
+      }
+      if (showQueue.length === 0) showRunning = false
     }
     for (let i = fountainEmitters.length - 1; i >= 0; i--) {
       const emitter = fountainEmitters[i]
@@ -490,11 +533,25 @@ document.querySelector('#clear')!.addEventListener('click', () => {
   rockets.length = 0
   pendingLaunches.length = 0
   fountainEmitters.length = 0
+  showQueue.length = 0
+  showRunning = false
 })
 document.querySelector('#fullscreen')!.addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
   else document.exitFullscreen?.()
 })
+const showSelect = document.querySelector<HTMLSelectElement>('#show-plan')!
+const showDescription = document.querySelector<HTMLElement>('#show-description')!
+for (const plan of SHOW_PLANS) {
+  const option = document.createElement('option')
+  option.value = plan.id
+  option.textContent = plan.name
+  showSelect.append(option)
+}
+showSelect.addEventListener('change', () => {
+  showDescription.textContent = getShowPlan(showSelect.value).description
+})
+document.querySelector('#launch-show')!.addEventListener('click', launchShow)
 const presetSelect = document.querySelector<HTMLSelectElement>('#firework-preset')!
 const presetDescription = document.querySelector<HTMLElement>('#firework-description')!
 for (const preset of FIREWORK_PRESETS) {
