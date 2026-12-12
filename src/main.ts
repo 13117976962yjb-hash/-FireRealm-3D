@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { getAllowedParticleCount, stepParticle } from './physics'
+import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import './style.css'
 
 type Quality = '省电' | '均衡' | '极致'
@@ -15,6 +16,11 @@ type Particle = {
   trailCount: number
   depth: number
   hasSplit: boolean
+  presetId: string
+  pattern: FireworkPattern
+  age: number
+  maxLife: number
+  trailScale: number
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!
@@ -42,13 +48,9 @@ root.innerHTML = `
         <div class="panel-heading"><div><span class="eyebrow">CREATE YOUR NIGHT</span><h1>创造一场<br>属于你的焰火</h1></div><span class="live-dot"></span></div>
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
-          <label>烟花形态</label>
-          <div class="shape-grid">
-            <button class="shape active" data-shape="球形">✺<span>球形</span></button>
-            <button class="shape" data-shape="环形">◎<span>环形</span></button>
-            <button class="shape" data-shape="双层">✷<span>双层</span></button>
-            <button class="shape" data-shape="柳树">☄<span>垂柳</span></button>
-          </div>
+          <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 16 种可选预设</span></div>
+          <select id="firework-preset" aria-label="选择烟花效果"></select>
+          <p class="scene-description" id="firework-description">均匀球形星点向外扩散，形成饱满花球。</p>
         </div>
         <div class="control-block">
           <div class="label-row"><label for="power">爆炸规模</label><output id="power-value">中等</output></div>
@@ -127,7 +129,7 @@ const particles: Particle[] = []
 const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
 let selectedColor = '#ffbd65'
-let selectedShape = '球形'
+let selectedPresetId = 'peony'
 let quality: Quality = '均衡'
 let power = 1
 let paused = false
@@ -165,9 +167,10 @@ function disposeParticleGroup(group: THREE.Group) {
   groupParticleCounts.delete(group)
 }
 
-function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0) {
+function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId) {
+  const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
-  const requestedCount = depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : baseCount
+  const requestedCount = depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : preset.pattern === 'comet' ? Math.round(baseCount * 0.62) : baseCount
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return
   const color = new THREE.Color(selectedColor)
@@ -208,13 +211,23 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     const theta = 2 * Math.PI * u
     const phi = Math.acos(2 * v - 1)
     let d = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
-    if (selectedShape === '环形') {
-      d.y = (Math.random() - 0.5) * 0.16
+    if (preset.pattern === 'ring') {
+      d.y = (Math.random() - 0.5) * 0.10
       d.normalize()
-    } else if (selectedShape === '双层' && i % 2 === 0) {
+    } else if (preset.pattern === 'double' && i % 2 === 0) {
       d.multiplyScalar(0.62)
-    } else if (selectedShape === '柳树') {
-      d.y = -Math.abs(d.y) * 1.35
+    } else if (preset.pattern === 'willow' || preset.pattern === 'horsetail') {
+      d.y = -Math.abs(d.y) * (preset.pattern === 'horsetail' ? 1.65 : 1.3)
+      d.normalize()
+    } else if (preset.pattern === 'palm') {
+      d.y *= 0.42
+      d.normalize()
+    } else if (preset.pattern === 'crossette') {
+      const branch = i % 4
+      const angle = branch * Math.PI / 2
+      d.set(Math.cos(angle) * 0.72 + d.x * 0.28, d.y * 0.35, Math.sin(angle) * 0.72 + d.z * 0.28).normalize()
+    } else if (preset.pattern === 'multi-break') {
+      d.y = d.y * 0.82 + (i % 2 === 0 ? 0.18 : -0.18)
       d.normalize()
     }
     directions.push(d)
@@ -223,11 +236,12 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
   geometry.attributes.color.needsUpdate = true
-  const speed = 5.5 + power * 3.8
+  const speed = (5.5 + power * 3.8) * preset.speedScale
   for (let i = 0; i < count; i++) {
     const d = directions[i]
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.55 : 1) * (0.65 + Math.random() * 0.65))
-    particles.push({ position: origin.clone(), velocity, life: (depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25), color: particleColors[i], group, index: i, trail: Array.from({ length: 6 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false })
+    const maxLife = ((depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25)) * preset.lifeScale
+    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: 6 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale })
   }
   groupParticleCounts.set(group, count)
   // 中心闪光
@@ -274,6 +288,7 @@ function animate() {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
       p.life -= dt
+      p.age += dt
       stepParticle(p.position, p.velocity, dt)
       p.trailCursor = (p.trailCursor + 1) % 6
       p.trail[p.trailCursor].copy(p.position)
@@ -285,13 +300,20 @@ function animate() {
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
-      const fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
+      let fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
+      if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
+      if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
+      let displayColor = p.color
+      if (p.pattern === 'color-change') {
+        const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
+        displayColor = p.color.clone().lerp(new THREE.Color('#75dfff'), transition)
+      }
       dirtyGroups.add(p.group)
 
       // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
-      if (p.depth === 0 && !p.hasSplit && p.life < 1.15 && p.index % 37 === 0) {
+      if (p.depth === 0 && !p.hasSplit && getFireworkPreset(p.presetId).split && p.life < p.maxLife * 0.52 && p.index % 37 === 0) {
         p.hasSplit = true
-        burst(p.position.clone(), 1)
+        burst(p.position.clone(), 1, p.presetId)
       }
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
@@ -308,7 +330,7 @@ function animate() {
           trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
           trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
         }
-        const trailFade = valid ? fade * (1 - j / 5) * 0.82 : 0
+        const trailFade = valid ? fade * (1 - j / 5) * 0.42 * p.trailScale : 0
         for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
       if (p.life <= 0) {
@@ -374,11 +396,18 @@ document.querySelector('#fullscreen')!.addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
   else document.exitFullscreen?.()
 })
-document.querySelectorAll<HTMLButtonElement>('.shape').forEach(btn => btn.addEventListener('click', () => {
-  document.querySelector('.shape.active')?.classList.remove('active')
-  btn.classList.add('active')
-  selectedShape = btn.dataset.shape || '球形'
-}))
+const presetSelect = document.querySelector<HTMLSelectElement>('#firework-preset')!
+const presetDescription = document.querySelector<HTMLElement>('#firework-description')!
+for (const preset of FIREWORK_PRESETS) {
+  const option = document.createElement('option')
+  option.value = preset.id
+  option.textContent = preset.name + ' · ' + preset.englishName
+  presetSelect.append(option)
+}
+presetSelect.addEventListener('change', () => {
+  selectedPresetId = presetSelect.value
+  presetDescription.textContent = getFireworkPreset(selectedPresetId).description
+})
 document.querySelectorAll<HTMLButtonElement>('.color').forEach(btn => btn.addEventListener('click', () => {
   document.querySelector('.color.active')?.classList.remove('active')
   btn.classList.add('active')
