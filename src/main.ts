@@ -6,6 +6,7 @@ import './style.css'
 type Quality = '省电' | '均衡' | '极致'
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string }
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
+type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -130,6 +131,7 @@ scene.add(floor)
 const particles: Particle[] = []
 const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
+const fountainEmitters: FountainEmitter[] = []
 // 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
 const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
@@ -173,10 +175,10 @@ function disposeParticleGroup(group: THREE.Group) {
   groupParticleCounts.delete(group)
 }
 
-function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId) {
+function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number) {
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
-  const requestedCount = depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : preset.pattern === 'comet' ? Math.round(baseCount * 0.62) : baseCount
+  const requestedCount = countOverride ?? (depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : preset.pattern === 'comet' ? Math.round(baseCount * 0.62) : baseCount)
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return
   const color = new THREE.Color(selectedColor)
@@ -284,7 +286,7 @@ function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8
     for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 1.2, 0, 0)), presetId: preset.id })
   } else if (preset.launchMode === 'fountain') {
     const ground = target.clone(); ground.y = -14
-    burst(ground, 0, preset.id)
+    fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id })
   } else {
     burst(target, 0, preset.id)
   }
@@ -317,11 +319,21 @@ function animate() {
   requestAnimationFrame(animate)
   const dt = Math.min(clock.getDelta(), 0.04)
   if (!paused) {
-    const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100) / PARTICLE_LIMIT[quality])
+    const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + fountainEmitters.length * 120) / PARTICLE_LIMIT[quality])
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && occupancy < 0.92 && clock.elapsedTime - lastLaunch > launchInterval) {
       launchSelected()
       lastLaunch = clock.elapsedTime
+    }
+    for (let i = fountainEmitters.length - 1; i >= 0; i--) {
+      const emitter = fountainEmitters[i]
+      emitter.remaining -= dt
+      emitter.accumulator += dt
+      while (emitter.accumulator >= 0.14 && emitter.remaining > 0) {
+        burst(emitter.position, 0, emitter.presetId, 18)
+        emitter.accumulator -= 0.14
+      }
+      if (emitter.remaining <= 0) fountainEmitters.splice(i, 1)
     }
     for (let i = pendingLaunches.length - 1; i >= 0; i--) {
       const pending = pendingLaunches[i]
@@ -477,6 +489,7 @@ document.querySelector('#clear')!.addEventListener('click', () => {
   }
   rockets.length = 0
   pendingLaunches.length = 0
+  fountainEmitters.length = 0
 })
 document.querySelector('#fullscreen')!.addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
