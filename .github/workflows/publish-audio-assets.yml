@@ -24,15 +24,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Download verified Freesound preview artifact
+      - name: Download latest verified Freesound preview artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          RUN_ID="$(gh api -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/workflows/fetch-audio-previews.yml/runs?branch=main&per_page=20" \
+            --jq '.workflow_runs | map(select(.status == "completed" and .conclusion == "success")) | .[0].id')"
+          test -n "$RUN_ID" && test "$RUN_ID" != "null"
+          ARTIFACT_ID="$(gh api -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name == "freesound-cc0-preview-audio" and .expired == false) | .id' | head -n 1)"
+          test -n "$ARTIFACT_ID"
+          echo "Using verified audio preview run: $RUN_ID"
           gh api -H "Accept: application/vnd.github+json" \
-            /repos/${GITHUB_REPOSITORY}/actions/artifacts/16619774844/zip > /tmp/audio.zip
+            "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID/zip" > /tmp/audio.zip
           mkdir -p artifacts/freesound-previews
           unzip -o /tmp/audio.zip -d /tmp/audio-artifact
-          find /tmp/audio-artifact -type f -name '*.ogg' -exec cp {} artifacts/freesound-previews/ \;
+          find /tmp/audio-artifact -type f -name '*.ogg' -exec cp {} artifacts/freesound-previews/ ;
           test -s artifacts/freesound-previews/409055-firework-display.ogg
           test -s artifacts/freesound-previews/422079-single-firework.ogg
       - name: Install FFmpeg
