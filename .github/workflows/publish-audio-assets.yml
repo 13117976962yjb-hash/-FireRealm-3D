@@ -3,6 +3,9 @@ name: Publish real firework audio clips
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/audio.ts'
+      - 'scripts/prepare_firework_audio.py'
   workflow_dispatch:
 
 permissions:
