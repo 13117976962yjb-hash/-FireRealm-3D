@@ -1,19 +1,45 @@
 type AudioClip = { file: string }
 
-const clips: AudioClip[] = [
-  { file: 'display-burst-1.ogg' },
-  { file: 'display-burst-2.ogg' },
-  { file: 'display-burst-3.ogg' },
-  { file: 'display-burst-4.ogg' },
-  { file: 'single-firework-burst.ogg' },
-]
+const clips = {
+  display: [
+    'display-burst-1.ogg',
+    'display-burst-2.ogg',
+    'display-burst-3.ogg',
+    'display-burst-4.ogg',
+  ],
+  single: 'single-firework-burst.ogg',
+}
 
 const baseUrl = '/-FireRealm-3D/'
 let enabled = true
 let unlocked = false
-let lastClip = -1
 const activeVoices: HTMLAudioElement[] = []
 const MAX_OVERLAPPING_VOICES = 3
+const lastByFamily = new Map<string, number>()
+
+// 目前素材只有两条原始录音的裁剪版本，不能假称每一种烟花都有专属实录。
+// 先按视觉/燃放形态分组，固定从对应音色池取片段，避免所有类型共用完全随机的声音池。
+const SOUND_FAMILY: Record<string, 'single' | 'display'> = {
+  peony: 'single',
+  chrysanthemum: 'display',
+  ring: 'single',
+  'double-peony': 'display',
+  willow: 'display',
+  'silver-willow': 'display',
+  palm: 'display',
+  crossette: 'single',
+  strobe: 'single',
+  crackle: 'display',
+  'color-change': 'single',
+  horsetail: 'display',
+  comet: 'single',
+  'multi-break': 'display',
+  'golden-brocade': 'display',
+  dahlia: 'single',
+  'rocket-peony': 'single',
+  'rocket-willow': 'display',
+  'roman-candle': 'single',
+}
 
 function audioUrl(file: string) {
   return baseUrl + 'audio/' + file
@@ -23,7 +49,7 @@ function audioUrl(file: string) {
 export function unlockAudio() {
   if (!enabled || unlocked) return
   unlocked = true
-  const primer = new Audio(audioUrl(clips[0].file))
+  const primer = new Audio(audioUrl(clips.single))
   primer.preload = 'auto'
   primer.muted = true
   primer.volume = 0
@@ -35,14 +61,13 @@ export function unlockAudio() {
       primer.removeAttribute('src')
       primer.load()
     }).catch(() => {
-      // 浏览器拒绝自动播放时，正式播放仍会在下一次用户手势后重试。
       unlocked = false
     })
   }
 }
 
-/** 只播放来自 CC0 烟花录音的真实爆响片段。 */
-export function playBurstSound(_presetId?: string) {
+/** 播放真实录音；按烟花形态分组，不用合成器或随机噪声伪造差异。 */
+export function playBurstSound(presetId = 'peony') {
   if (!enabled) return
   if (activeVoices.length >= MAX_OVERLAPPING_VOICES) {
     const oldest = activeVoices.shift()
@@ -52,13 +77,15 @@ export function playBurstSound(_presetId?: string) {
     }
   }
 
-  let index = Math.floor(Math.random() * clips.length)
-  if (clips.length > 1 && index === lastClip) index = (index + 1 + Math.floor(Math.random() * (clips.length - 1))) % clips.length
-  lastClip = index
+  const family = SOUND_FAMILY[presetId] ?? 'single'
+  const pool = family === 'single' ? [clips.single] : clips.display
+  const previous = lastByFamily.get(family) ?? -1
+  const index = pool.length === 1 ? 0 : (previous + 1) % pool.length
+  lastByFamily.set(family, index)
 
-  const voice = new Audio(audioUrl(clips[index].file))
+  const voice = new Audio(audioUrl(pool[index]))
   voice.preload = 'auto'
-  voice.volume = 0.52 + Math.random() * 0.06
+  voice.volume = family === 'display' ? 0.48 : 0.54
   voice.setAttribute('playsinline', '')
   activeVoices.push(voice)
   const cleanup = () => {
