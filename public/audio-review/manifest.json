@@ -1,0 +1,90 @@
+{
+  "retrieved_at_utc": "2026-12-12T14:59:18.630145+00:00",
+  "purpose": "non-commercial development review of CC0 sound previews",
+  "assets": [
+    {
+      "id": 409055,
+      "name": "Firework Display.wav",
+      "username": "mike_stranks",
+      "source": "https://freesound.org/people/mike_stranks/sounds/409055/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "duration_seconds": 483.24,
+      "sample_rate_hz": 44100.0,
+      "channels": 2,
+      "preview": "preview-hq-ogg",
+      "filename": "409055-firework-display.ogg",
+      "bytes": 11149919,
+      "sha256": "32bb4451f73d686f1cd83d33c985a153b335baf2ce6ff5871a3d8d23ded13663"
+    },
+    {
+      "id": 422079,
+      "name": "single firework.wav",
+      "username": "johnnyguitar01",
+      "source": "https://freesound.org/people/johnnyguitar01/sounds/422079/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "duration_seconds": 2.89605,
+      "sample_rate_hz": 44100.0,
+      "channels": 2,
+      "preview": "preview-hq-ogg",
+      "filename": "422079-single-firework.ogg",
+      "bytes": 60252,
+      "sha256": "bf7e1c94c15b53ca3c5eef04ee1a592c9dc41297fe0e1ec1f8a7364fdedea6b1"
+    },
+    {
+      "id": 840511,
+      "name": "Rocket Launch",
+      "username": "qubodup",
+      "source": "https://freesound.org/people/qubodup/sounds/840511/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "duration_seconds": 3.8149,
+      "sample_rate_hz": 48000.0,
+      "channels": 1,
+      "preview": "preview-hq-ogg",
+      "filename": "840511-rocket-launch.ogg",
+      "bytes": 46886,
+      "sha256": "06fd04364c5cb2b5aeea75f466578d98028ad3aa29bc618353f149d9b4ac9ef5"
+    },
+    {
+      "id": 347163,
+      "name": "Firework Single Rocket #1",
+      "username": "Kinoton",
+      "source": "https://freesound.org/people/Kinoton/sounds/347163/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "duration_seconds": 1.8,
+      "sample_rate_hz": 48000.0,
+      "channels": 1,
+      "preview": "preview-hq-ogg",
+      "filename": "347163-firework-single-rocket-1.ogg",
+      "bytes": 23708,
+      "sha256": "b97a02404c6f788f18fa0a98cb3f20ebbeaf7d3ebb817daf63403b714c2fc7cf"
+    },
+    {
+      "id": 336008,
+      "name": "Whistle and Explosion Single_Firework",
+      "username": "Rudmer_Rotteveel",
+      "source": "https://freesound.org/people/Rudmer_Rotteveel/sounds/336008/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "duration_seconds": 2.39197,
+      "sample_rate_hz": 44100.0,
+      "channels": 2,
+      "preview": "preview-hq-ogg",
+      "filename": "336008-whistle-and-explosion.ogg",
+      "bytes": 56149,
+      "sha256": "659f761e99979c235e382163ab59d6b17a4e5bd159f9fb66c621afda0046662e"
+    },
+    {
+      "id": 750682,
+      "name": "Firework Crackle",
+      "username": "LukaCafuka",
+      "source": "https://freesound.org/people/LukaCafuka/sounds/750682/",
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "duration_seconds": 1.6741,
+      "sample_rate_hz": 48000.0,
+      "channels": 2,
+      "preview": "preview-hq-ogg",
+      "filename": "750682-firework-crackle.ogg",
+      "bytes": 41425,
+      "sha256": "2c6a5e6b343476eb88f98d17358219c5a9a7a9080dfab735b15ebd0e8671ac3d"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>焰界｜真实烟花录音试听台</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080d19;color:#edf2ff;font:16px/1.55 system-ui,-apple-system,"Noto Sans SC",sans-serif;padding:22px 14px 40px}main{max-width:760px;margin:auto}.eyebrow{color:#f5bb72;letter-spacing:.14em;font-size:12px}h1{font-size:27px;margin:8px 0}.intro,.muted{color:#aebbd2}.notice{background:#151e30;border:1px solid #34425c;border-radius:12px;padding:13px;margin:16px 0 20px;font-size:14px}.track{background:#111a2b;border:1px solid #273650;border-radius:15px;padding:16px;margin:13px 0}.meta{display:flex;justify-content:space-between;gap:10px;color:#9eacc5;font-size:12px}.id{color:#f3bd79}h2{font-size:18px;margin:8px 0 2px}.author{color:#aebbd2;font-size:13px;margin:3px 0 10px}.desc{font-size:14px;color:#c4cee0;margin:8px 0 12px}audio{display:block;width:100%;height:42px;margin:8px 0 12px}a{color:#8ed7ff;font-size:13px}.state{padding:18px;color:#b9c6dc;background:#111a2b;border-radius:12px}footer{font-size:12px;color:#8391a9;margin-top:24px}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">FIREREALM 3D · AUDIO REVIEW</div>
+<h1>真实烟花录音试听台</h1>
+<p class="intro">这里集中试听自动核验过来源信息的录音。点播放即可试听；播放另一条时会自动暂停上一条，适合手机操作。</p>
+<div class="notice"><b>试听与许可说明</b><br>录音来源、作者和许可信息来自 Freesound API 元数据。页面中的文件是 HQ OGG 预览，不是原始无损 WAV。自动核验不等于人工听辨：请按实际听感判断它适合发射、哨音、爆响还是噼啪声。CC0 素材许可与 Freesound API 的使用条款是两件事；本页仅用于非商业开发评审，商业使用前仍需另行核实 API 条款。</div>
+<div id="status" class="state">正在读取录音清单…</div>
+<div id="tracks"></div>
+<footer>焰界 FireRealm 3D · 录音保留原始来源链接和 SHA256 清单。</footer>
+</main>
+<script>
+(async()=>{
+ const status=document.getElementById('status'), root=document.getElementById('tracks');
+ try{
+  const response=await fetch('./manifest.json',{cache:'no-store'});
+  if(!response.ok) throw new Error('录音清单暂不可用');
+  const manifest=await response.json();
+  const assets=Array.isArray(manifest.assets)?manifest.assets:[];
+  if(!assets.length) throw new Error('清单中没有录音');
+  status.textContent='已载入 '+assets.length+' 条录音。建议戴耳机逐条试听。';
+  const players=[];
+  for(const item of assets){
+   const card=document.createElement('article'); card.className='track';
+   const meta=document.createElement('div'); meta.className='meta';
+   const id=document.createElement('span'); id.className='id'; id.textContent='Freesound #'+item.id;
+   const duration=document.createElement('span'); duration.textContent=(Number(item.duration_seconds)||0).toFixed(2)+' 秒';
+   meta.append(id,duration);
+   const title=document.createElement('h2'); title.textContent=item.name||item.filename;
+   const author=document.createElement('p'); author.className='author'; author.textContent='录音作者：'+(item.username||'未知')+' · '+(item.license||'许可待核对');
+   const desc=document.createElement('p'); desc.className='desc'; desc.textContent=item.classification||'真实录音候选，具体用途请以试听为准。';
+   const audio=document.createElement('audio'); audio.controls=true; audio.preload='none'; audio.src='./'+encodeURIComponent(item.filename);
+   audio.addEventListener('play',()=>players.forEach(other=>{if(other!==audio)other.pause()})); players.push(audio);
+   const source=document.createElement('a'); source.textContent='查看原始录音与许可页面'; source.href=typeof item.source==='string'&&item.source.startsWith('https://freesound.org/')?item.source:'#'; source.target='_blank'; source.rel='noopener noreferrer';
+   card.append(meta,title,author,desc,audio,source); root.append(card);
+  }
+ }catch(error){status.textContent='试听清单加载失败：'+error.message+'。请稍后重试。'}
+})();
+</script>
+</body></html>
