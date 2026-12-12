@@ -15,3 +15,7 @@ select option{background:#111a2d;color:#e8edf9}
 .show-launch{width:100%;min-height:38px;margin-top:10px;border:1px solid #d9aa6d66;border-radius:8px;background:linear-gradient(110deg,#d9aa6d20,#d9aa6d08);color:#f0c58b;font-size:11px;font-weight:700}
 .show-launch:active{transform:translateY(1px);background:#d9aa6d25}
 @media(max-width:680px){.show-launch{min-height:42px;font-size:12px}}
+
+.sound-toggle{border:1px solid #ffffff20;border-radius:8px;background:#ffffff08;color:#a9e7ca;padding:7px 10px;font-size:10px;white-space:nowrap}
+.sound-toggle[aria-pressed="false"]{color:#8490a9;border-color:#ffffff12}
+@media(max-width:680px){.top-actions{gap:8px}.sound-toggle{padding:7px 8px;font-size:9px}}
