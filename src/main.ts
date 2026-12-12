@@ -1,0 +1,316 @@
+import * as THREE from 'three'
+import './style.css'
+
+type Quality = '省电' | '均衡' | '极致'
+type Particle = {
+  position: THREE.Vector3
+  velocity: THREE.Vector3
+  life: number
+  maxLife: number
+  size: number
+  color: THREE.Color
+  group: THREE.Group
+  trail: THREE.Vector3[]
+}
+
+const root = document.querySelector<HTMLDivElement>('#app')!
+root.innerHTML = `
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="brand-mark">焰</span><span><b>焰界</b><small>三维烟花创作引擎</small></span></a>
+      <div class="top-actions">
+        <span class="status"><i></i> 本地实时渲染</span>
+        <button id="fullscreen" class="icon-btn" aria-label="全屏">⛶</button>
+      </div>
+    </header>
+    <section class="stage-wrap">
+      <div id="stage" class="stage">
+        <div class="stage-hint">拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射</div>
+        <div class="crosshair">✦</div>
+        <div class="loading" id="loading">正在点亮三维夜空…</div>
+      </div>
+      <aside class="panel">
+        <div class="panel-heading"><div><span class="eyebrow">CREATE YOUR NIGHT</span><h1>创造一场<br>属于你的焰火</h1></div><span class="live-dot"></span></div>
+        <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
+        <div class="control-block">
+          <label>烟花形态</label>
+          <div class="shape-grid">
+            <button class="shape active" data-shape="球形">✺<span>球形</span></button>
+            <button class="shape" data-shape="环形">◎<span>环形</span></button>
+            <button class="shape" data-shape="双层">✷<span>双层</span></button>
+            <button class="shape" data-shape="柳树">☄<span>垂柳</span></button>
+          </div>
+        </div>
+        <div class="control-block">
+          <div class="label-row"><label for="power">爆炸规模</label><output id="power-value">中等</output></div>
+          <input id="power" type="range" min="0" max="2" value="1" />
+        </div>
+        <div class="control-block">
+          <label>色彩主题</label>
+          <div class="colors">
+            <button class="color active" data-color="#ffbd65" style="--c:#ffbd65" aria-label="金色"></button>
+            <button class="color" data-color="#67d9ff" style="--c:#67d9ff" aria-label="冰蓝"></button>
+            <button class="color" data-color="#ff6e9f" style="--c:#ff6e9f" aria-label="玫红"></button>
+            <button class="color" data-color="#b59aff" style="--c:#b59aff" aria-label="紫色"></button>
+            <button class="color" data-color="#a7ffcf" style="--c:#a7ffcf" aria-label="薄荷绿"></button>
+            <button class="color" data-color="#fff1bd" style="--c:#fff1bd" aria-label="暖白"></button>
+          </div>
+        </div>
+        <div class="control-block">
+          <div class="label-row"><label>渲染质量</label><span class="subtle">根据设备性能选择</span></div>
+          <div class="quality">
+            <button data-quality="省电">省电</button><button class="active" data-quality="均衡">均衡</button><button data-quality="极致">极致</button>
+          </div>
+        </div>
+        <div class="button-row">
+          <button id="launch" class="primary"><span>✦</span> 发射烟花</button>
+          <button id="auto" class="secondary active">自动演示：开</button>
+        </div>
+        <div class="button-row lower">
+          <button id="pause" class="text-btn">Ⅱ 暂停</button>
+          <button id="clear" class="text-btn">清空夜空</button>
+        </div>
+        <div class="panel-foot"><span>ENGINE <b>0.1.0</b></span><span>THREE.JS · WEBGL</span></div>
+      </aside>
+    </section>
+    <footer><span>焰界 FireRealm 3D</span><span>让创意在三维夜空中绽放</span><span>开源项目 · 持续开发中</span></footer>
+  </main>
+`
+
+const stage = document.querySelector<HTMLDivElement>('#stage')!
+const scene = new THREE.Scene()
+scene.background = new THREE.Color('#080b18')
+scene.fog = new THREE.FogExp2('#080b18', 0.012)
+const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
+camera.position.set(0, 8, 34)
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8))
+renderer.setSize(stage.clientWidth, stage.clientHeight)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.35
+stage.prepend(renderer.domElement)
+
+scene.add(new THREE.AmbientLight(0x9aa9ff, 0.5))
+const pointLight = new THREE.PointLight(0x5278ff, 18, 100)
+pointLight.position.set(0, 8, -8)
+scene.add(pointLight)
+
+// 远景星点，作为空间深度参照
+const starPositions = new Float32Array(1800 * 3)
+for (let i = 0; i < 1800; i++) {
+  starPositions[i * 3] = (Math.random() - 0.5) * 180
+  starPositions[i * 3 + 1] = (Math.random() - 0.2) * 100
+  starPositions[i * 3 + 2] = -Math.random() * 100
+}
+const starGeo = new THREE.BufferGeometry()
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3))
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x9aa9d9, size: 0.13, transparent: true, opacity: 0.7 }))
+scene.add(stars)
+
+const floor = new THREE.GridHelper(160, 40, 0x172343, 0x101a32)
+floor.position.y = -15
+;(floor.material as THREE.Material).transparent = true
+;(floor.material as THREE.Material).opacity = 0.18
+scene.add(floor)
+
+const particles: Particle[] = []
+let selectedColor = '#ffbd65'
+let selectedShape = '球形'
+let quality: Quality = '均衡'
+let power = 1
+let paused = false
+let auto = true
+let lastLaunch = 0
+let drag = false
+let previous = { x: 0, y: 0 }
+let yaw = 0
+let pitch = 0.12
+let cameraDistance = 35
+const clock = new THREE.Clock()
+const raycaster = new THREE.Raycaster()
+const pointer = new THREE.Vector2()
+const launchPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
+
+function updateCamera() {
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * cameraDistance, 8 + Math.sin(pitch) * cameraDistance, Math.cos(yaw) * Math.cos(pitch) * cameraDistance)
+  camera.lookAt(0, 5, -5)
+}
+updateCamera()
+
+function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24)) {
+  const count = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
+  const color = new THREE.Color(selectedColor)
+  const group = new THREE.Group()
+  scene.add(group)
+  const positions = new Float32Array(count * 3)
+  const colors = new Float32Array(count * 3)
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  const material = new THREE.PointsMaterial({ size: quality === '极致' ? 0.22 : 0.28, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+  const cloud = new THREE.Points(geometry, material)
+  group.add(cloud)
+  const directions: THREE.Vector3[] = []
+  for (let i = 0; i < count; i++) {
+    const u = Math.random()
+    const v = Math.random()
+    const theta = 2 * Math.PI * u
+    const phi = Math.acos(2 * v - 1)
+    let d = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
+    if (selectedShape === '环形') {
+      d.y = (Math.random() - 0.5) * 0.16
+      d.normalize()
+    } else if (selectedShape === '双层' && i % 2 === 0) {
+      d.multiplyScalar(0.62)
+    } else if (selectedShape === '柳树') {
+      d.y = -Math.abs(d.y) * 1.35
+      d.normalize()
+    }
+    directions.push(d)
+    const c = color.clone().lerp(new THREE.Color('#fff4d6'), Math.random() * 0.55)
+    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
+  }
+  geometry.attributes.color.needsUpdate = true
+  const speed = 5.5 + power * 3.8
+  for (let i = 0; i < count; i++) {
+    const d = directions[i]
+    const velocity = d.multiplyScalar(speed * (0.65 + Math.random() * 0.65))
+    particles.push({ position: origin.clone(), velocity, life: 1.8 + Math.random() * 1.25, maxLife: 3.05, size: 1, color, group, trail: [] })
+  }
+  // 中心闪光
+  const flash = new THREE.PointLight(color, 75, 22)
+  flash.position.copy(origin)
+  group.add(flash)
+  window.setTimeout(() => { flash.intensity = 0 }, 160)
+}
+
+function launchAt(clientX: number, clientY: number) {
+  const rect = renderer.domElement.getBoundingClientRect()
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1
+  raycaster.setFromCamera(pointer, camera)
+  const target = new THREE.Vector3()
+  if (raycaster.ray.intersectPlane(launchPlane, target)) {
+    target.y = THREE.MathUtils.clamp(target.y, -2, 28)
+    target.x = THREE.MathUtils.clamp(target.x, -28, 28)
+    burst(target)
+  } else burst()
+}
+
+function resize() {
+  const w = stage.clientWidth
+  const h = stage.clientHeight
+  camera.aspect = w / h
+  camera.updateProjectionMatrix()
+  renderer.setSize(w, h)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === '极致' ? 2 : quality === '均衡' ? 1.6 : 1))
+}
+new ResizeObserver(resize).observe(stage)
+
+function animate() {
+  requestAnimationFrame(animate)
+  const dt = Math.min(clock.getDelta(), 0.04)
+  if (!paused) {
+    if (auto && clock.elapsedTime - lastLaunch > (quality === '极致' ? 0.8 : 1.15)) {
+      burst()
+      lastLaunch = clock.elapsedTime
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]
+      p.life -= dt
+      p.velocity.y -= 5.2 * dt
+      p.velocity.multiplyScalar(Math.pow(0.985, dt * 60))
+      p.position.addScaledVector(p.velocity, dt)
+      p.trail.unshift(p.position.clone())
+      if (p.trail.length > 5) p.trail.pop()
+      const geometry = (p.group.children[0] as THREE.Points).geometry
+      const attr = geometry.attributes.position as THREE.BufferAttribute
+      const idx = particles.slice(0, i).filter(x => x.group === p.group).length
+      attr.setXYZ(idx, p.position.x, p.position.y, p.position.z)
+      attr.needsUpdate = true
+      const fade = THREE.MathUtils.clamp(p.life / 0.7, 0, 1)
+      ;((p.group.children[0] as THREE.Points).material as THREE.PointsMaterial).opacity = fade
+      if (p.life <= 0) {
+        // 同一爆炸的粒子逐个结束；组在最后一个粒子结束时清理
+        const group = p.group
+        particles.splice(i, 1)
+        if (!particles.some(x => x.group === group)) {
+          scene.remove(group)
+          group.traverse(o => {
+            if (o instanceof THREE.Points) { o.geometry.dispose(); (o.material as THREE.Material).dispose() }
+          })
+        }
+      }
+    }
+  }
+  renderer.render(scene, camera)
+}
+animate()
+document.querySelector('#loading')?.remove()
+
+document.querySelector('#launch')!.addEventListener('click', () => burst())
+document.querySelector('#auto')!.addEventListener('click', e => {
+  auto = !auto
+  ;(e.currentTarget as HTMLButtonElement).textContent = auto ? '自动演示：开' : '自动演示：关'
+  ;(e.currentTarget as HTMLButtonElement).classList.toggle('active', auto)
+})
+document.querySelector('#pause')!.addEventListener('click', e => {
+  paused = !paused
+  ;(e.currentTarget as HTMLButtonElement).textContent = paused ? '▶ 继续' : 'Ⅱ 暂停'
+})
+document.querySelector('#clear')!.addEventListener('click', () => {
+  for (const p of particles) scene.remove(p.group)
+  particles.length = 0
+})
+document.querySelector('#fullscreen')!.addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
+  else document.exitFullscreen?.()
+})
+document.querySelectorAll<HTMLButtonElement>('.shape').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelector('.shape.active')?.classList.remove('active')
+  btn.classList.add('active')
+  selectedShape = btn.dataset.shape || '球形'
+}))
+document.querySelectorAll<HTMLButtonElement>('.color').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelector('.color.active')?.classList.remove('active')
+  btn.classList.add('active')
+  selectedColor = btn.dataset.color || '#ffbd65'
+}))
+document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelector('[data-quality].active')?.classList.remove('active')
+  btn.classList.add('active')
+  quality = btn.dataset.quality as Quality
+  resize()
+}))
+document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e => {
+  power = Number((e.target as HTMLInputElement).value)
+  document.querySelector('#power-value')!.textContent = ['小型', '中等', '大型'][power]
+})
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  drag = true; previous = { x: e.clientX, y: e.clientY }
+  renderer.domElement.setPointerCapture(e.pointerId)
+})
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag) return
+  const dx = e.clientX - previous.x, dy = e.clientY - previous.y
+  if (Math.abs(dx) + Math.abs(dy) > 2) {
+    yaw -= dx * 0.006
+    pitch = THREE.MathUtils.clamp(pitch + dy * 0.004, -0.65, 0.8)
+    updateCamera()
+  }
+  previous = { x: e.clientX, y: e.clientY }
+})
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!drag) return
+  drag = false
+  const dx = e.clientX - previous.x, dy = e.clientY - previous.y
+  if (Math.abs(dx) + Math.abs(dy) < 3 && e.pointerType !== 'mouse') launchAt(e.clientX, e.clientY)
+})
+renderer.domElement.addEventListener('click', e => {
+  if ((e as MouseEvent).detail > 0) launchAt(e.clientX, e.clientY)
+})
+renderer.domElement.addEventListener('wheel', e => {
+  cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * 0.025, 16, 70)
+  updateCamera()
+}, { passive: true })
