@@ -232,8 +232,8 @@ function disposeParticleGroup(group: THREE.Group) {
     if (object instanceof THREE.Points || object instanceof THREE.LineSegments) {
       object.geometry.dispose()
       const material = object.material
-      if (Array.isArray(material)) material.forEach(item => { item.map?.dispose(); item.dispose() })
-      else { material.map?.dispose(); material.dispose() }
+      if (Array.isArray(material)) material.forEach(item => { if (item instanceof THREE.PointsMaterial) item.map?.dispose(); item.dispose() })
+      else { if (material instanceof THREE.PointsMaterial) material.map?.dispose(); material.dispose() }
     }
   })
   groupParticleCounts.delete(group)
