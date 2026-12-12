@@ -8,7 +8,7 @@ const clips: AudioClip[] = [
   { file: 'single-firework-burst.ogg' },
 ]
 
-const baseUrl = import.meta.env.BASE_URL
+const baseUrl = '/-FireRealm-3D/'
 let enabled = true
 let unlocked = false
 let lastClip = -1
@@ -59,7 +59,7 @@ export function playBurstSound(_presetId?: string) {
   const voice = new Audio(audioUrl(clips[index].file))
   voice.preload = 'auto'
   voice.volume = 0.52 + Math.random() * 0.06
-  voice.playsInline = true
+  voice.setAttribute('playsinline', '')
   activeVoices.push(voice)
   const cleanup = () => {
     const position = activeVoices.indexOf(voice)
