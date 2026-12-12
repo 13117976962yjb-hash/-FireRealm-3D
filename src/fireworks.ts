@@ -1,0 +1,56 @@
+export type FireworkPattern =
+  | 'peony'
+  | 'ring'
+  | 'double'
+  | 'willow'
+  | 'palm'
+  | 'crossette'
+  | 'strobe'
+  | 'crackle'
+  | 'color-change'
+  | 'horsetail'
+  | 'comet'
+  | 'multi-break'
+
+export type FireworkCategory = '空中礼花弹' | '特殊星体效果' | '多段绽放'
+
+export type FireworkPreset = {
+  id: string
+  name: string
+  englishName: string
+  category: FireworkCategory
+  pattern: FireworkPattern
+  speedScale: number
+  lifeScale: number
+  trailScale: number
+  split: boolean
+  description: string
+}
+
+export const FIREWORK_PRESETS: FireworkPreset[] = [
+  { id: 'peony', name: '牡丹', englishName: 'Peony', category: '空中礼花弹', pattern: 'peony', speedScale: 1, lifeScale: 1, trailScale: 1, split: true, description: '均匀球形星点向外扩散，形成饱满花球。' },
+  { id: 'chrysanthemum', name: '菊花', englishName: 'Chrysanthemum', category: '空中礼花弹', pattern: 'comet', speedScale: 0.92, lifeScale: 1.2, trailScale: 1.8, split: false, description: '较长发光尾迹构成细密放射状花瓣。' },
+  { id: 'ring', name: '环形', englishName: 'Ring', category: '空中礼花弹', pattern: 'ring', speedScale: 1, lifeScale: 1, trailScale: 0.9, split: false, description: '粒子集中在近似同一平面，形成清晰圆环。' },
+  { id: 'double-peony', name: '双层牡丹', englishName: 'Double Peony', category: '空中礼花弹', pattern: 'double', speedScale: 1, lifeScale: 1.1, trailScale: 1, split: false, description: '内外两层不同半径的球形花层。' },
+  { id: 'willow', name: '金柳垂枝', englishName: 'Willow', category: '空中礼花弹', pattern: 'willow', speedScale: 0.78, lifeScale: 1.9, trailScale: 2.4, split: false, description: '长寿命金色火星缓慢下垂，形成柳枝轮廓。' },
+  { id: 'silver-willow', name: '银柳', englishName: 'Silver Willow', category: '空中礼花弹', pattern: 'willow', speedScale: 0.82, lifeScale: 1.75, trailScale: 2.2, split: false, description: '银白色长尾火星形成低垂的细线。' },
+  { id: 'palm', name: '棕榈', englishName: 'Palm', category: '空中礼花弹', pattern: 'palm', speedScale: 0.88, lifeScale: 1.45, trailScale: 1.8, split: false, description: '少量粗壮主枝向外伸展，末端带有明亮星点。' },
+  { id: 'crossette', name: '十字分裂', englishName: 'Crossette', category: '特殊星体效果', pattern: 'crossette', speedScale: 0.95, lifeScale: 1.15, trailScale: 1.1, split: false, description: '主星向外运动后分裂成数束子星。' },
+  { id: 'strobe', name: '闪烁星', englishName: 'Strobe', category: '特殊星体效果', pattern: 'strobe', speedScale: 0.9, lifeScale: 1.35, trailScale: 0.8, split: false, description: '亮度随时间快速脉冲变化，形成闪烁星点。' },
+  { id: 'crackle', name: '噼啪爆裂', englishName: 'Crackle', category: '特殊星体效果', pattern: 'crackle', speedScale: 1.05, lifeScale: 0.9, trailScale: 0.7, split: true, description: '主星运动中产生短促、细碎的次级火星。' },
+  { id: 'color-change', name: '变色花', englishName: 'Color Change', category: '特殊星体效果', pattern: 'color-change', speedScale: 0.95, lifeScale: 1.25, trailScale: 1, split: false, description: '绽放后颜色由暖色逐渐过渡到冷色。' },
+  { id: 'horsetail', name: '马尾', englishName: 'Horsetail', category: '空中礼花弹', pattern: 'horsetail', speedScale: 0.72, lifeScale: 1.8, trailScale: 2.5, split: false, description: '粒子集中向下形成柔和弧垂的尾束。' },
+  { id: 'comet', name: '彗星尾', englishName: 'Comet', category: '特殊星体效果', pattern: 'comet', speedScale: 1.15, lifeScale: 1.1, trailScale: 2.1, split: false, description: '明亮星体带有明显连续尾迹。' },
+  { id: 'multi-break', name: '多段开花', englishName: 'Multi-break', category: '多段绽放', pattern: 'multi-break', speedScale: 0.92, lifeScale: 1.25, trailScale: 1.1, split: true, description: '主层绽放后出现延迟的次级星团。' },
+  { id: 'golden-brocade', name: '金色锦冠', englishName: 'Brocade Crown', category: '空中礼花弹', pattern: 'willow', speedScale: 0.8, lifeScale: 2, trailScale: 2.3, split: false, description: '金色长尾星缓慢舒展并向下垂落。' },
+  { id: 'dahlia', name: '大丽花', englishName: 'Dahlia', category: '空中礼花弹', pattern: 'peony', speedScale: 1.12, lifeScale: 0.9, trailScale: 0.7, split: false, description: '较大半径、较短尾迹的饱满球状绽放。' },
+]
+
+const presetIds = new Set(FIREWORK_PRESETS.map(preset => preset.id))
+if (presetIds.size !== FIREWORK_PRESETS.length) {
+  throw new Error('烟花预设 ID 必须唯一')
+}
+
+export function getFireworkPreset(id: string): FireworkPreset {
+  return FIREWORK_PRESETS.find(preset => preset.id === id) ?? FIREWORK_PRESETS[0]
+}
