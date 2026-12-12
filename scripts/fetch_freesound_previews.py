@@ -37,6 +37,34 @@ SOUNDS = (
         "filename": "422079-single-firework.ogg",
         "source": "https://freesound.org/people/johnnyguitar01/sounds/422079/",
     },
+    {
+        "id": 840511,
+        "name_contains": "rocket launch",
+        "username": "qubodup",
+        "filename": "840511-rocket-launch.ogg",
+        "source": "https://freesound.org/people/qubodup/sounds/840511/",
+    },
+    {
+        "id": 347163,
+        "name_contains": "firework single rocket #1",
+        "username": "Kinoton",
+        "filename": "347163-firework-single-rocket-1.ogg",
+        "source": "https://freesound.org/people/Kinoton/sounds/347163/",
+    },
+    {
+        "id": 336008,
+        "name_contains": "whistle and explosion single_firework",
+        "username": "Rudmer_Rotteveel",
+        "filename": "336008-whistle-and-explosion.ogg",
+        "source": "https://freesound.org/people/Rudmer_Rotteveel/sounds/336008/",
+    },
+    {
+        "id": 750682,
+        "name_contains": "firework crackle",
+        "username": "LukaCafuka",
+        "filename": "750682-firework-crackle.ogg",
+        "source": "https://freesound.org/people/LukaCafuka/sounds/750682/",
+    },
 )
 
 
