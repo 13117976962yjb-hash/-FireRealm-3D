@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "purpose": "FireRealm真实烟花录音短片段",
+  "processing": "从CC0 OGG预览音频裁切；长录音片段仅做35ms边缘淡入淡出；未使用AI合成、振荡器或随机噪声；未做变速。",
+  "sources": [
+    "https://freesound.org/people/mike_stranks/sounds/409055/",
+    "https://freesound.org/people/johnnyguitar01/sounds/422079/"
+  ],
+  "clips": [
+    {
+      "file": "display-burst-1.ogg",
+      "source_id": "409055",
+      "source_title": "Firework Display.wav",
+      "source_url": "https://freesound.org/people/mike_stranks/sounds/409055/",
+      "license": "CC0 1.0",
+      "excerpt_start_seconds": 14.95,
+      "excerpt_end_seconds": 18.15,
+      "duration_seconds": 3.2,
+      "classification": "现场烟花表演录音片段；爆响/余响候选，未经人工听辨",
+      "sha256": "5255ca53d2a9ba59c273bb572f5b8097fb9a9a569276786a1d38138b0e43b047"
+    },
+    {
+      "file": "display-burst-2.ogg",
+      "source_id": "409055",
+      "source_title": "Firework Display.wav",
+      "source_url": "https://freesound.org/people/mike_stranks/sounds/409055/",
+      "license": "CC0 1.0",
+      "excerpt_start_seconds": 45.75,
+      "excerpt_end_seconds": 48.95,
+      "duration_seconds": 3.2,
+      "classification": "现场烟花表演录音片段；爆响/余响候选，未经人工听辨",
+      "sha256": "81b2a0f40a50fbebc3a8f2e7426f3425ffbe37d0e934187612f3a70c8d614d05"
+    },
+    {
+      "file": "display-burst-3.ogg",
+      "source_id": "409055",
+      "source_title": "Firework Display.wav",
+      "source_url": "https://freesound.org/people/mike_stranks/sounds/409055/",
+      "license": "CC0 1.0",
+      "excerpt_start_seconds": 213.25,
+      "excerpt_end_seconds": 216.45,
+      "duration_seconds": 3.2,
+      "classification": "现场烟花表演录音片段；爆响/余响候选，未经人工听辨",
+      "sha256": "f6e72262cc3a59cc050a270dca52e342a3484cedc1b2b805ba23c1af7be4114f"
+    },
+    {
+      "file": "display-burst-4.ogg",
+      "source_id": "409055",
+      "source_title": "Firework Display.wav",
+      "source_url": "https://freesound.org/people/mike_stranks/sounds/409055/",
+      "license": "CC0 1.0",
+      "excerpt_start_seconds": 336.95,
+      "excerpt_end_seconds": 340.15,
+      "duration_seconds": 3.2,
+      "classification": "现场烟花表演录音片段；爆响/余响候选，未经人工听辨",
+      "sha256": "8fb7be35fe668f362e8018428f0b5ca8986ce515db72b3f4c2bda9d0291242a1"
+    },
+    {
+      "file": "single-firework-burst.ogg",
+      "source_id": "422079",
+      "source_title": "single firework.wav",
+      "source_url": "https://freesound.org/people/johnnyguitar01/sounds/422079/",
+      "license": "CC0 1.0",
+      "excerpt_start_seconds": 0,
+      "excerpt_end_seconds": 2.896,
+      "duration_seconds": 2.896,
+      "classification": "单次烟花录音；爆响候选，未经人工听辨",
+      "sha256": "bf7e1c94c15b53ca3c5eef04ee1a592c9dc41297fe0e1ec1f8a7364fdedea6b1"
+    }
+  ],
+  "limitations": [
+    "全部为44.1kHz双声道OGG Vorbis预览文件，并非原始无损WAV。",
+    "长录音裁切点由峰值包络初筛，未经人工听辨；片段类别仅为候选。",
+    "目前没有可确认的独立火箭升空/嘶鸣录音，因此不伪造发射声，也不把爆炸声冒充发射声。"
+  ]
+}
