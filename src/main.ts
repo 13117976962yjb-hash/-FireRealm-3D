@@ -153,7 +153,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   // 每个粒子保留 4 个轨迹点，并以 3 条线段连续连接，避免点状拖尾断裂。
   const trailPositions = new Float32Array(count * 3 * 2 * 3)
   const trailColors = new Float32Array(count * 3 * 2 * 3)
-  for (let i = 0; i < count * 18; i++) trailPositions[i * 3 + 1] = -10000
+  for (let i = 0; i < count * 6; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -290,8 +290,8 @@ function animate() {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
         colorAttr.setXYZ(p.index, 0, 0, 0)
-        for (let j = 0; j < 18; j++) {
-          const trailIndex = p.index * 18 + j
+        for (let j = 0; j < 6; j++) {
+          const trailIndex = p.index * 6 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
