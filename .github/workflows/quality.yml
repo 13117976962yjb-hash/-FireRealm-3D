@@ -1,0 +1,30 @@
+name: 焰界代码质量检查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安装依赖
+        run: npm install --no-audit --no-fund
+      - name: 单元测试
+        run: npm test
+      - name: TypeScript 类型检查
+        run: npm run check
+      - name: 生产构建
+        run: npm run build
