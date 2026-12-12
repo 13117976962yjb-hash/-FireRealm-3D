@@ -73,6 +73,11 @@ export function unlockAudio() {
 /** 播放真实录音；按烟花形态分组，不用合成器或随机噪声伪造差异。 */
 export function playBurstSound(presetId = 'peony') {
   if (!enabled) return
+
+  // 静音预设必须在占用音轨之前退出，不能为了“播放静音”中断已有真实录音。
+  const family = getSoundFamily(presetId)
+  if (family === 'silent') return
+
   if (activeVoices.length >= MAX_OVERLAPPING_VOICES) {
     const oldest = activeVoices.shift()
     if (oldest) {
@@ -80,9 +85,6 @@ export function playBurstSound(presetId = 'peony') {
       oldest.currentTime = 0
     }
   }
-
-  const family = getSoundFamily(presetId)
-  if (family === 'silent') return
   const pool = family === 'single' ? [clips.single] : clips.display
   const previous = lastByFamily.get(family) ?? -1
   const index = pool.length === 1 ? 0 : (previous + 1) % pool.length
