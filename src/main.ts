@@ -469,7 +469,7 @@ function animate() {
           trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
           trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
         }
-        const trailFade = valid ? fade * (1 - j / 3) * 0.2 * Math.min(p.trailScale, 1.5) : 0
+        const trailFade = valid ? fade * (1 - j / TRAIL_SEGMENT_COUNT) * 0.2 * Math.min(p.trailScale, 1.5) : 0
         for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
       if (p.life <= 0) {
