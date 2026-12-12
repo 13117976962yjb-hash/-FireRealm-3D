@@ -27,7 +27,8 @@
 ## 获取路径与当前限制
 
 - Freesound 官方 API 的原始音频下载接口需要 OAuth2；预览文件可通过 `previews` 字段提供的 CDN URL 获取，访问预览本身不需要 OAuth2。
-- 但取得 `previews` 字段仍需先调用 Freesound APIv2 的 Sound Instance 元数据接口；该接口需要 API credential（token）。不得猜测 CDN 路径或拼接预览 URL。
+- 取得 `previews` 字段需要调用 Freesound APIv2 的 Sound Instance 元数据接口（`GET https://freesound.org/apiv2/sounds/{sound_id}/`），并通过 `Authorization: Token YOUR_API_KEY` 或 `?token=YOUR_API_KEY` 提供 API key。**这一步只需普通 API token，不需要 OAuth2**；OAuth2 只用于受限操作，例如下载原始文件。请求可用 `?fields=id,name,username,license,type,duration,filesize,samplerate,channels,previews` 限定返回字段。拿到 JSON 中的 `previews.preview-hq-ogg` 或 `previews.preview-hq-mp3` 后，才可访问其真实 CDN URL。不得猜测 CDN 路径或拼接预览 URL。
+- API key 申请入口：<https://freesound.org/apiv2/apply>（需要 Freesound 账号登录）。API key 属于凭证，不要贴到公开仓库、聊天记录或前端代码；如果后续需要用户提供，应通过安全的私密凭证输入渠道，而不是直接粘贴在对话里。
 - SoundSpool 可用于核对声音说明、授权和在线试听；其数据来源说明明确表示它只转播 Freesound 官方预览 URL，不托管或再分发音频文件，因此网页链接不能直接当作项目音频资产。
 - 当前开发环境已核验公开页面与授权，但尚未取得这两条录音的音频二进制文件，也没有可验证的预览 CDN URL。故暂不创建音频占位文件，不把网页地址当作音频文件，也不先切换播放代码造成部署静音/404。
 - 下一步获取顺序：优先使用官方 API 元数据取得真实 preview URL，再下载预览并核验文件格式/时长/内容；若需要原始 WAV，则通过 Freesound 官方登录/OAuth2 下载。取得文件后再人工听辨、剪辑和压缩。
