@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare short, traceable clips from the approved Freesound CC0 previews."""
+# Workflow trigger marker: publish audio assets after the integration commit.
 from __future__ import annotations
 import hashlib
 import json
