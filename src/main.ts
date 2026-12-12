@@ -118,6 +118,8 @@ floor.position.y = -15
 scene.add(floor)
 
 const particles: Particle[] = []
+// 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
+const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
 let selectedColor = '#ffbd65'
 let selectedShape = '球形'
@@ -142,6 +144,20 @@ function updateCamera() {
   camera.lookAt(0, 5, -5)
 }
 updateCamera()
+
+function disposeParticleGroup(group: THREE.Group) {
+  scene.remove(group)
+  group.traverse(object => {
+    if (object instanceof THREE.Points || object instanceof THREE.LineSegments) {
+      object.geometry.dispose()
+      const material = object.material
+      if (Array.isArray(material)) material.forEach(item => item.dispose())
+      else material.dispose()
+    }
+    if (object instanceof THREE.PointLight) object.dispose?.()
+  })
+  groupParticleCounts.delete(group)
+}
 
 function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0) {
   const baseCount = quality === '省电' ? 100 : quality === '均衡' ? 210 : 380
@@ -207,6 +223,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.55 : 1) * (0.65 + Math.random() * 0.65))
     particles.push({ position: origin.clone(), velocity, life: (depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25), color: particleColors[i], group, index: i, trail: Array.from({ length: 4 }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false })
   }
+  groupParticleCounts.set(group, count)
   // 中心闪光
   const flash = new THREE.PointLight(color, 75, 22)
   flash.position.copy(origin)
@@ -241,10 +258,13 @@ function animate() {
   requestAnimationFrame(animate)
   const dt = Math.min(clock.getDelta(), 0.04)
   if (!paused) {
-    if (auto && clock.elapsedTime - lastLaunch > (quality === '极致' ? 0.8 : 1.15)) {
+    const occupancy = particles.length / PARTICLE_LIMIT[quality]
+    const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
+    if (auto && occupancy < 0.92 && clock.elapsedTime - lastLaunch > launchInterval) {
       burst()
       lastLaunch = clock.elapsedTime
     }
+    const dirtyGroups = new Set<THREE.Group>()
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
       p.life -= dt
@@ -260,6 +280,7 @@ function animate() {
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
       const fade = THREE.MathUtils.clamp(p.life / 0.72, 0, 1)
+      dirtyGroups.add(p.group)
 
       // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
       if (p.depth === 0 && !p.hasSplit && p.life < 1.15 && p.index % 37 === 0) {
@@ -284,11 +305,6 @@ function animate() {
         const trailFade = valid ? fade * (1 - j / 3) * 0.82 : 0
         for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
-      positionAttr.needsUpdate = true
-      colorAttr.needsUpdate = true
-      trailPositionAttr.needsUpdate = true
-      trailColorAttr.needsUpdate = true
-
       if (p.life <= 0) {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
@@ -299,16 +315,20 @@ function animate() {
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
         particles.splice(i, 1)
-        if (!particles.some(x => x.group === group)) {
-          scene.remove(group)
-          group.traverse(o => {
-            if (o instanceof THREE.Points) {
-              o.geometry.dispose()
-              ;(o.material as THREE.Material).dispose()
-            }
-          })
-        }
+        const remaining = (groupParticleCounts.get(group) ?? 1) - 1
+        if (remaining <= 0) disposeParticleGroup(group)
+        else groupParticleCounts.set(group, remaining)
       }
+    }
+    // 同一爆炸组每帧只提交一次 GPU buffer 更新标记。
+    for (const group of dirtyGroups) {
+      if (!groupParticleCounts.has(group)) continue
+      const cloud = group.children[0] as THREE.Points
+      const trailCloud = group.children[1] as THREE.LineSegments
+      ;(cloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
+      ;(cloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
+      ;(trailCloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
+      ;(trailCloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
     }
   }
   renderer.render(scene, camera)
@@ -327,16 +347,7 @@ document.querySelector('#pause')!.addEventListener('click', e => {
   ;(e.currentTarget as HTMLButtonElement).textContent = paused ? '▶ 继续' : 'Ⅱ 暂停'
 })
 document.querySelector('#clear')!.addEventListener('click', () => {
-  const groups = new Set(particles.map(p => p.group))
-  for (const group of groups) {
-    scene.remove(group)
-    group.traverse(o => {
-      if (o instanceof THREE.Points) {
-        o.geometry.dispose()
-        ;(o.material as THREE.Material).dispose()
-      }
-    })
-  }
+  for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
   particles.length = 0
 })
 document.querySelector('#fullscreen')!.addEventListener('click', () => {
