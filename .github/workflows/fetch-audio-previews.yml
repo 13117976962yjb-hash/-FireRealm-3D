@@ -18,7 +18,7 @@ concurrency:
 jobs:
   fetch-previews:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - name: 拉取项目
         uses: actions/checkout@v4
