@@ -53,6 +53,36 @@ class AudioManifestTests(unittest.TestCase):
                 self.assertEqual(parsed.hostname, "freesound.org")
                 self.assertRegex(parsed.path, rf"/sounds/{item['id']}/?$")
 
+    def test_source_and_published_review_pages_are_identical(self):
+        source_page = ROOT / "audio-review" / "index.html"
+        published_page = AUDIO_DIR / "index.html"
+        self.assertTrue(source_page.is_file())
+        self.assertTrue(published_page.is_file())
+        self.assertEqual(
+            source_page.read_text(encoding="utf-8"),
+            published_page.read_text(encoding="utf-8"),
+            "Published review page is stale; sync it from audio-review/index.html.",
+        )
+
+    def test_review_page_has_local_human_review_and_export_controls(self):
+        page = (ROOT / "audio-review" / "index.html").read_text(encoding="utf-8")
+        for required in (
+            "firerealm-audio-review-v1",
+            "导出我的试听记录",
+            "听辨通过",
+            "不适合使用",
+            "发射/点火声",
+            "火箭升空声",
+            "哨音",
+            "空中爆响",
+            "连续噼啪声",
+            "本机",
+            "localStorage",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, page)
+        self.assertIn("link.download='firerealm-audio-review.json'", page)
+
     def test_files_exist_and_match_manifest_size_hash_and_ogg_signature(self):
         for item in self.assets:
             with self.subTest(sound_id=item.get("id")):
