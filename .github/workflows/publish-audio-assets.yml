@@ -32,6 +32,10 @@ jobs:
           find /tmp/audio-artifact -type f -name '*.ogg' -exec cp {} artifacts/freesound-previews/ \;
           test -s artifacts/freesound-previews/409055-firework-display.ogg
           test -s artifacts/freesound-previews/422079-single-firework.ogg
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
       - name: Prepare short clips and license manifest
         run: |
           python scripts/prepare_firework_audio.py
