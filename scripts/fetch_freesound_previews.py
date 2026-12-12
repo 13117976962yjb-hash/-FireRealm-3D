@@ -85,10 +85,31 @@ def checked_url(url: str) -> None:
         raise RuntimeError("Freesound returned an unexpected preview host.")
 
 
+def open_with_retry(req: urllib.request.Request, timeout: int, attempts: int = 4):
+    """Retry only transient network/server failures; never retry auth/permission errors."""
+    for attempt in range(attempts):
+        try:
+            return OPENER.open(req, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == attempts - 1:
+                raise
+            retry_after = exc.headers.get("Retry-After", "")
+            try:
+                delay = min(30, max(1, int(retry_after)))
+            except ValueError:
+                delay = min(20, 2 ** attempt)
+            time.sleep(delay)
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == attempts - 1:
+                raise
+            time.sleep(min(20, 2 ** attempt))
+    raise RuntimeError("Request retry loop ended unexpectedly.")
+
+
 def request_bytes(url: str, headers: dict[str, str] | None = None) -> bytes:
     checked_url(url)
     req = urllib.request.Request(url, headers=headers or {}, method="GET")
-    with OPENER.open(req, timeout=45) as response:
+    with open_with_retry(req, timeout=60) as response:
         checked_url(response.geturl())
         declared = response.headers.get("Content-Length")
         if declared and int(declared) > MAX_BYTES:
@@ -121,7 +142,7 @@ def main() -> int:
             headers={"Authorization": f"Token {token}", "User-Agent": "FireRealm3D-AudioAssetFetcher/1.0"},
         )
         try:
-            with urllib.request.urlopen(req, timeout=30) as response:
+            with open_with_retry(req, timeout=45) as response:
                 metadata = json.loads(response.read(512 * 1024).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             # Do not print request headers or token-bearing URLs.
