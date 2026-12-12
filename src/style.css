@@ -11,3 +11,7 @@ select{width:100%;min-height:40px;margin-top:11px;padding:0 12px;border:1px soli
 select:focus-visible{border-color:#eab66f;box-shadow:0 0 0 2px #eab66f30}
 select option{background:#111a2d;color:#e8edf9}
 .scene-description{margin:9px 0 0;color:#7f8eac;font-size:10px;line-height:1.7}
+
+.show-launch{width:100%;min-height:38px;margin-top:10px;border:1px solid #d9aa6d66;border-radius:8px;background:linear-gradient(110deg,#d9aa6d20,#d9aa6d08);color:#f0c58b;font-size:11px;font-weight:700}
+.show-launch:active{transform:translateY(1px);background:#d9aa6d25}
+@media(max-width:680px){.show-launch{min-height:42px;font-size:12px}}
