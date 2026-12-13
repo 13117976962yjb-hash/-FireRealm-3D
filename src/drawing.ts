@@ -118,6 +118,15 @@ export function extractImageStrokes(
       mask[y * width + x] = selected ? 1 : 0
     }
   }
+  // Solid-color rasters have no usable background contrast; keep the artwork
+  // rather than returning an empty trace by falling back to the opposite polarity.
+  if (!hasTransparency && !mask.some(value => value === 1)) {
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      const luminance = 0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]
+      mask[y * width + x] = lightForeground ? luminance <= threshold ? 1 : 0 : luminance >= threshold ? 1 : 0
+    }
+  }
 
   type Edge = { ax: number; ay: number; bx: number; by: number; used: boolean }
   const edges: Edge[] = []
