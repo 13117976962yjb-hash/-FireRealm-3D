@@ -37,7 +37,7 @@ export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'willow', name: '金柳垂枝', englishName: 'Willow', category: '空中礼花弹', pattern: 'willow', speedScale: 0.78, lifeScale: 1.9, trailScale: 2.4, split: false, description: '长寿命金色火星缓慢下垂，形成柳枝轮廓。' },
   { id: 'silver-willow', name: '银柳', englishName: 'Silver Willow', category: '空中礼花弹', pattern: 'willow', speedScale: 0.82, lifeScale: 1.75, trailScale: 2.2, split: false, description: '银白色长尾火星形成低垂的细线。' },
   { id: 'palm', name: '棕榈', englishName: 'Palm', category: '空中礼花弹', pattern: 'palm', speedScale: 0.88, lifeScale: 1.45, trailScale: 1.8, split: false, description: '少量粗壮主枝向外伸展，末端带有明亮星点。' },
-  { id: 'crossette', name: '十字分裂', englishName: 'Crossette', category: '特殊星体效果', pattern: 'crossette', speedScale: 0.95, lifeScale: 1.15, trailScale: 1.1, split: false, description: '主星向外运动后分裂成数束子星。' },
+  { id: 'crossette', name: '十字分裂', englishName: 'Crossette', category: '特殊星体效果', pattern: 'crossette', speedScale: 0.95, lifeScale: 1.15, trailScale: 1.1, split: true, description: '主星向外扩散后触发一次十字状次级星团；次级星团不再递归分裂。' },
   { id: 'strobe', name: '闪烁星', englishName: 'Strobe', category: '特殊星体效果', pattern: 'strobe', speedScale: 0.9, lifeScale: 1.35, trailScale: 0.8, split: false, description: '亮度随时间快速脉冲变化，形成闪烁星点。' },
   { id: 'crackle', name: '噼啪爆裂', englishName: 'Crackle', category: '特殊星体效果', pattern: 'crackle', speedScale: 1.05, lifeScale: 0.9, trailScale: 0.7, split: true, description: '主星运动中产生短促、细碎的次级火星。' },
   { id: 'color-change', name: '变色花', englishName: 'Color Change', category: '特殊星体效果', pattern: 'color-change', speedScale: 0.95, lifeScale: 1.25, trailScale: 1, split: false, description: '绽放后颜色由暖色逐渐过渡到冷色。' },
