@@ -63,7 +63,7 @@ root.innerHTML = `
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
           <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
-          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-clear" class="show-launch">清除图案</button></div>
+          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上次绘制</button><button id="draw-clear" class="show-launch">清除图案</button></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
         </div>
@@ -187,6 +187,8 @@ const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
 let drawingMode = false
 let drawnShape: Array<[number, number]> = []
+const drawingHistory: Array<Array<[number, number]>> = []
+const MAX_DRAWING_HISTORY = 20
 let quality: Quality = '均衡'
 let power = 1
 let paused = false
@@ -647,6 +649,10 @@ drawCanvas.addEventListener('pointerdown', event => {
   event.preventDefault()
   drawCanvas.setPointerCapture(event.pointerId)
   drawingPointer = event.pointerId
+  if (drawnShape.length > 1) {
+    drawingHistory.push(drawnShape.map(([x, y]) => [x, y]))
+    if (drawingHistory.length > MAX_DRAWING_HISTORY) drawingHistory.shift()
+  }
   drawnShape = []
   const rect = drawCanvas.getBoundingClientRect()
   drawnShape.push([((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2])
@@ -664,6 +670,13 @@ drawCanvas.addEventListener('pointermove', event => {
 })
 function finishDrawing(event: PointerEvent) {
   if (drawingPointer !== event.pointerId) return
+  if (event.type === 'pointerup') {
+    const rect = drawCanvas.getBoundingClientRect()
+    const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
+    const last = drawnShape[drawnShape.length - 1]
+    if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.004) drawnShape.push(point)
+    paintDrawnShape()
+  }
   drawingPointer = null
   if (drawCanvas.hasPointerCapture(event.pointerId)) drawCanvas.releasePointerCapture(event.pointerId)
   document.querySelector('#draw-status')!.textContent = drawnShape.length > 1 ? '已记录 ' + drawnShape.length + ' 个轮廓采样点，可以发射。' : '轨迹太短，请重新绘制。'
@@ -671,8 +684,19 @@ function finishDrawing(event: PointerEvent) {
 drawCanvas.addEventListener('pointerup', finishDrawing)
 drawCanvas.addEventListener('pointercancel', finishDrawing)
 document.querySelector('#draw-mode')!.addEventListener('click', () => setDrawingMode(!drawingMode))
+document.querySelector('#draw-undo')!.addEventListener('click', () => {
+  const previousShape = drawingHistory.pop()
+  if (!previousShape) {
+    document.querySelector('#draw-status')!.textContent = '没有可撤销的绘制记录。'
+    return
+  }
+  drawnShape = previousShape
+  paintDrawnShape()
+  document.querySelector('#draw-status')!.textContent = '已恢复上一次图案，可以继续编辑或发射。'
+})
 document.querySelector('#draw-clear')!.addEventListener('click', () => {
   drawnShape = []
+  drawingHistory.length = 0
   const rect = stage.getBoundingClientRect()
   drawContext.clearRect(0, 0, rect.width, rect.height)
   document.querySelector('#draw-status')!.textContent = '图案已清除。'
