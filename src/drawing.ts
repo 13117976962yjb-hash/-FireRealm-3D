@@ -66,7 +66,7 @@ export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): 
 }
 
 
-export type ImageTraceOptions = { threshold?: number; maxStrokes?: number; maxPoints?: number }
+export type ImageTraceOptions = { threshold?: number; maxStrokes?: number; maxPoints?: number; foreground?: 'auto' | 'dark' | 'light' }
 
 /** Converts a raster silhouette into closed, ordered boundary paths.
  * Alpha images use opacity; opaque images use the luminance threshold.
@@ -106,7 +106,9 @@ export function extractImageStrokes(
       if (width > 1) sample(width - 1, y)
     }
   }
-  const lightForeground = !hasTransparency && borderSamples > 0 && borderLuminance / borderSamples < 127
+  const inferredLightForeground = borderSamples > 0 && borderLuminance / borderSamples < 127
+  const lightForeground = !hasTransparency && (options.foreground === 'light' ||
+    (options.foreground !== 'dark' && inferredLightForeground))
   const mask = new Uint8Array(width * height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
