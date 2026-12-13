@@ -99,7 +99,7 @@ export function extractImageStrokes(
       if (selected && runStart < 0) runStart = x
       if (!selected && runStart >= 0) {
         const runEnd = x - 1
-        if (runEnd - runStart >= 1 && usedPoints + 2 <= maxPoints) {
+        if (runEnd >= runStart && usedPoints + 2 <= maxPoints) {
           const midY = (height - 1) / 2 - y
           const stroke: DrawingStroke = [
             [(runStart - (width - 1) / 2) * scale, midY * scale],
