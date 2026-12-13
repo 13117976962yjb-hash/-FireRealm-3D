@@ -63,7 +63,7 @@ root.innerHTML = `
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
           <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
-          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上次绘制</button><button id="draw-clear" class="show-launch">清除图案</button></div>
+          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 恢复上一个图案</button><button id="draw-clear" class="show-launch">清除图案</button></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
         </div>
@@ -687,12 +687,12 @@ document.querySelector('#draw-mode')!.addEventListener('click', () => setDrawing
 document.querySelector('#draw-undo')!.addEventListener('click', () => {
   const previousShape = drawingHistory.pop()
   if (!previousShape) {
-    document.querySelector('#draw-status')!.textContent = '没有可撤销的绘制记录。'
+    document.querySelector('#draw-status')!.textContent = '没有可恢复的历史图案。'
     return
   }
   drawnShape = previousShape
   paintDrawnShape()
-  document.querySelector('#draw-status')!.textContent = '已恢复上一次图案，可以继续编辑或发射。'
+  document.querySelector('#draw-status')!.textContent = '已恢复上一个图案，可以继续绘制或发射。'
 })
 document.querySelector('#draw-clear')!.addEventListener('click', () => {
   drawnShape = []
