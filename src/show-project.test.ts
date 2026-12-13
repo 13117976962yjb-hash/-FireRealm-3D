@@ -58,7 +58,7 @@ describe('版本化演出项目', () => {
     const project = createEmptyShowProject()
     project.cues = [{
       at: 1,
-      launches: [{ x: Number.NaN, y: 0, z: 0, presetId: 'peony', color: 'red', scale: 9 }],
+      launches: [{ x: Number.NaN, y: 0, z: 0, vx: 0, vz: 0, presetId: 'peony', color: 'red', scale: 9 }],
     }]
     const errors = validateShowProject(project)
     expect(errors).toContain('发射位置或规模必须是有限数值')
@@ -73,12 +73,12 @@ describe('演出计划导出', () => {
       id: 'sample',
       name: '测试齐射',
       duration: 3,
-      cues: [{ at: 0.5, launches: [{ x: -4, z: -10, presetId: 'rocket-peony' }] }],
+      cues: [{ at: 0.5, launches: [{ x: -4, z: -10, vx: 2.1, vz: 0, presetId: 'rocket-peony' }] }],
     }, '#67d9ff', 'fixed-seed')
     expect(validateShowProject(project)).toEqual([])
     expect(project.seed).toBe('fixed-seed')
     expect(project.cues[0].launches[0]).toMatchObject({
-      x: -4, y: 8, z: -10, presetId: 'rocket-peony', color: '#67d9ff', scale: 1,
+      x: -4, y: 8, z: -10, vx: 2.1, vz: 0, presetId: 'rocket-peony', color: '#67d9ff', scale: 1,
     })
   })
 })
