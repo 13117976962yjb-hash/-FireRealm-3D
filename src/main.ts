@@ -491,7 +491,7 @@ function animate() {
       dirtyGroups.add(p.group)
 
       // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
-      if (p.depth === 0 && !p.hasSplit && getFireworkPreset(p.presetId).split && p.life < p.maxLife * 0.52 && p.index % 37 === 0) {
+      if (p.depth === 0 && !p.hasSplit && getFireworkPreset(p.presetId).split && p.life < p.maxLife * 0.52 && (p.pattern === 'crossette' || p.index % 37 === 0)) {
         p.hasSplit = true
         burst(p.position.clone(), 1, p.presetId)
       }
