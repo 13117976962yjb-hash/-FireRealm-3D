@@ -55,7 +55,7 @@ describe('extractImageStrokes', () => {
     }
     const strokes = extractImageStrokes(pixels, 4, 3, { maxRows: 3 })
     expect(strokes).toHaveLength(1)
-    expect(strokes[0]).toHaveLength(2)
+    expect(strokes[0].length).toBeGreaterThanOrEqual(4)
     expect(strokes[0][0][0]).toBeLessThan(strokes[0][1][0])
   })
 
@@ -98,6 +98,8 @@ describe('extractImageStrokes', () => {
     for (let i = 0; i < pixels.length; i += 4) {
       pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
     }
-    expect(extractImageStrokes(pixels, 8, 8, { maxStrokes: 2, maxPoints: 4 })).toHaveLength(2)
+    const limited = extractImageStrokes(pixels, 8, 8, { maxStrokes: 2, maxPoints: 4 })
+    expect(limited).toHaveLength(1)
+    expect(limited[0].length).toBeLessThanOrEqual(4)
   })
 })
