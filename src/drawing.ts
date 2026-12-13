@@ -66,7 +66,7 @@ export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): 
 }
 
 
-export type ImageTraceOptions = { threshold?: number; maxRows?: number; maxStrokes?: number; maxPoints?: number }
+export type ImageTraceOptions = { threshold?: number; maxStrokes?: number; maxPoints?: number }
 
 /** Converts a raster silhouette into closed, ordered boundary paths.
  * Alpha images use opacity; opaque images use the luminance threshold.
@@ -82,6 +82,7 @@ export function extractImageStrokes(
   const threshold = Math.max(0, Math.min(255, options.threshold ?? 210))
   const maxStrokes = Math.max(1, Math.floor(options.maxStrokes ?? 180))
   const maxPoints = Math.max(4, Math.floor(options.maxPoints ?? 2400))
+  const contourLimit = Math.min(maxStrokes, Math.floor(maxPoints / 4))
   const hasTransparency = (() => {
     for (let i = 3; i < width * height * 4; i += 4) if (rgba[i] < 245) return true
     return false
@@ -150,7 +151,7 @@ export function extractImageStrokes(
     outgoing.set(k, list)
   })
   const loops: DrawingPoint[][] = []
-  for (let seed = 0; seed < edges.length && loops.length < maxStrokes; seed++) {
+  for (let seed = 0; seed < edges.length && loops.length < contourLimit; seed++) {
     if (edges[seed].used) continue
     const first = edges[seed]
     const points: DrawingPoint[] = [[first.ax, first.ay]]
@@ -162,10 +163,22 @@ export function extractImageStrokes(
       edge.used = true
       points.push([edge.bx, edge.by])
       if (edge.bx === first.ax && edge.by === first.ay) break
-      const candidates = outgoing.get(key(edge.bx, edge.by)) ?? []
-      const next = candidates.find(index => !edges[index].used)
-      if (next === undefined) break
-      current = next
+      const candidates = (outgoing.get(key(edge.bx, edge.by)) ?? []).filter(index => !edges[index].used)
+      if (!candidates.length) break
+      // Keep the filled region on the same side of the contour at diagonal
+      // contacts: prefer a right turn, then straight, left, and finally reverse.
+      const direction = (item: Edge) => {
+        const dx = item.bx - item.ax
+        const dy = item.by - item.ay
+        return dx === 1 ? 0 : dy === 1 ? 1 : dx === -1 ? 2 : 3
+      }
+      const incoming = direction(edge)
+      const turnRank = (index: number) => {
+        const turn = (direction(edges[index]) - incoming + 4) % 4
+        return turn === 1 ? 0 : turn === 0 ? 1 : turn === 3 ? 2 : 3
+      }
+      candidates.sort((a, b) => turnRank(a) - turnRank(b))
+      current = candidates[0]
     }
     if (points.length >= 4 && points[0][0] === points[points.length - 1][0] &&
         points[0][1] === points[points.length - 1][1]) loops.push(points)
@@ -187,22 +200,34 @@ export function extractImageStrokes(
     return softened
   })
 
-  // Resample each closed contour independently. Always retain an explicit
-  // closing point; the previous stride filter could drop it and create an open
-  // path, especially when maxPoints was small.
-  const total = softenedLoops.reduce((sum, loop) => sum + loop.length - 1, 0)
-  const stride = Math.max(1, Math.ceil(total / Math.max(1, maxPoints - Math.min(softenedLoops.length, maxStrokes))))
+  // Reserve four points per contour (three distinct points plus closure)
+  // before distributing the remaining budget by perimeter length.
+  const selectedLoops = softenedLoops.slice(0, contourLimit)
+  if (!selectedLoops.length) return []
+  const allocations = selectedLoops.map(() => 4)
+  let remaining = maxPoints - allocations.length * 4
+  const lengths = selectedLoops.map(loop => loop.length - 1)
+  const totalLength = lengths.reduce((sum, length) => sum + length, 0)
+  if (remaining > 0 && totalLength > 0) {
+    const shares = lengths.map(length => remaining * length / totalLength)
+    shares.forEach((share, index) => {
+      const whole = Math.floor(share)
+      allocations[index] += whole
+      remaining -= whole
+    })
+    const fractions = shares.map((share, index) => ({ index, fraction: share - Math.floor(share) }))
+      .sort((a, b) => b.fraction - a.fraction)
+    for (let index = 0; index < remaining; index++) allocations[fractions[index % fractions.length].index]++
+  }
+
   const scale = 2 / Math.max(width, height)
   const cx = width / 2
   const cy = height / 2
   const result: DrawingStroke[] = []
-  let usedPoints = 0
-  for (const loop of softenedLoops) {
+  selectedLoops.forEach((loop, loopIndex) => {
     const perimeterPoints = loop.length - 1
-    const desiredDistinct = Math.max(3, Math.ceil(perimeterPoints / stride))
-    const availableDistinct = maxPoints - usedPoints - 1
-    const distinctCount = Math.min(perimeterPoints, desiredDistinct, availableDistinct)
-    if (distinctCount < 3) continue
+    const distinctCount = Math.min(perimeterPoints, allocations[loopIndex] - 1)
+    if (distinctCount < 3) return
     const sampled: DrawingPoint[] = []
     for (let index = 0; index < distinctCount; index++) {
       const sourceIndex = Math.floor(index * perimeterPoints / distinctCount)
@@ -210,8 +235,6 @@ export function extractImageStrokes(
     }
     sampled.push(sampled[0])
     result.push(sampled.map(([x, y]) => [(x - cx) * scale, (cy - y) * scale]))
-    usedPoints += sampled.length
-    if (result.length >= maxStrokes || usedPoints >= maxPoints) break
-  }
+  })
   return result
 }
