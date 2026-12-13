@@ -248,9 +248,16 @@ function launchCustomDrawing() {
       if (textStatus) textStatus.textContent = status.textContent
       return false
     }
+    // spawnRocket 已克隆图案并交给火箭；发射后清除编辑层，避免旧轮廓
+    // 一直覆盖夜空，让用户能直接看到火箭升空与后续爆炸。
     setDrawingMode(false)
-    status.textContent = '自定义烟花已发射。'
-    if (textStatus) textStatus.textContent = '自定义烟花已发射，正在绽放。'
+    drawnStrokes = []
+    activeStroke = null
+    drawingHistory.length = 0
+    const drawingRect = stage.getBoundingClientRect()
+    drawContext.clearRect(0, 0, drawingRect.width, drawingRect.height)
+    status.textContent = '图案已发射：火箭正在升空，到达高空后将按原轮廓绽放。'
+    if (textStatus) textStatus.textContent = '图案已交给火箭，正在升空；请稍候观察高空绽放。'
     return true
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
