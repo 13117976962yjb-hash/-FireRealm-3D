@@ -279,7 +279,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const particleColors: THREE.Color[] = []
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
-    const sample = getFireworkDirection(preset.pattern, i, count, Math.random(), Math.random())
+    const sample = getFireworkDirection(preset.pattern, i, count, Math.random(), Math.random(), depth)
     const d = new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
     const c = color.clone().lerp(new THREE.Color('#fff0cf'), Math.random() * 0.28)
