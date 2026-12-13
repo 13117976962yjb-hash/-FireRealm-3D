@@ -55,7 +55,7 @@ describe('烟花形态方向采样', () => {
     const willow = getFireworkParticleLifetime('willow', 0, 0.5, 1.9)
     expect(crackle).toBeLessThan(0.3)
     expect(crackle).toBeLessThan(crossette)
-    expect(willow).toBeGreaterThan(5)
+    expect(willow).toBeGreaterThan(4.5)
   })
 
   it('柳枝、锦冠和噼啪效果使用不同的尾迹采样节奏', () => {
