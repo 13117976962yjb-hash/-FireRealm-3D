@@ -5,7 +5,7 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
-import { resamplePolyline } from './drawing'
+import { resampleStrokes, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
@@ -63,7 +63,7 @@ root.innerHTML = `
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
           <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
-          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 恢复上一个图案</button><button id="draw-clear" class="show-launch">清除图案</button></div>
+          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上一笔</button><button id="draw-clear" class="show-launch">清除图案</button></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
         </div>
@@ -186,8 +186,9 @@ let selectedColor = '#ffbd65'
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
 let drawingMode = false
-let drawnShape: Array<[number, number]> = []
-const drawingHistory: Array<Array<[number, number]>> = []
+let drawnStrokes: DrawingStroke[] = []
+let activeStroke: DrawingStroke | null = null
+const drawingHistory: DrawingStroke[][] = []
 const MAX_DRAWING_HISTORY = 20
 let quality: Quality = '均衡'
 let power = 1
@@ -250,7 +251,7 @@ function createSmokeCloud(origin: THREE.Vector3) {
   }
 }
 
-function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: Array<[number, number]>) {
+function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]) {
   if (playSound) playBurstSound(presetId)
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
@@ -258,7 +259,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return
   const color = new THREE.Color(selectedColor)
-  const customSamples = customShape && customShape.length > 1 ? resamplePolyline(customShape, count) : undefined
+  const customSamples = customShape?.length ? resampleStrokes(customShape, count) : undefined
   const group = new THREE.Group()
   scene.add(group)
   const positions = new Float32Array(count * 3)
@@ -614,26 +615,31 @@ function resizeDrawCanvas() {
   drawCanvas.height = Math.max(1, Math.round(rect.height * ratio))
   drawContext.setTransform(ratio, 0, 0, ratio, 0, 0)
   drawContext.clearRect(0, 0, rect.width, rect.height)
-  if (drawnShape.length > 1) paintDrawnShape()
+  if (drawnStrokes.length) paintDrawnShape()
+}
+function cloneDrawing(strokes: DrawingStroke[]): DrawingStroke[] {
+  return strokes.map(stroke => stroke.map(([x, y]) => [x, y] as [number, number]))
 }
 function paintDrawnShape() {
   const rect = stage.getBoundingClientRect()
-  if (drawnShape.length < 2) return
   drawContext.clearRect(0, 0, rect.width, rect.height)
-  drawContext.beginPath()
-  drawnShape.forEach(([x, y], index) => {
-    const px = (x + 1) * 0.5 * rect.width
-    const py = (1 - y) * 0.5 * rect.height
-    if (index === 0) drawContext.moveTo(px, py)
-    else drawContext.lineTo(px, py)
-  })
   drawContext.strokeStyle = selectedColor
   drawContext.lineWidth = 3
   drawContext.lineCap = 'round'
   drawContext.lineJoin = 'round'
   drawContext.shadowColor = selectedColor
   drawContext.shadowBlur = 12
-  drawContext.stroke()
+  for (const stroke of drawnStrokes) {
+    if (stroke.length < 2) continue
+    drawContext.beginPath()
+    stroke.forEach(([x, y], index) => {
+      const px = (x + 1) * 0.5 * rect.width
+      const py = (1 - y) * 0.5 * rect.height
+      if (index === 0) drawContext.moveTo(px, py)
+      else drawContext.lineTo(px, py)
+    })
+    drawContext.stroke()
+  }
   drawContext.shadowBlur = 0
 }
 function setDrawingMode(enabled: boolean) {
@@ -641,74 +647,78 @@ function setDrawingMode(enabled: boolean) {
   drawCanvas.style.pointerEvents = enabled ? 'auto' : 'none'
   drawCanvas.style.cursor = enabled ? 'crosshair' : 'default'
   document.querySelector('#draw-mode')!.textContent = enabled ? '✓ 完成绘制' : '✎ 开始绘制'
-  document.querySelector('#draw-status')!.textContent = enabled ? '在夜空画布上绘制轮廓；完成后点击“发射我的图案”。' : drawnShape.length > 1 ? '图案已保存，可以发射或重新绘制。' : '开启绘制后，在夜空区域画出你想要的烟花轮廓。'
-  document.querySelector('#stage-hint')!.textContent = enabled ? '绘制模式：在夜空中画出你的烟花形状' : '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
+  document.querySelector('#draw-status')!.textContent = enabled ? '可连续绘制多条独立笔画；点击“撤销上一笔”可逐笔撤回。' : drawnStrokes.length ? '图案已保存，可以发射或继续绘制。' : '开启绘制后，在夜空区域画出你想要的烟花轮廓。'
+  document.querySelector('#stage-hint')!.textContent = enabled ? '绘制模式：可画多条互不连接的线条' : '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
+}
+function saveDrawingHistory() {
+  drawingHistory.push(cloneDrawing(drawnStrokes))
+  if (drawingHistory.length > MAX_DRAWING_HISTORY) drawingHistory.shift()
 }
 drawCanvas.addEventListener('pointerdown', event => {
   if (!drawingMode || drawingPointer !== null) return
   event.preventDefault()
   drawCanvas.setPointerCapture(event.pointerId)
   drawingPointer = event.pointerId
-  if (drawnShape.length > 1) {
-    drawingHistory.push(drawnShape.map(([x, y]) => [x, y]))
-    if (drawingHistory.length > MAX_DRAWING_HISTORY) drawingHistory.shift()
-  }
-  drawnShape = []
+  saveDrawingHistory()
+  activeStroke = []
+  drawnStrokes.push(activeStroke)
   const rect = drawCanvas.getBoundingClientRect()
-  drawnShape.push([((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2])
+  activeStroke.push([((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2])
   paintDrawnShape()
 })
 drawCanvas.addEventListener('pointermove', event => {
-  if (!drawingMode || drawingPointer !== event.pointerId) return
+  if (!drawingMode || drawingPointer !== event.pointerId || !activeStroke) return
   const rect = drawCanvas.getBoundingClientRect()
   const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
-  const last = drawnShape[drawnShape.length - 1]
+  const last = activeStroke[activeStroke.length - 1]
   if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.018) {
-    if (drawnShape.length < 1200) drawnShape.push(point)
+    if (activeStroke.length < 1200) activeStroke.push(point)
     paintDrawnShape()
   }
 })
 function finishDrawing(event: PointerEvent) {
   if (drawingPointer !== event.pointerId) return
-  if (event.type === 'pointerup') {
+  if (event.type === 'pointerup' && activeStroke) {
     const rect = drawCanvas.getBoundingClientRect()
     const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
-    const last = drawnShape[drawnShape.length - 1]
-    if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.004) drawnShape.push(point)
+    const last = activeStroke[activeStroke.length - 1]
+    if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.004) activeStroke.push(point)
     paintDrawnShape()
   }
+  activeStroke = null
   drawingPointer = null
   if (drawCanvas.hasPointerCapture(event.pointerId)) drawCanvas.releasePointerCapture(event.pointerId)
-  document.querySelector('#draw-status')!.textContent = drawnShape.length > 1 ? '已记录 ' + drawnShape.length + ' 个轮廓采样点，可以发射。' : '轨迹太短，请重新绘制。'
+  const pointCount = drawnStrokes.reduce((sum, stroke) => sum + stroke.length, 0)
+  document.querySelector('#draw-status')!.textContent = pointCount > 1 ? '已记录 ' + drawnStrokes.length + ' 笔、' + pointCount + ' 个采样点。' : '轨迹太短，请重新绘制。'
 }
 drawCanvas.addEventListener('pointerup', finishDrawing)
 drawCanvas.addEventListener('pointercancel', finishDrawing)
 document.querySelector('#draw-mode')!.addEventListener('click', () => setDrawingMode(!drawingMode))
 document.querySelector('#draw-undo')!.addEventListener('click', () => {
-  const previousShape = drawingHistory.pop()
-  if (!previousShape) {
-    document.querySelector('#draw-status')!.textContent = '没有可恢复的历史图案。'
+  if (!drawingHistory.length) {
+    document.querySelector('#draw-status')!.textContent = '没有可撤销的笔画。'
     return
   }
-  drawnShape = previousShape
+  drawnStrokes = drawingHistory.pop()!
   paintDrawnShape()
-  document.querySelector('#draw-status')!.textContent = '已恢复上一个图案，可以继续绘制或发射。'
+  document.querySelector('#draw-status')!.textContent = '已撤销最后一笔；当前共 ' + drawnStrokes.length + ' 笔。'
 })
 document.querySelector('#draw-clear')!.addEventListener('click', () => {
-  drawnShape = []
+  drawnStrokes = []
+  activeStroke = null
   drawingHistory.length = 0
   const rect = stage.getBoundingClientRect()
   drawContext.clearRect(0, 0, rect.width, rect.height)
   document.querySelector('#draw-status')!.textContent = '图案已清除。'
 })
 document.querySelector('#draw-launch')!.addEventListener('click', () => {
-  if (drawnShape.length < 2) {
+  const shape = drawnStrokes.filter(stroke => stroke.length > 1)
+  if (!shape.length) {
     document.querySelector('#draw-status')!.textContent = '请先开启绘制并画出一个图案。'
     return
   }
   unlockAudio()
-  const shape = drawnShape.map(([x, y]) => [x, y] as [number, number])
-  burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, shape)
+  burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
 })
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeDrawCanvas).observe(stage)
 else window.addEventListener('resize', resizeDrawCanvas)
@@ -801,7 +811,7 @@ document.querySelectorAll<HTMLButtonElement>('.color').forEach(btn => btn.addEve
   document.querySelector('.color.active')?.classList.remove('active')
   btn.classList.add('active')
   selectedColor = btn.dataset.color || '#ffbd65'
-  if (drawnShape.length > 1) paintDrawnShape()
+  if (drawnStrokes.length) paintDrawnShape()
 }))
 document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelector('[data-quality].active')?.classList.remove('active')
