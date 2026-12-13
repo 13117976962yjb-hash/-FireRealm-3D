@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
   it('首批目录包含 20 种有独立 ID 的预设', () => {
@@ -146,5 +146,23 @@ describe('七彩祥云专属视觉参数', () => {
     expect(new Set(colors).size).toBeGreaterThan(6)
     expect(colors.every(color => /^#[0-9a-f]{6}$/i.test(color))).toBe(true)
     expect(getRainbowCloudColor(0, 0)).toMatch(/^#[0-9a-f]{6}$/i)
+  })
+})
+
+
+describe('火星亮核与尾迹层次', () => {
+  it('星体尺寸具有受控变化，不再全部使用完全相同的点大小', () => {
+    expect(getFireworkStarSizeScale(0)).toBeCloseTo(0.72)
+    expect(getFireworkStarSizeScale(1)).toBeCloseTo(1.34)
+    expect(getFireworkStarSizeScale(Number.NaN)).toBeCloseTo(1.03)
+  })
+
+  it('尾迹从亮核向后逐段衰减，长尾预设保留更高亮度', () => {
+    const head = getFireworkTrailIntensity(1, 0, 9)
+    const tail = getFireworkTrailIntensity(1, 8, 9)
+    const willowHead = getFireworkTrailIntensity(2.4, 0, 9)
+    expect(head).toBeGreaterThan(tail)
+    expect(willowHead).toBeGreaterThan(head)
+    expect(getFireworkTrailIntensity(Number.NaN, 0, 9)).toBeGreaterThan(0)
   })
 })
