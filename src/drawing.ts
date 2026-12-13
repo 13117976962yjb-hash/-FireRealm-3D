@@ -64,3 +64,54 @@ export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): 
   for (let i = 0; i < remaining; i++) allocations[order[i % order.length].index]++
   return usable.flatMap((item, index) => resamplePolyline(item.stroke, allocations[index]))
 }
+
+
+export type ImageTraceOptions = { threshold?: number; maxRows?: number; maxStrokes?: number; maxPoints?: number }
+
+/** Converts a small RGBA raster into independent horizontal silhouette strokes.
+ * Transparent pixels are ignored; opaque pixels are selected by luminance. */
+export function extractImageStrokes(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  options: ImageTraceOptions = {},
+): DrawingStroke[] {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
+      rgba.length < width * height * 4) return []
+  const threshold = Math.max(0, Math.min(255, options.threshold ?? 210))
+  const rowStep = Math.max(1, Math.ceil(height / Math.max(1, options.maxRows ?? 128)))
+  const maxStrokes = Math.max(1, options.maxStrokes ?? 180)
+  const maxPoints = Math.max(2, options.maxPoints ?? 2400)
+  const scale = 2 / Math.max(width, height)
+  const strokes: DrawingStroke[] = []
+  let usedPoints = 0
+
+  for (let y = 0; y < height && strokes.length < maxStrokes && usedPoints < maxPoints; y += rowStep) {
+    let runStart = -1
+    for (let x = 0; x <= width; x++) {
+      let selected = false
+      if (x < width) {
+        const index = (y * width + x) * 4
+        const alpha = rgba[index + 3]
+        const luminance = 0.2126 * rgba[index] + 0.7152 * rgba[index + 1] + 0.0722 * rgba[index + 2]
+        selected = alpha > 24 && (alpha < 245 || luminance <= threshold)
+      }
+      if (selected && runStart < 0) runStart = x
+      if (!selected && runStart >= 0) {
+        const runEnd = x - 1
+        if (runEnd - runStart >= 1 && usedPoints + 2 <= maxPoints) {
+          const midY = (height - 1) / 2 - y
+          const stroke: DrawingStroke = [
+            [(runStart - (width - 1) / 2) * scale, midY * scale],
+            [(runEnd - (width - 1) / 2) * scale, midY * scale],
+          ]
+          strokes.push(stroke)
+          usedPoints += 2
+        }
+        runStart = -1
+        if (strokes.length >= maxStrokes || usedPoints >= maxPoints) break
+      }
+    }
+  }
+  return strokes
+}
