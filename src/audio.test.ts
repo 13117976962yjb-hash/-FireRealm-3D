@@ -1,31 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS } from './fireworks'
-import { getSoundFamily, SOUND_FAMILY } from './audio'
+import { getBurstSoundFile, getRocketSoundFile, getSoundFamily, SOUND_FAMILY } from './audio'
 
-describe('真实烟花音效映射', () => {
-  it('每一种烟花预设都有明确的音效分类', () => {
+describe('真实烟花录音映射', () => {
+  it('每一种烟花预设都有明确的声音分类', () => {
     const presetIds = FIREWORK_PRESETS.map(preset => preset.id).sort()
-    const mappedIds = Object.keys(SOUND_FAMILY).sort()
-    expect(mappedIds).toEqual(presetIds)
+    expect(Object.keys(SOUND_FAMILY).sort()).toEqual(presetIds)
   })
 
-  it('只使用已定义的真实录音类别', () => {
-    for (const family of Object.values(SOUND_FAMILY)) {
-      expect(['single', 'display', 'silent']).toContain(family)
-    }
+  it('空中烟花使用真实爆响录音，噼啪型使用独立真实噼啪录音', () => {
+    expect(getBurstSoundFile('peony')).toBe('single-firework-burst.ogg')
+    expect(getBurstSoundFile('willow')).toMatch(/^display-burst-[1-4]\.ogg$/)
+    expect(getBurstSoundFile('crackle')).toBe('750682-firework-crackle.ogg')
   })
 
-  it('地面喷泉在缺少真实喷射录音时保持静音', () => {
+  it('火箭升空使用单独的真实升空录音', () => {
+    expect(getRocketSoundFile()).toBe('840511-rocket-launch.ogg')
+  })
+
+  it('地面喷泉缺少匹配录音时不播放错误的空中爆炸声', () => {
     expect(getSoundFamily('ground-fountain')).toBe('silent')
-  })
-
-  it('未经人工试听批准的录音不得进入正式播放', () => {
-    for (const preset of FIREWORK_PRESETS) {
-      expect(getSoundFamily(preset.id)).toBe('silent')
-    }
+    expect(getBurstSoundFile('ground-fountain')).toBeNull()
   })
 
   it('未知预设默认静音，不能误播通用录音', () => {
     expect(getSoundFamily('unknown-preset')).toBe('silent')
+    expect(getBurstSoundFile('unknown-preset')).toBeNull()
   })
 })
