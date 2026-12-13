@@ -1,0 +1,60 @@
+import type { FireworkPattern } from './fireworks'
+
+export type FireworkDirectionSample = {
+  direction: [number, number, number]
+  speedScale: number
+}
+
+/**
+ * Creates a normalized launch direction from a pair of uniform random samples.
+ * Keeping this geometry independent from Three.js makes visual rules testable.
+ */
+export function getFireworkDirection(
+  pattern: FireworkPattern,
+  index: number,
+  count: number,
+  u: number,
+  v: number,
+): FireworkDirectionSample {
+  const safeU = Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0.5
+  const safeV = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5
+  const safeIndex = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0
+  const safeCount = Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1
+
+  const theta = 2 * Math.PI * safeU
+  const phi = Math.acos(2 * safeV - 1)
+  let x = Math.sin(phi) * Math.cos(theta)
+  let y = Math.cos(phi)
+  let z = Math.sin(phi) * Math.sin(theta)
+  let speedScale = 1
+
+  if (pattern === 'fountain') {
+    const angle = (safeU - 0.5) * 1.15
+    x = Math.sin(angle)
+    y = 0.72 + safeV * 0.28
+    z = Math.cos(angle) * 0.25
+  } else if (pattern === 'ring') {
+    y = (safeV - 0.5) * 0.10
+  } else if (pattern === 'double') {
+    if (safeIndex % 2 === 0) speedScale = 0.62
+  } else if (pattern === 'willow' || pattern === 'horsetail') {
+    const downwardBias = pattern === 'horsetail' ? 2.4 : 1.3
+    y = -Math.abs(y) * downwardBias
+  } else if (pattern === 'palm') {
+    // Seven broad comet arms: far fewer, thicker rays than a spherical peony.
+    const branchCount = Math.min(7, safeCount)
+    const branch = safeIndex % branchCount
+    const branchAngle = (branch / branchCount) * Math.PI * 2 + (safeU - 0.5) * 0.12
+    x = Math.cos(branchAngle)
+    z = Math.sin(branchAngle)
+    y = 0.2 + safeV * 0.4
+  } else if (pattern === 'multi-break') {
+    y = y * 0.82 + (safeIndex % 2 === 0 ? 0.18 : -0.18)
+  }
+
+  const length = Math.hypot(x, y, z) || 1
+  return {
+    direction: [x / length, y / length, z / length],
+    speedScale,
+  }
+}
