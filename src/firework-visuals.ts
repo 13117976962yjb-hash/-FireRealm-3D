@@ -132,3 +132,19 @@ export function getRainbowCloudColor(index: number, count: number): string {
   const channels = a.map((value, channel) => Math.round(value + (b[channel] - value) * mix))
   return '#' + channels.map(value => value.toString(16).padStart(2, '0')).join('')
 }
+
+
+/** Per-star scale breaks the uniform "same-sized dots" look without changing particle count. */
+export function getFireworkStarSizeScale(random: number): number {
+  const value = Number.isFinite(random) ? Math.min(1, Math.max(0, random)) : 0.5
+  return 0.72 + value * 0.62
+}
+
+/** Bright but tapered trails retain a hot core and fade naturally toward the tail. */
+export function getFireworkTrailIntensity(trailScale: number, segmentIndex: number, segmentCount: number): number {
+  const scale = Number.isFinite(trailScale) ? Math.min(2.6, Math.max(0, trailScale)) : 1
+  const count = Number.isFinite(segmentCount) ? Math.max(1, Math.floor(segmentCount)) : 1
+  const index = Number.isFinite(segmentIndex) ? Math.min(count - 1, Math.max(0, Math.floor(segmentIndex))) : 0
+  const taper = 1 - index / count
+  return taper * 0.34 * scale
+}
