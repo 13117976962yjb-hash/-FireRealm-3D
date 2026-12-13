@@ -48,7 +48,7 @@ root.innerHTML = `
     </header>
     <section class="stage-wrap">
       <div id="stage" class="stage">
-        <div class="stage-hint">拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射</div>
+        <div class="stage-hint" id="stage-hint">拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射</div>
         <div class="perf-monitor" aria-live="polite" aria-label="实时渲染性能">
           <span>FPS <b id="fps-value">--</b></span>
           <span>粒子 <b id="particle-value">0</b></span>
@@ -60,6 +60,12 @@ root.innerHTML = `
       <aside class="panel">
         <div class="panel-heading"><div><span class="eyebrow">CREATE YOUR NIGHT</span><h1>创造一场<br>属于你的焰火</h1></div><span class="live-dot"></span></div>
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
+        <div class="control-block">
+          <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
+          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-clear" class="show-launch">清除图案</button></div>
+          <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
+          <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
+        </div>
         <div class="control-block">
           <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 20 种可选预设</span></div>
           <select id="firework-preset" aria-label="选择烟花效果"></select>
@@ -178,6 +184,8 @@ const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
 let selectedColor = '#ffbd65'
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
+let drawingMode = false
+let drawnShape: Array<[number, number]> = []
 let quality: Quality = '均衡'
 let power = 1
 let paused = false
@@ -239,7 +247,7 @@ function createSmokeCloud(origin: THREE.Vector3) {
   }
 }
 
-function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true) {
+function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: Array<[number, number]>) {
   if (playSound) playBurstSound(presetId)
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
@@ -287,7 +295,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
     const sample = getFireworkDirection(preset.pattern, i, count, random(), random(), depth)
-    const d = new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
+    const drawn = customShape && customShape.length > 1 ? customShape[Math.floor((i / count) * customShape.length)] : undefined
+    const d = drawn
+      ? new THREE.Vector3(drawn[0], drawn[1], (random() - 0.5) * 0.12).normalize().multiplyScalar(0.92 + random() * 0.16)
+      : new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
     const c = preset.pattern === 'rainbow-cloud'
       ? new THREE.Color(getRainbowCloudColor(i, count)).lerp(new THREE.Color('#fff0cf'), 0.12 + random() * 0.16)
@@ -585,6 +596,96 @@ animate()
 document.querySelector('#loading')?.remove()
 
 document.querySelector('#launch')!.addEventListener('click', () => { unlockAudio(); launchSelected() })
+
+const drawCanvas = document.createElement('canvas')
+drawCanvas.className = 'draw-canvas'
+drawCanvas.setAttribute('aria-label', '手绘烟花图案区域')
+stage.append(drawCanvas)
+const drawContext = drawCanvas.getContext('2d')!
+let drawingPointer: number | null = null
+function resizeDrawCanvas() {
+  const rect = stage.getBoundingClientRect()
+  const ratio = Math.min(window.devicePixelRatio || 1, 2)
+  drawCanvas.width = Math.max(1, Math.round(rect.width * ratio))
+  drawCanvas.height = Math.max(1, Math.round(rect.height * ratio))
+  drawContext.setTransform(ratio, 0, 0, ratio, 0, 0)
+  drawContext.clearRect(0, 0, rect.width, rect.height)
+  if (drawnShape.length > 1) paintDrawnShape()
+}
+function paintDrawnShape() {
+  const rect = stage.getBoundingClientRect()
+  if (drawnShape.length < 2) return
+  drawContext.clearRect(0, 0, rect.width, rect.height)
+  drawContext.beginPath()
+  drawnShape.forEach(([x, y], index) => {
+    const px = (x + 1) * 0.5 * rect.width
+    const py = (1 - y) * 0.5 * rect.height
+    if (index === 0) drawContext.moveTo(px, py)
+    else drawContext.lineTo(px, py)
+  })
+  drawContext.strokeStyle = selectedColor
+  drawContext.lineWidth = 3
+  drawContext.lineCap = 'round'
+  drawContext.lineJoin = 'round'
+  drawContext.shadowColor = selectedColor
+  drawContext.shadowBlur = 12
+  drawContext.stroke()
+  drawContext.shadowBlur = 0
+}
+function setDrawingMode(enabled: boolean) {
+  drawingMode = enabled
+  drawCanvas.style.pointerEvents = enabled ? 'auto' : 'none'
+  drawCanvas.style.cursor = enabled ? 'crosshair' : 'default'
+  document.querySelector('#draw-mode')!.textContent = enabled ? '✓ 完成绘制' : '✎ 开始绘制'
+  document.querySelector('#draw-status')!.textContent = enabled ? '在夜空画布上绘制轮廓；完成后点击“发射我的图案”。' : drawnShape.length > 1 ? '图案已保存，可以发射或重新绘制。' : '开启绘制后，在夜空区域画出你想要的烟花轮廓。'
+  document.querySelector('#stage-hint')!.textContent = enabled ? '绘制模式：在夜空中画出你的烟花形状' : '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
+}
+drawCanvas.addEventListener('pointerdown', event => {
+  if (!drawingMode) return
+  event.preventDefault()
+  drawCanvas.setPointerCapture(event.pointerId)
+  drawingPointer = event.pointerId
+  drawnShape = []
+  const rect = drawCanvas.getBoundingClientRect()
+  drawnShape.push([((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2])
+  paintDrawnShape()
+})
+drawCanvas.addEventListener('pointermove', event => {
+  if (!drawingMode || drawingPointer !== event.pointerId) return
+  const rect = drawCanvas.getBoundingClientRect()
+  const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
+  const last = drawnShape[drawnShape.length - 1]
+  if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.018) {
+    if (drawnShape.length < 1200) drawnShape.push(point)
+    paintDrawnShape()
+  }
+})
+function finishDrawing(event: PointerEvent) {
+  if (drawingPointer !== event.pointerId) return
+  drawingPointer = null
+  document.querySelector('#draw-status')!.textContent = drawnShape.length > 1 ? '已记录 ' + drawnShape.length + ' 个轮廓采样点，可以发射。' : '轨迹太短，请重新绘制。'
+}
+drawCanvas.addEventListener('pointerup', finishDrawing)
+drawCanvas.addEventListener('pointercancel', finishDrawing)
+document.querySelector('#draw-mode')!.addEventListener('click', () => setDrawingMode(!drawingMode))
+document.querySelector('#draw-clear')!.addEventListener('click', () => {
+  drawnShape = []
+  const rect = stage.getBoundingClientRect()
+  drawContext.clearRect(0, 0, rect.width, rect.height)
+  document.querySelector('#draw-status')!.textContent = '图案已清除。'
+})
+document.querySelector('#draw-launch')!.addEventListener('click', () => {
+  if (drawnShape.length < 2) {
+    document.querySelector('#draw-status')!.textContent = '请先开启绘制并画出一个图案。'
+    return
+  }
+  unlockAudio()
+  const shape = drawnShape.map(([x, y]) => [x, y] as [number, number])
+  burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, shape)
+})
+new ResizeObserver(resizeDrawCanvas).observe(stage)
+resizeDrawCanvas()
+
 document.querySelector('#sound-toggle')!.addEventListener('click', e => {
   const enabled = toggleSound()
   const button = e.currentTarget as HTMLButtonElement
