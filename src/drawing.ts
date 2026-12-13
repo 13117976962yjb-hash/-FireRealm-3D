@@ -290,3 +290,50 @@ export function smoothDrawingStroke(stroke: DrawingStroke, strength = 0.22): Dra
   result.push([last[0], last[1]])
   return result
 }
+
+
+/** Erase portions of vector strokes around a brush point, splitting surviving segments. */
+export function eraseDrawingAtPoint(strokes: DrawingStroke[], point: DrawingPoint, radius = 0.055): DrawingStroke[] {
+  if (!point.every(Number.isFinite) || !Number.isFinite(radius) || radius <= 0) return strokes.map(stroke => stroke.map(([x,y]) => [x,y]))
+  const r = Math.min(0.5, Math.max(0.005, radius))
+  const distanceToSegment = (p: DrawingPoint, a: DrawingPoint, b: DrawingPoint) => {
+    const dx=b[0]-a[0], dy=b[1]-a[1], len=dx*dx+dy*dy
+    const t=len>1e-12?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len)):0
+    return Math.hypot(p[0]-(a[0]+t*dx),p[1]-(a[1]+t*dy))
+  }
+  const result: DrawingStroke[]=[]
+  for(const stroke of strokes){
+    if(stroke.length<2) continue
+    const erased=new Array<boolean>(stroke.length).fill(false)
+    for(let i=0;i<stroke.length;i++){
+      if(Math.hypot(stroke[i][0]-point[0],stroke[i][1]-point[1])<=r) erased[i]=true
+      if(i>0&&distanceToSegment(point,stroke[i-1],stroke[i])<=r){erased[i-1]=true;erased[i]=true}
+    }
+    let segment: DrawingStroke=[]
+    for(let i=0;i<stroke.length;i++){
+      if(erased[i]){if(segment.length>=2)result.push(segment);segment=[]}
+      else segment.push([stroke[i][0],stroke[i][1]])
+    }
+    if(segment.length>=2)result.push(segment)
+  }
+  return result
+}
+
+/** Transform all strokes around their collective center without joining them. */
+export function transformDrawing(strokes: DrawingStroke[], options: {rotation?:number;scale?:number;mirrorX?:boolean;mirrorY?:boolean} = {}): DrawingStroke[] {
+  const rotation=Number.isFinite(options.rotation)?options.rotation!:0
+  const scale=Number.isFinite(options.scale)?Math.max(0.1,Math.min(3,options.scale!)):1
+  const cos=Math.cos(rotation),sin=Math.sin(rotation)
+  const points=strokes.flat().filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y))
+  if(!points.length)return []
+  const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0]))
+  const minY=Math.min(...points.map(p=>p[1])),maxY=Math.max(...points.map(p=>p[1]))
+  const cx=(minX+maxX)/2,cy=(minY+maxY)/2
+  return strokes.map(stroke=>stroke.map(([x,y])=>{
+    let dx=x-cx,dy=y-cy
+    if(options.mirrorX)dx=-dx
+    if(options.mirrorY)dy=-dy
+    const rx=(dx*cos-dy*sin)*scale,ry=(dx*sin+dy*cos)*scale
+    return [Math.max(-1,Math.min(1,cx+rx)),Math.max(-1,Math.min(1,cy+ry))] as DrawingPoint
+  })).filter(stroke=>stroke.length>=2)
+}

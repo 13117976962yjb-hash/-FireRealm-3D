@@ -63,3 +63,10 @@ select option{background:#111a2d;color:#e8edf9}
 .drawing-options select{margin:0;min-height:34px}
 .drawing-check{display:flex;align-items:center;gap:6px;color:#8f9bb7;font-size:10px}
 .drawing-check input{accent-color:#eab66f}
+
+.draw-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.draw-tools button,.draw-transform button{min-height:34px;border:1px solid #ffffff18;border-radius:7px;background:#ffffff06;color:#9eabc6;font-size:10px}
+.draw-tools button.active{border-color:#eab66f99;background:#eab66f18;color:#ffd59a}
+.draw-transform{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.draw-transform button{padding:5px 3px;font-size:9px}
+@media(max-width:680px){.draw-tools button,.draw-transform button{min-height:40px;font-size:10px}}

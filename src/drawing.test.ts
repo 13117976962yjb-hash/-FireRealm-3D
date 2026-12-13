@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSymmetricStrokes, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke, type DrawingStroke } from './drawing'
+import { createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 
 describe('resamplePolyline', () => {
   it('returns the requested number of samples at equal path-length intervals', () => {
@@ -190,5 +190,34 @@ describe('手绘辅助工具', () => {
     expect(smooth.at(-1)).toEqual(stroke.at(-1))
     expect(smooth[1][1]).toBeLessThan(0.9)
     expect(smoothDrawingStroke(stroke, 0)).toEqual(stroke)
+  })
+})
+
+
+describe('绘画编辑工具', () => {
+  it('橡皮擦擦除局部并保留同一笔画未触及的两端', () => {
+    const source: DrawingStroke[] = [[[-0.8,0],[-0.4,0],[0,0],[0.4,0],[0.8,0]]]
+    const result=eraseDrawingAtPoint(source,[0,0],0.12)
+    expect(result).toHaveLength(2)
+    expect(result[0]).toEqual([[-0.8,0],[-0.4,0]])
+    expect(result[1]).toEqual([[0.4,0],[0.8,0]])
+  })
+  it('擦除笔刷经过的线段，即使没有采样点正好位于笔刷中心', () => {
+    expect(eraseDrawingAtPoint([[[-1,0],[1,0]]],[0,0.02],0.05)).toEqual([])
+  })
+  it('无效擦除参数不会破坏图案', () => {
+    const source: DrawingStroke[]=[[[0,0],[1,1]]]
+    expect(eraseDrawingAtPoint(source,[Number.NaN,0])).toEqual(source)
+    expect(eraseDrawingAtPoint(source,[0,0],-1)).toEqual(source)
+  })
+  it('变换保留笔画分离并支持旋转、镜像和缩放', () => {
+    const source: DrawingStroke=[[[-0.5,0],[0.5,0]],[[0,-0.5],[0,0.5]]]
+    expect(transformDrawing(source,{rotation:Math.PI/2})).toHaveLength(2)
+    expect(transformDrawing(source,{mirrorX:true})[0][0][0]).toBeCloseTo(0.5)
+    expect(transformDrawing(source,{scale:1.5})[0][0][0]).toBeCloseTo(-0.75)
+  })
+  it('变换后坐标有限且保持在画布范围', () => {
+    const result=transformDrawing([[[0.9,0.9],[-0.9,-0.9]]],{rotation:1.2,scale:3})
+    expect(result.flat(2).every(value=>Number.isFinite(value)&&Math.abs(value)<=1)).toBe(true)
   })
 })

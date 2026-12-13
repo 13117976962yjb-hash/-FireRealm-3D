@@ -5,7 +5,7 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
-import { createSymmetricStrokes, extractImageStrokes, resampleStrokes, smoothDrawingStroke, type DrawingStroke } from './drawing'
+import { createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
@@ -63,7 +63,7 @@ root.innerHTML = `
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
           <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
-          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上一笔</button><button id="draw-clear" class="show-launch">清除图案</button></div><div class="drawing-options"><label for="draw-symmetry">径向对称</label><select id="draw-symmetry" aria-label="径向对称"><option value="1">关闭</option><option value="2">2 向</option><option value="4">4 向</option><option value="6">6 向</option><option value="8">8 向</option></select><label class="drawing-check"><input id="draw-mirror" type="checkbox" /> 左右镜像</label><label class="drawing-check"><input id="draw-smooth" type="checkbox" checked /> 稳定手绘（平滑抖动）</label></div>
+          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销</button><button id="draw-redo" class="show-launch">↷ 重做</button><button id="draw-clear" class="show-launch">清除图案</button></div><div class="draw-tools"><button id="draw-pen" class="active" aria-pressed="true">✎ 画笔</button><button id="draw-eraser" aria-pressed="false">▱ 橡皮擦</button></div><div class="draw-transform"><button id="draw-rotate-left">↶ 旋转 -15°</button><button id="draw-rotate-right">↷ 旋转 +15°</button><button id="draw-flip">⇋ 左右翻转</button><button id="draw-smaller">－ 缩小</button><button id="draw-larger">＋ 放大</button></div><div class="drawing-options"><label for="draw-symmetry">径向对称</label><select id="draw-symmetry" aria-label="径向对称"><option value="1">关闭</option><option value="2">2 向</option><option value="4">4 向</option><option value="6">6 向</option><option value="8">8 向</option></select><label class="drawing-check"><input id="draw-mirror" type="checkbox" /> 左右镜像</label><label class="drawing-check"><input id="draw-smooth" type="checkbox" checked /> 稳定手绘（平滑抖动）</label></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
           <div class="text-firework">
@@ -219,6 +219,8 @@ let activeStroke: DrawingStroke | null = null
 let loadedImagePixels: { data: Uint8ClampedArray; width: number; height: number } | null = null
 let imagePreviewStrokes: DrawingStroke[] = []
 const drawingHistory: DrawingStroke[][] = []
+const drawingRedoHistory: DrawingStroke[][] = []
+let drawingTool: 'pen' | 'eraser' = 'pen'
 const MAX_DRAWING_HISTORY = 20
 
 /** 手绘、文字和图片轮廓共用同一发射入口；发射不应被暂停状态或自动演示影响。 */
@@ -254,6 +256,7 @@ function launchCustomDrawing() {
     drawnStrokes = []
     activeStroke = null
     drawingHistory.length = 0
+    drawingRedoHistory.length = 0
     const drawingRect = stage.getBoundingClientRect()
     drawContext.clearRect(0, 0, drawingRect.width, drawingRect.height)
     status.textContent = '图案已发射：火箭正在升空，到达高空后将按原轮廓绽放。'
@@ -749,6 +752,7 @@ function setDrawingMode(enabled: boolean) {
 }
 function saveDrawingHistory() {
   drawingHistory.push(cloneDrawing(drawnStrokes))
+  drawingRedoHistory.length = 0
   if (drawingHistory.length > MAX_DRAWING_HISTORY) drawingHistory.shift()
 }
 drawCanvas.addEventListener('pointerdown', event => {
@@ -757,6 +761,14 @@ drawCanvas.addEventListener('pointerdown', event => {
   drawCanvas.setPointerCapture(event.pointerId)
   drawingPointer = event.pointerId
   saveDrawingHistory()
+  if (drawingTool === 'eraser') {
+    activeStroke = null
+    const rect = drawCanvas.getBoundingClientRect()
+    const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
+    drawnStrokes = eraseDrawingAtPoint(drawnStrokes, point)
+    paintDrawnShape()
+    return
+  }
   activeStroke = []
   drawnStrokes.push(activeStroke)
   const rect = drawCanvas.getBoundingClientRect()
@@ -764,9 +776,11 @@ drawCanvas.addEventListener('pointerdown', event => {
   paintDrawnShape()
 })
 drawCanvas.addEventListener('pointermove', event => {
-  if (!drawingMode || drawingPointer !== event.pointerId || !activeStroke) return
+  if (!drawingMode || drawingPointer !== event.pointerId) return
   const rect = drawCanvas.getBoundingClientRect()
   const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
+  if (drawingTool === 'eraser') { drawnStrokes = eraseDrawingAtPoint(drawnStrokes, point); paintDrawnShape(); return }
+  if (!activeStroke) return
   const last = activeStroke[activeStroke.length - 1]
   if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.018) {
     if (activeStroke.length < 1200) activeStroke.push(point)
@@ -775,7 +789,7 @@ drawCanvas.addEventListener('pointermove', event => {
 })
 function finishDrawing(event: PointerEvent) {
   if (drawingPointer !== event.pointerId) return
-  if (event.type === 'pointerup' && activeStroke) {
+  if (event.type === 'pointerup' && activeStroke && drawingTool === 'pen') {
     const rect = drawCanvas.getBoundingClientRect()
     const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
     const last = activeStroke[activeStroke.length - 1]
@@ -804,14 +818,47 @@ document.querySelector('#draw-undo')!.addEventListener('click', () => {
     document.querySelector('#draw-status')!.textContent = '没有可撤销的笔画。'
     return
   }
+  drawingRedoHistory.push(cloneDrawing(drawnStrokes))
   drawnStrokes = drawingHistory.pop()!
   paintDrawnShape()
   document.querySelector('#draw-status')!.textContent = '已撤销最后一笔；当前共 ' + drawnStrokes.length + ' 笔。'
 })
+document.querySelector('#draw-redo')!.addEventListener('click', () => {
+  if (!drawingRedoHistory.length) { document.querySelector('#draw-status')!.textContent = '没有可重做的操作。'; return }
+  drawingHistory.push(cloneDrawing(drawnStrokes))
+  drawnStrokes = drawingRedoHistory.pop()!
+  paintDrawnShape()
+  document.querySelector('#draw-status')!.textContent = '已恢复操作；当前共 ' + drawnStrokes.length + ' 笔。'
+})
+function setDrawingTool(tool: 'pen' | 'eraser') {
+  drawingTool = tool
+  const pen = document.querySelector<HTMLButtonElement>('#draw-pen')!
+  const eraser = document.querySelector<HTMLButtonElement>('#draw-eraser')!
+  pen.classList.toggle('active', tool === 'pen'); pen.setAttribute('aria-pressed', String(tool === 'pen'))
+  eraser.classList.toggle('active', tool === 'eraser'); eraser.setAttribute('aria-pressed', String(tool === 'eraser'))
+  drawCanvas.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair'
+  document.querySelector('#draw-status')!.textContent = tool === 'eraser' ? '橡皮擦已启用：沿着要删除的线条滑动。' : '画笔已启用：继续绘制独立笔画。'
+}
+function applyDrawingTransform(options: { rotation?: number; scale?: number; mirrorX?: boolean }) {
+  if (!drawnStrokes.length) { document.querySelector('#draw-status')!.textContent = '请先绘制或导入图案。'; return }
+  saveDrawingHistory()
+  drawnStrokes = transformDrawing(drawnStrokes, options)
+  paintDrawnShape()
+  document.querySelector('#draw-status')!.textContent = '图案变换已应用，可撤销或继续编辑。'
+}
+document.querySelector('#draw-pen')!.addEventListener('click', () => setDrawingTool('pen'))
+document.querySelector('#draw-eraser')!.addEventListener('click', () => setDrawingTool('eraser'))
+document.querySelector('#draw-rotate-left')!.addEventListener('click', () => applyDrawingTransform({ rotation: -Math.PI / 12 }))
+document.querySelector('#draw-rotate-right')!.addEventListener('click', () => applyDrawingTransform({ rotation: Math.PI / 12 }))
+document.querySelector('#draw-flip')!.addEventListener('click', () => applyDrawingTransform({ mirrorX: true }))
+document.querySelector('#draw-smaller')!.addEventListener('click', () => applyDrawingTransform({ scale: 0.85 }))
+document.querySelector('#draw-larger')!.addEventListener('click', () => applyDrawingTransform({ scale: 1.18 }))
 document.querySelector('#draw-clear')!.addEventListener('click', () => {
+  if (drawnStrokes.length) saveDrawingHistory()
   drawnStrokes = []
   activeStroke = null
   drawingHistory.length = 0
+  drawingRedoHistory.length = 0
   const rect = stage.getBoundingClientRect()
   drawContext.clearRect(0, 0, rect.width, rect.height)
   document.querySelector('#draw-status')!.textContent = '图案已清除。'
