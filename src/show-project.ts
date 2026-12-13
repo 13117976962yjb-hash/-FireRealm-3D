@@ -103,3 +103,37 @@ export function createEmptyShowProject(seed = 'fire-realm-demo'): ShowProject {
     cues: [],
   }
 }
+
+export type SerializableShowPlan = {
+  id: string
+  name: string
+  duration: number
+  cues: Array<{ at: number; launches: Array<{ x: number; z: number; presetId: string }> }>
+}
+
+export function createShowProjectFromPlan(
+  plan: SerializableShowPlan,
+  color = '#ffbd65',
+  seed = `fire-realm:${plan.id}:v1`,
+): ShowProject {
+  return {
+    schemaVersion: SHOW_PROJECT_SCHEMA_VERSION,
+    id: plan.id,
+    title: plan.name,
+    seed,
+    durationSeconds: Math.max(0.1, plan.duration),
+    fps: 30,
+    resolution: { width: 1920, height: 1080 },
+    cues: plan.cues.map(cue => ({
+      at: cue.at,
+      launches: cue.launches.map(launch => ({
+        x: launch.x,
+        y: 8,
+        z: launch.z,
+        presetId: launch.presetId,
+        color,
+        scale: 1,
+      })),
+    })),
+  }
+}
