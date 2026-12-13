@@ -26,3 +26,9 @@ select option{background:#111a2d;color:#e8edf9}
 .draw-actions #draw-undo{grid-column:auto}
 .draw-actions .show-launch{margin-top:10px}
 .stage:has(.draw-canvas[style*="pointer-events: auto"]){cursor:crosshair}
+
+.image-import{margin-top:12px;padding:12px;border:1px solid #ffffff14;border-radius:9px;background:#ffffff05}
+.image-import>label{display:block;color:#aeb9d0;font-size:10px;line-height:1.6;margin-bottom:8px}
+.image-import input[type=file]{display:block;width:100%;max-width:100%;font-size:10px;color:#8794af;margin:8px 0 12px}
+.image-import input[type=range]{margin:8px 0 2px}
+.image-import button:disabled{opacity:.4;cursor:not-allowed}
