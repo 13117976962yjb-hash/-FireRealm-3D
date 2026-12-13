@@ -213,7 +213,7 @@ describe('绘画编辑工具', () => {
     expect(eraseDrawingAtPoint(source,[0,0],-1)).toEqual(source)
   })
   it('变换保留笔画分离并支持旋转、镜像和缩放', () => {
-    const source: DrawingStroke=[[[-0.5,0],[0.5,0]],[[0,-0.5],[0,0.5]]]
+    const source: DrawingStroke[]=[[[-0.5,0],[0.5,0]],[[0,-0.5],[0,0.5]]]
     expect(transformDrawing(source,{rotation:Math.PI/2})).toHaveLength(2)
     expect(transformDrawing(source,{mirrorX:true})[0][0][0]).toBeCloseTo(0.5)
     expect(transformDrawing(source,{scale:1.5})[0][0][0]).toBeCloseTo(-0.75)
