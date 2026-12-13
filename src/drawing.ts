@@ -32,3 +32,35 @@ export function resamplePolyline(points: DrawingPoint[], sampleCount: number): D
   }
   return result
 }
+
+
+export type DrawingStroke = DrawingPoint[]
+
+/** Samples independent strokes by arc length. Each non-empty stroke receives
+ * at least two points when the particle budget permits; strokes are never joined. */
+export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): DrawingPoint[] {
+  const valid = strokes
+    .map(stroke => stroke.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)))
+    .filter(stroke => stroke.length > 0)
+  const count = Number.isFinite(sampleCount) ? Math.max(0, Math.floor(sampleCount)) : 0
+  if (!count || !valid.length) return []
+  const lengths = valid.map(stroke => stroke.slice(1).reduce((sum, point, index) =>
+    sum + Math.hypot(point[0] - stroke[index][0], point[1] - stroke[index][1]), 0))
+  const eligible = valid.map((stroke, index) => ({ stroke, length: lengths[index] }))
+    .filter(item => item.length > 1e-9 || item.stroke.length === 1)
+  if (!eligible.length) return []
+  const usable = eligible.slice(0, Math.max(1, Math.floor(count / 2)))
+  const allocations = usable.map(() => 2)
+  let remaining = Math.max(0, count - allocations.length * 2)
+  const totalLength = usable.reduce((sum, item) => sum + Math.max(item.length, 0.001), 0)
+  const fractions = usable.map(item => remaining * Math.max(item.length, 0.001) / totalLength)
+  fractions.forEach((value, index) => {
+    const whole = Math.floor(value)
+    allocations[index] += whole
+    remaining -= whole
+  })
+  const order = fractions.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction)
+  for (let i = 0; i < remaining; i++) allocations[order[i % order.length].index]++
+  return usable.flatMap((item, index) => resamplePolyline(item.stroke, allocations[index]))
+}
