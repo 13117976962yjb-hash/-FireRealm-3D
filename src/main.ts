@@ -745,7 +745,7 @@ function paintDrawnShape() {
 function setDrawingMode(enabled: boolean) {
   drawingMode = enabled
   drawCanvas.style.pointerEvents = enabled ? 'auto' : 'none'
-  drawCanvas.style.cursor = enabled ? 'crosshair' : 'default'
+  drawCanvas.style.cursor = enabled ? (drawingTool === 'eraser' ? 'cell' : 'crosshair') : 'default'
   document.querySelector('#draw-mode')!.textContent = enabled ? '✓ 完成绘制' : '✎ 开始绘制'
   document.querySelector('#draw-status')!.textContent = enabled ? '可连续绘制多条独立笔画；点击“撤销上一笔”可逐笔撤回。' : drawnStrokes.length ? '图案已保存，可以发射或继续绘制。' : '开启绘制后，在夜空区域画出你想要的烟花轮廓。'
   document.querySelector('#stage-hint')!.textContent = enabled ? '绘制模式：可画多条互不连接的线条' : '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
@@ -854,11 +854,13 @@ document.querySelector('#draw-flip')!.addEventListener('click', () => applyDrawi
 document.querySelector('#draw-smaller')!.addEventListener('click', () => applyDrawingTransform({ scale: 0.85 }))
 document.querySelector('#draw-larger')!.addEventListener('click', () => applyDrawingTransform({ scale: 1.18 }))
 document.querySelector('#draw-clear')!.addEventListener('click', () => {
-  if (drawnStrokes.length) saveDrawingHistory()
+  if (!drawnStrokes.length) {
+    document.querySelector('#draw-status')!.textContent = '画布已经是空的。'
+    return
+  }
+  saveDrawingHistory()
   drawnStrokes = []
   activeStroke = null
-  drawingHistory.length = 0
-  drawingRedoHistory.length = 0
   const rect = stage.getBoundingClientRect()
   drawContext.clearRect(0, 0, rect.width, rect.height)
   document.querySelector('#draw-status')!.textContent = '图案已清除。'
