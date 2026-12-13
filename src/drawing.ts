@@ -86,13 +86,36 @@ export function extractImageStrokes(
     for (let i = 3; i < width * height * 4; i += 4) if (rgba[i] < 245) return true
     return false
   })()
+  // For opaque artwork, infer foreground polarity from the image border.
+  // A bright border usually means dark artwork; a dark border usually means light artwork.
+  let borderLuminance = 0
+  let borderSamples = 0
+  if (!hasTransparency) {
+    const sample = (x: number, y: number) => {
+      const i = (y * width + x) * 4
+      borderLuminance += 0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]
+      borderSamples++
+    }
+    for (let x = 0; x < width; x++) {
+      sample(x, 0)
+      if (height > 1) sample(x, height - 1)
+    }
+    for (let y = 1; y < height - 1; y++) {
+      sample(0, y)
+      if (width > 1) sample(width - 1, y)
+    }
+  }
+  const lightForeground = !hasTransparency && borderSamples > 0 && borderLuminance / borderSamples < 127
   const mask = new Uint8Array(width * height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4
       const alpha = rgba[i + 3]
       const luminance = 0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]
-      mask[y * width + x] = alpha > 24 && (hasTransparency || luminance <= threshold) ? 1 : 0
+      const selected = hasTransparency
+        ? alpha > 24
+        : lightForeground ? luminance >= threshold : luminance <= threshold
+      mask[y * width + x] = selected ? 1 : 0
     }
   }
 
