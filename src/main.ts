@@ -433,7 +433,8 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 8, -12
     const ground = target.clone(); ground.y = -14
     fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id })
   } else {
-    burst(target, 0, preset.id)
+    // 普通空中礼花弹也必须先从地面升空，再在目标高度绽放。
+    spawnRocket(target, preset.id)
   }
 }
 
