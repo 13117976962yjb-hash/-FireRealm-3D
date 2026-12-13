@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
+import { getFireworkDirection } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
@@ -278,33 +279,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const particleColors: THREE.Color[] = []
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
-    const u = Math.random()
-    const v = Math.random()
-    const theta = 2 * Math.PI * u
-    const phi = Math.acos(2 * v - 1)
-    let d = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta))
-    if (preset.pattern === 'fountain') {
-      const angle = (Math.random() - 0.5) * 1.15
-      d.set(Math.sin(angle), 0.72 + Math.random() * 0.28, Math.cos(angle) * 0.25).normalize()
-    } else if (preset.pattern === 'ring') {
-      d.y = (Math.random() - 0.5) * 0.10
-      d.normalize()
-    } else if (preset.pattern === 'double' && i % 2 === 0) {
-      d.multiplyScalar(0.62)
-    } else if (preset.pattern === 'willow' || preset.pattern === 'horsetail') {
-      d.y = -Math.abs(d.y) * (preset.pattern === 'horsetail' ? 1.65 : 1.3)
-      d.normalize()
-    } else if (preset.pattern === 'palm') {
-      d.y *= 0.42
-      d.normalize()
-    } else if (preset.pattern === 'crossette') {
-      const branch = i % 4
-      const angle = branch * Math.PI / 2
-      d.set(Math.cos(angle) * 0.72 + d.x * 0.28, d.y * 0.35, Math.sin(angle) * 0.72 + d.z * 0.28).normalize()
-    } else if (preset.pattern === 'multi-break') {
-      d.y = d.y * 0.82 + (i % 2 === 0 ? 0.18 : -0.18)
-      d.normalize()
-    }
+    const sample = getFireworkDirection(preset.pattern, i, count, Math.random(), Math.random())
+    const d = new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
     const c = color.clone().lerp(new THREE.Color('#fff0cf'), Math.random() * 0.28)
     particleColors.push(c)
