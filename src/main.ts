@@ -5,7 +5,7 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
-import { resampleStrokes, type DrawingStroke } from './drawing'
+import { extractImageStrokes, resampleStrokes, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
@@ -66,6 +66,7 @@ root.innerHTML = `
           <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上一笔</button><button id="draw-clear" class="show-launch">清除图案</button></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
+          <div class="image-import"><label for="image-file">从图片生成轮廓（PNG / JPG / WebP，最大 10MB）</label><input id="image-file" type="file" accept="image/png,image/jpeg,image/webp" /><div class="label-row"><label for="image-threshold">识别阈值</label><output id="image-threshold-value">210</output></div><input id="image-threshold" type="range" min="20" max="245" value="210" /><button id="image-import" class="show-launch" disabled>导入图片轮廓</button><p class="scene-description" id="image-status">图片只在本机浏览器处理，不会上传服务器。</p></div>
         </div>
         <div class="control-block">
           <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 20 种可选预设</span></div>
@@ -188,6 +189,8 @@ let selectedPresetId = 'peony'
 let drawingMode = false
 let drawnStrokes: DrawingStroke[] = []
 let activeStroke: DrawingStroke | null = null
+let loadedImagePixels: { data: Uint8ClampedArray; width: number; height: number } | null = null
+let imagePreviewStrokes: DrawingStroke[] = []
 const drawingHistory: DrawingStroke[][] = []
 const MAX_DRAWING_HISTORY = 20
 let quality: Quality = '均衡'
@@ -720,6 +723,68 @@ document.querySelector('#draw-launch')!.addEventListener('click', () => {
   unlockAudio()
   burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
 })
+
+const imageFileInput = document.querySelector<HTMLInputElement>('#image-file')!
+const imageThreshold = document.querySelector<HTMLInputElement>('#image-threshold')!
+const imageThresholdValue = document.querySelector<HTMLOutputElement>('#image-threshold-value')!
+const imageImportButton = document.querySelector<HTMLButtonElement>('#image-import')!
+const imageStatus = document.querySelector<HTMLElement>('#image-status')!
+function updateImageTrace() {
+  if (!loadedImagePixels) return
+  imagePreviewStrokes = extractImageStrokes(loadedImagePixels.data, loadedImagePixels.width, loadedImagePixels.height, {
+    threshold: Number(imageThreshold.value), maxRows: 128, maxStrokes: 180, maxPoints: 2400,
+  })
+  imageImportButton.disabled = imagePreviewStrokes.length === 0
+  imageStatus.textContent = imagePreviewStrokes.length
+    ? '已识别 ' + imagePreviewStrokes.length + ' 条轮廓线。点击导入后可继续手绘、撤销或发射。'
+    : '没有识别到轮廓，请调整阈值或换一张图片。'
+}
+imageFileInput.addEventListener('change', async () => {
+  const file = imageFileInput.files?.[0]
+  loadedImagePixels = null
+  imagePreviewStrokes = []
+  imageImportButton.disabled = true
+  if (!file) return
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    imageStatus.textContent = '格式不支持，请选择 PNG、JPG 或 WebP。'
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    imageStatus.textContent = '图片超过 10MB，请先压缩后再导入。'
+    return
+  }
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height))
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) throw new Error('当前浏览器无法读取图片像素')
+    context.clearRect(0, 0, width, height)
+    context.drawImage(bitmap, 0, 0, width, height)
+    bitmap.close()
+    loadedImagePixels = { data: context.getImageData(0, 0, width, height).data, width, height }
+    updateImageTrace()
+  } catch (error) {
+    imageStatus.textContent = error instanceof Error ? error.message : '图片读取失败，请更换图片。'
+  }
+})
+imageThreshold.addEventListener('input', () => {
+  imageThresholdValue.textContent = imageThreshold.value
+  updateImageTrace()
+})
+imageImportButton.addEventListener('click', () => {
+  if (!imagePreviewStrokes.length) return
+  saveDrawingHistory()
+  drawnStrokes = cloneDrawing(imagePreviewStrokes)
+  activeStroke = null
+  paintDrawnShape()
+  document.querySelector('#draw-status')!.textContent = '图片轮廓已导入，共 ' + drawnStrokes.length + ' 笔，可继续手绘或直接发射。'
+})
+
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeDrawCanvas).observe(stage)
 else window.addEventListener('resize', resizeDrawCanvas)
 resizeDrawCanvas()
