@@ -44,6 +44,10 @@ describe('商业烟花效果预设目录', () => {
 
 
 describe('烟花形态方向采样', () => {
+  it('十字分裂只使用少量母星，再让每颗母星触发子星分裂', () => {
+    expect(getFireworkBurstParticleCount('crossette', 'crossette', 145)).toBe(12)
+  })
+
   it('棕榈与大丽花使用更稀疏的星体数量，避免误用牡丹密度', () => {
     expect(getFireworkBurstParticleCount('palm', 'palm', 145)).toBe(17)
     expect(getFireworkBurstParticleCount('dahlia', 'peony', 145)).toBe(80)
