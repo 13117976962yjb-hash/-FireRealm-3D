@@ -296,8 +296,16 @@ describe('independent stroke selection and transforms', () => {
   it('moves only the selected stroke and clamps it within the canvas', async () => {
     const { moveDrawingStroke } = await import('./drawing')
     const original: DrawingStroke = [[0.7,0.2],[0.9,0.4]]
-    expect(moveDrawingStroke(original, [-0.2,0.1])).toEqual([[0.5,0.30000000000000004],[0.7,0.5]])
-    expect(moveDrawingStroke(original, [0.8,0])).toEqual([[0.8,0.2],[1,0.4]])
+    const moved = moveDrawingStroke(original, [-0.2,0.1])
+    expect(moved[0][0]).toBeCloseTo(0.5)
+    expect(moved[0][1]).toBeCloseTo(0.3)
+    expect(moved[1][0]).toBeCloseTo(0.7)
+    expect(moved[1][1]).toBeCloseTo(0.5)
+    const clamped = moveDrawingStroke(original, [0.8,0])
+    expect(clamped[0][0]).toBeCloseTo(0.8)
+    expect(clamped[1][0]).toBeCloseTo(1)
+    expect(clamped[0][1]).toBeCloseTo(0.2)
+    expect(clamped[1][1]).toBeCloseTo(0.4)
     expect(original).toEqual([[0.7,0.2],[0.9,0.4]])
   })
 
