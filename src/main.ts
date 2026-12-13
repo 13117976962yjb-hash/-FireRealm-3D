@@ -386,13 +386,23 @@ function resize() {
 }
 new ResizeObserver(resize).observe(stage)
 
+const SIMULATION_STEP_SECONDS = 1 / 120
+const MAX_FRAME_DELTA_SECONDS = 0.25
+let simulationAccumulator = 0
+let simulationElapsed = 0
+
 function animate() {
   requestAnimationFrame(animate)
-  const dt = Math.min(clock.getDelta(), 0.04)
+  const frameDelta = Math.min(clock.getDelta(), MAX_FRAME_DELTA_SECONDS)
+  if (!paused) simulationAccumulator += frameDelta
   if (!paused) {
-    const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + fountainEmitters.length * 120 + showQueue.length * 90) / PARTICLE_LIMIT[quality])
+    while (simulationAccumulator >= SIMULATION_STEP_SECONDS) {
+      const dt = SIMULATION_STEP_SECONDS
+      simulationAccumulator -= SIMULATION_STEP_SECONDS
+      simulationElapsed += dt
+      const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + fountainEmitters.length * 120 + showQueue.length * 90) / PARTICLE_LIMIT[quality])
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
-    if (auto && !showRunning && occupancy < 0.92 && clock.elapsedTime - lastLaunch > launchInterval) {
+    if (auto && !showRunning && occupancy < 0.92 && simulationElapsed - lastLaunch > launchInterval) {
       launchSelected()
       lastLaunch = clock.elapsedTime
     }
@@ -552,6 +562,7 @@ function animate() {
       ;(cloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
       ;(trailCloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
       ;(trailCloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
+    }
     }
   }
   renderer.render(scene, camera)
