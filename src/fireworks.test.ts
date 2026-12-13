@@ -35,6 +35,9 @@ describe('商业烟花效果预设目录', () => {
   it('金色锦冠拥有独立于柳枝的形态类型', () => {
     expect(getFireworkPreset('golden-brocade').pattern).toBe('brocade')
     expect(getFireworkPreset('willow').pattern).toBe('willow')
+    const brocade = getFireworkDirection('brocade', 0, 100, 0.3, 0.8)
+    const willow = getFireworkDirection('willow', 0, 100, 0.3, 0.8)
+    expect(brocade.direction[1]).toBeGreaterThan(willow.direction[1])
   })
 
   it('按 ID 返回对应预设', () => {
@@ -94,8 +97,8 @@ describe('烟花形态方向采样', () => {
   })
 
   it('柳枝与马尾方向偏下，马尾的下垂更集中', () => {
-    const willow = getFireworkDirection('willow', 0, 100, 0.3, 0.8)
-    const horsetail = getFireworkDirection('horsetail', 0, 100, 0.3, 0.8)
+    const willow = getFireworkDirection('willow', 0, 100, 0.3, 0.2)
+    const horsetail = getFireworkDirection('horsetail', 0, 100, 0.3, 0.2)
     expect(willow.direction[1]).toBeLessThan(0)
     expect(horsetail.direction[1]).toBeLessThan(willow.direction[1])
   })
