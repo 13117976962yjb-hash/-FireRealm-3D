@@ -53,7 +53,7 @@ describe('extractImageStrokes', () => {
       const i = (1 * 4 + x) * 4
       pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
     }
-    const strokes = extractImageStrokes(pixels, 4, 3, { maxRows: 3 })
+    const strokes = extractImageStrokes(pixels, 4, 3, {})
     expect(strokes).toHaveLength(1)
     expect(strokes[0].length).toBeGreaterThanOrEqual(4)
     expect(strokes[0][0][0]).toBeLessThan(strokes[0][1][0])
@@ -65,7 +65,7 @@ describe('extractImageStrokes', () => {
     pixels[3] = 0
     const opaque = (1 * 3 + 1) * 4
     pixels[opaque] = 255; pixels[opaque + 1] = 255; pixels[opaque + 2] = 255; pixels[opaque + 3] = 255
-    const strokes = extractImageStrokes(pixels, 3, 2, { maxRows: 2 })
+    const strokes = extractImageStrokes(pixels, 3, 2, {})
     expect(strokes.length).toBeGreaterThan(0)
   })
 
@@ -106,6 +106,34 @@ describe('extractImageStrokes', () => {
     expect(contours).toHaveLength(1)
     expect(contours[0].length).toBeGreaterThanOrEqual(4)
     expect(contours[0][0]).toEqual(contours[0][contours[0].length - 1])
+  })
+
+
+  it('keeps diagonally touching pixels as two closed contours', () => {
+    const width = 3, height = 3
+    const pixels = new Uint8ClampedArray(width * height * 4).fill(255)
+    for (const [x, y] of [[0, 0], [1, 1]]) {
+      const i = (y * width + x) * 4
+      pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
+    }
+    const contours = extractImageStrokes(pixels, width, height, { maxPoints: 8 })
+    expect(contours).toHaveLength(2)
+    for (const contour of contours) {
+      expect(contour.length).toBeGreaterThanOrEqual(4)
+      expect(contour[0]).toEqual(contour[contour.length - 1])
+    }
+  })
+
+  it('reserves a closed contour for each small separate subject within budget', () => {
+    const width = 9, height = 3
+    const pixels = new Uint8ClampedArray(width * height * 4).fill(255)
+    for (const x of [0, 4, 8]) {
+      const i = (1 * width + x) * 4
+      pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
+    }
+    const contours = extractImageStrokes(pixels, width, height, { maxPoints: 12 })
+    expect(contours).toHaveLength(3)
+    expect(contours.every(contour => contour.length === 4 && contour[0] === contour[3])).toBe(true)
   })
 
   it('rejects invalid rasters and respects output limits', () => {
