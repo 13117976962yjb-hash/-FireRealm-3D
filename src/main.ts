@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
@@ -23,6 +23,7 @@ type Particle = {
   trail: THREE.Vector3[]
   trailCursor: number
   trailCount: number
+  trailAccumulator: number
   depth: number
   hasSplit: boolean
   presetId: string
@@ -166,7 +167,7 @@ const MAX_FOUNTAIN_EMITTERS = 2
 // 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
 const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
-const TRAIL_POINT_COUNT = 6
+const TRAIL_POINT_COUNT = 10
 const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
 let selectedColor = '#ffbd65'
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
@@ -291,8 +292,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   for (let i = 0; i < count; i++) {
     const d = directions[i]
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * (0.78 + Math.random() * 0.42))
-    const maxLife = ((depth > 0 ? 0.75 : 1.8) + Math.random() * (depth > 0 ? 0.55 : 1.25)) * preset.lifeScale
-    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
+    const maxLife = getFireworkParticleLifetime(preset.pattern, depth, Math.random(), preset.lifeScale)
+    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
   }
   groupParticleCounts.set(group, count)
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
@@ -470,9 +471,14 @@ function animate() {
       p.life -= dt
       p.age += dt
       stepParticle(p.position, p.velocity, dt)
-      p.trailCursor = (p.trailCursor + 1) % TRAIL_POINT_COUNT
-      p.trail[p.trailCursor].copy(p.position)
-      p.trailCount = Math.min(p.trailCount + 1, 6)
+      p.trailAccumulator += dt
+      const trailInterval = getFireworkTrailSampleInterval(p.pattern)
+      if (p.trailAccumulator >= trailInterval) {
+        p.trailAccumulator %= trailInterval
+        p.trailCursor = (p.trailCursor + 1) % TRAIL_POINT_COUNT
+        p.trail[p.trailCursor].copy(p.position)
+        p.trailCount = Math.min(p.trailCount + 1, TRAIL_POINT_COUNT)
+      }
 
       const cloud = p.group.children[0] as THREE.Points
       const trailCloud = p.group.children[1] as THREE.LineSegments
