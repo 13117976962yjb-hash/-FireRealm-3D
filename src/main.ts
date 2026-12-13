@@ -220,6 +220,47 @@ let loadedImagePixels: { data: Uint8ClampedArray; width: number; height: number 
 let imagePreviewStrokes: DrawingStroke[] = []
 const drawingHistory: DrawingStroke[][] = []
 const MAX_DRAWING_HISTORY = 20
+
+/** 手绘、文字和图片轮廓共用同一发射入口；发射不应被暂停状态或自动演示影响。 */
+function launchCustomDrawing() {
+  const shape = drawnStrokes.filter(stroke => stroke.length > 1)
+  const pointCount = shape.reduce((sum, stroke) => sum + stroke.length, 0)
+  const status = document.querySelector<HTMLElement>('#draw-status')!
+  const textStatus = document.querySelector<HTMLElement>('#text-firework-status')
+  if (!shape.length || pointCount < 3) {
+    status.textContent = '没有可发射的有效轨迹，请先完成手绘或生成文字轮廓。'
+    return false
+  }
+  // 用户明确发射自定义图案时，暂停自动烟花并解除暂停，避免画面被遮盖或冻结。
+  auto = false
+  const autoButton = document.querySelector<HTMLButtonElement>('#auto')
+  if (autoButton) {
+    autoButton.textContent = '自动演示：关'
+    autoButton.classList.remove('active')
+  }
+  paused = false
+  const pauseButton = document.querySelector<HTMLButtonElement>('#pause')
+  if (pauseButton) pauseButton.textContent = 'Ⅱ 暂停'
+  try {
+    const launched = burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
+    if (!launched) {
+      status.textContent = '发射失败：粒子容量不足。请清空夜空后重试。'
+      if (textStatus) textStatus.textContent = status.textContent
+      return false
+    }
+    setDrawingMode(false)
+    status.textContent = '自定义烟花已发射。'
+    if (textStatus) textStatus.textContent = '自定义烟花已发射，正在绽放。'
+    return true
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    status.textContent = '发射过程发生错误：' + message
+    if (textStatus) textStatus.textContent = status.textContent
+    console.error('Custom firework launch failed:', error)
+    return false
+  }
+}
+
 let quality: Quality = '均衡'
 let power = 1
 let paused = false
@@ -633,7 +674,14 @@ function animate() {
 animate()
 document.querySelector('#loading')?.remove()
 
-document.querySelector('#launch')!.addEventListener('click', () => { unlockAudio(); launchSelected() })
+document.querySelector('#launch')!.addEventListener('click', () => {
+  unlockAudio()
+  if (drawnStrokes.some(stroke => stroke.length > 1)) {
+    launchCustomDrawing()
+    return
+  }
+  launchSelected()
+})
 
 const drawCanvas = document.createElement('canvas')
 drawCanvas.className = 'draw-canvas'
@@ -745,21 +793,8 @@ document.querySelector('#draw-clear')!.addEventListener('click', () => {
   document.querySelector('#draw-status')!.textContent = '图案已清除。'
 })
 document.querySelector('#draw-launch')!.addEventListener('click', () => {
-  const shape = drawnStrokes.filter(stroke => stroke.length > 1)
-  const pointCount = shape.reduce((sum, stroke) => sum + stroke.length, 0)
-  const status = document.querySelector<HTMLElement>('#draw-status')!
-  if (!shape.length || pointCount < 3) {
-    status.textContent = '没有可发射的有效轨迹。请开启绘制，画出一条有长度的线，再点击发射。'
-    return
-  }
   unlockAudio()
-  const launched = burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
-  if (launched) {
-    setDrawingMode(false)
-    status.textContent = '手绘烟花已发射！当前保留原图，可再次发射或继续编辑。'
-  } else {
-    status.textContent = '发射失败：当前粒子容量已满。请暂停自动演示或清空夜空后重试。'
-  }
+  launchCustomDrawing()
 })
 
 const textFireworkInput = document.querySelector<HTMLTextAreaElement>('#text-firework-input')!
