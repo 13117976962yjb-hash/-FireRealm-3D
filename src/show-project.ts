@@ -9,6 +9,8 @@ export type ShowProjectLaunch = {
   x: number
   y: number
   z: number
+  vx: number
+  vz: number
   presetId: string
   color: string
   scale: number
@@ -81,7 +83,7 @@ export function validateShowProject(value: unknown): string[] {
         continue
       }
       const launch = rawLaunch as Record<string, unknown>
-      if (![launch.x, launch.y, launch.z, launch.scale].every(finite)) errors.push('发射位置或规模必须是有限数值')
+      if (![launch.x, launch.y, launch.z, launch.vx, launch.vz, launch.scale].every(finite)) errors.push('发射位置或规模必须是有限数值')
       if (typeof launch.presetId !== 'string' || !presetIds.has(launch.presetId)) errors.push(`未知烟花预设：${String(launch.presetId)}`)
       if (typeof launch.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(launch.color)) errors.push('烟花颜色格式无效')
       if (finite(launch.scale) && (launch.scale < 0.1 || launch.scale > 5)) errors.push('烟花规模超出限制')
@@ -108,7 +110,7 @@ export type SerializableShowPlan = {
   id: string
   name: string
   duration: number
-  cues: Array<{ at: number; launches: Array<{ x: number; z: number; presetId: string }> }>
+  cues: Array<{ at: number; launches: Array<{ x: number; z: number; vx: number; vz: number; presetId: string }> }>
 }
 
 export function createShowProjectFromPlan(
@@ -130,6 +132,8 @@ export function createShowProjectFromPlan(
         x: launch.x,
         y: 8,
         z: launch.z,
+        vx: launch.vx,
+        vz: launch.vz,
         presetId: launch.presetId,
         color,
         scale: 1,
