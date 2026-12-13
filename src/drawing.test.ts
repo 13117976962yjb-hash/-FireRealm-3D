@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractImageStrokes, resamplePolyline, resampleStrokes } from './drawing'
+import { createSymmetricStrokes, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke } from './drawing'
 
 describe('resamplePolyline', () => {
   it('returns the requested number of samples at equal path-length intervals', () => {
@@ -166,4 +166,29 @@ describe('extractImageStrokes', () => {
     expect(extent(light)).toBeLessThan(extent(dark))
   })
 
+})
+
+
+describe('手绘辅助工具', () => {
+  it('按 4/6/8 向旋转复制笔画，并可叠加镜像', () => {
+    const stroke: DrawingStroke = [[0.2, 0.1], [0.6, 0.4]]
+    expect(createSymmetricStrokes(stroke, 4)).toHaveLength(4)
+    expect(createSymmetricStrokes(stroke, 6)).toHaveLength(6)
+    expect(createSymmetricStrokes(stroke, 8, true)).toHaveLength(16)
+    expect(createSymmetricStrokes(stroke, 3)).toHaveLength(1)
+  })
+
+  it('对称变换不会输出非有限坐标或越界坐标', () => {
+    const copies = createSymmetricStrokes([[0.8, 0.8], [1.2, -1.2]], 8, true)
+    expect(copies.flat(2).every(value => Number.isFinite(value) && Math.abs(value) <= 1)).toBe(true)
+  })
+
+  it('平滑保留起点终点并减少中间点的尖锐抖动', () => {
+    const stroke: DrawingStroke = [[0, 0], [0.5, 0.9], [1, 0]]
+    const smooth = smoothDrawingStroke(stroke)
+    expect(smooth[0]).toEqual(stroke[0])
+    expect(smooth.at(-1)).toEqual(stroke.at(-1))
+    expect(smooth[1][1]).toBeLessThan(0.9)
+    expect(smoothDrawingStroke(stroke, 0)).toEqual(stroke)
+  })
 })

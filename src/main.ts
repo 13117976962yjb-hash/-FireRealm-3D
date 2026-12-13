@@ -5,7 +5,7 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
-import { extractImageStrokes, resampleStrokes, type DrawingStroke } from './drawing'
+import { createSymmetricStrokes, extractImageStrokes, resampleStrokes, smoothDrawingStroke, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
@@ -63,7 +63,7 @@ root.innerHTML = `
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
           <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
-          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上一笔</button><button id="draw-clear" class="show-launch">清除图案</button></div>
+          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上一笔</button><button id="draw-clear" class="show-launch">清除图案</button></div><div class="drawing-options"><label for="draw-symmetry">径向对称</label><select id="draw-symmetry" aria-label="径向对称"><option value="1">关闭</option><option value="2">2 向</option><option value="4">4 向</option><option value="6">6 向</option><option value="8">8 向</option></select><label class="drawing-check"><input id="draw-mirror" type="checkbox" /> 左右镜像</label><label class="drawing-check"><input id="draw-smooth" type="checkbox" checked /> 稳定手绘（平滑抖动）</label></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
           <div class="text-firework">
@@ -780,6 +780,14 @@ function finishDrawing(event: PointerEvent) {
     const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
     const last = activeStroke[activeStroke.length - 1]
     if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.004) activeStroke.push(point)
+    const sourceStroke = activeStroke
+    const smoothEnabled = document.querySelector<HTMLInputElement>('#draw-smooth')?.checked ?? true
+    const symmetry = Number(document.querySelector<HTMLSelectElement>('#draw-symmetry')?.value ?? 1)
+    const mirror = document.querySelector<HTMLInputElement>('#draw-mirror')?.checked ?? false
+    const prepared = smoothEnabled ? smoothDrawingStroke(sourceStroke) : sourceStroke
+    const copies = createSymmetricStrokes(prepared, symmetry, mirror)
+    const sourceIndex = drawnStrokes.indexOf(sourceStroke)
+    if (sourceIndex >= 0) drawnStrokes.splice(sourceIndex, 1, ...copies)
     paintDrawnShape()
   }
   activeStroke = null

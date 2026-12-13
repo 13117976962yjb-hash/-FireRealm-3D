@@ -240,3 +240,53 @@ export function extractImageStrokes(
   })
   return result
 }
+
+
+/** Build rotated and optional mirrored copies of one freehand stroke. */
+export function createSymmetricStrokes(
+  stroke: DrawingStroke,
+  segments = 1,
+  mirror = false,
+): DrawingStroke[] {
+  const valid = stroke.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
+  if (valid.length < 2) return []
+  const allowed = [1, 2, 4, 6, 8]
+  const safeSegments = allowed.includes(segments) ? segments : 1
+  const result: DrawingStroke[] = []
+  for (let index = 0; index < safeSegments; index++) {
+    const angle = (Math.PI * 2 * index) / safeSegments
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    const rotate = (point: DrawingPoint, mirrored: boolean): DrawingPoint => {
+      const x = mirrored ? -point[0] : point[0]
+      const y = point[1]
+      return [
+        Math.max(-1, Math.min(1, x * cos - y * sin)),
+        Math.max(-1, Math.min(1, x * sin + y * cos)),
+      ]
+    }
+    result.push(valid.map(point => rotate(point, false)))
+    if (mirror) result.push(valid.map(point => rotate(point, true)))
+  }
+  return result
+}
+
+/** Apply a light three-point smoothing pass while preserving the stroke endpoints. */
+export function smoothDrawingStroke(stroke: DrawingStroke, strength = 0.22): DrawingStroke {
+  if (stroke.length < 3) return stroke.map(([x, y]) => [x, y])
+  const amount = Number.isFinite(strength) ? Math.max(0, Math.min(0.45, strength)) : 0.22
+  if (amount === 0) return stroke.map(([x, y]) => [x, y])
+  const result: DrawingStroke = [[stroke[0][0], stroke[0][1]]]
+  for (let index = 1; index < stroke.length - 1; index++) {
+    const previous = stroke[index - 1]
+    const current = stroke[index]
+    const next = stroke[index + 1]
+    result.push([
+      previous[0] * amount + current[0] * (1 - 2 * amount) + next[0] * amount,
+      previous[1] * amount + current[1] * (1 - 2 * amount) + next[1] * amount,
+    ])
+  }
+  const last = stroke[stroke.length - 1]
+  result.push([last[0], last[1]])
+  return result
+}
