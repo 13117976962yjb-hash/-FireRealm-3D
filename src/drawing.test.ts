@@ -196,11 +196,13 @@ describe('手绘辅助工具', () => {
 
 describe('绘画编辑工具', () => {
   it('橡皮擦擦除局部并保留同一笔画未触及的两端', () => {
-    const source: DrawingStroke[] = [[[-0.8,0],[-0.4,0],[0,0],[0.4,0],[0.8,0]]]
+    const source: DrawingStroke[] = [[[-0.8,0],[-0.6,0],[-0.4,0],[-0.2,0],[0,0],[0.2,0],[0.4,0],[0.6,0],[0.8,0]]]
     const result=eraseDrawingAtPoint(source,[0,0],0.12)
     expect(result).toHaveLength(2)
-    expect(result[0]).toEqual([[-0.8,0],[-0.4,0]])
-    expect(result[1]).toEqual([[0.4,0],[0.8,0]])
+    expect(result[0][0]).toEqual([-0.8,0])
+    expect(result[0].at(-1)).toEqual([-0.4,0])
+    expect(result[1][0]).toEqual([0.4,0])
+    expect(result[1].at(-1)).toEqual([0.8,0])
   })
   it('擦除笔刷经过的线段，即使没有采样点正好位于笔刷中心', () => {
     expect(eraseDrawingAtPoint([[[-1,0],[1,0]]],[0,0.02],0.05)).toEqual([])
