@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { getAllowedParticleCount, stepParticle } from './physics'
+import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
 
 describe('三维粒子物理', () => {
   it('重力会使粒子产生向下加速度', () => {
@@ -68,5 +68,22 @@ describe('粒子预算保护', () => {
   it('无效参数不会产生粒子', () => {
     expect(getAllowedParticleCount(Number.NaN, 0, 100)).toBe(0)
     expect(getAllowedParticleCount(100, 0, Number.POSITIVE_INFINITY)).toBe(0)
+  })
+})
+
+
+describe('火箭弹道高度计算', () => {
+  it('按目标高度计算到达顶点所需的初速度', () => {
+    const speed = getRocketLaunchSpeed(-14, 8)
+    expect((speed * speed) / (2 * 5.2)).toBeCloseTo(22, 8)
+  })
+
+  it('目标高度提高时，所需初速度同步提高', () => {
+    expect(getRocketLaunchSpeed(-14, 20)).toBeGreaterThan(getRocketLaunchSpeed(-14, 8))
+  })
+
+  it('异常参数安全返回零，极端高度受到限制', () => {
+    expect(getRocketLaunchSpeed(Number.NaN, 8)).toBe(0)
+    expect(getRocketLaunchSpeed(-14, 1000)).toBeCloseTo(Math.sqrt(2 * 5.2 * 42))
   })
 })
