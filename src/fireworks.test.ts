@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
   it('首批目录包含 20 种有独立 ID 的预设', () => {
-    expect(FIREWORK_PRESETS).toHaveLength(20)
-    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(20)
+    expect(FIREWORK_PRESETS).toHaveLength(21)
+    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(21)
   })
 
   it('每个预设都有完整且有效的表现参数', () => {
@@ -129,5 +129,22 @@ describe('烟花形态方向采样', () => {
     const sample = getFireworkDirection('peony', Number.NaN, 0, Number.NaN, Number.POSITIVE_INFINITY)
     expect(sample.direction.every(Number.isFinite)).toBe(true)
     expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+  })
+})
+
+
+describe('七彩祥云专属视觉参数', () => {
+  it('七彩祥云拥有独立预设与旋卷方向分布', () => {
+    expect(getFireworkPreset('rainbow-cloud').pattern).toBe('rainbow-cloud')
+    const sample = getFireworkDirection('rainbow-cloud', 12, 120, 0.37, 0.72)
+    expect(sample.direction.every(Number.isFinite)).toBe(true)
+    expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+  })
+
+  it('颜色按稳定的多色带分布，且输出合法颜色值', () => {
+    const colors = Array.from({ length: 21 }, (_, index) => getRainbowCloudColor(index, 21))
+    expect(new Set(colors).size).toBeGreaterThan(6)
+    expect(colors.every(color => /^#[0-9a-f]{6}$/i.test(color))).toBe(true)
+    expect(getRainbowCloudColor(0, 0)).toMatch(/^#[0-9a-f]{6}$/i)
   })
 })
