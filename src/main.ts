@@ -5,6 +5,7 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
+import { resamplePolyline } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
@@ -255,6 +256,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return
   const color = new THREE.Color(selectedColor)
+  const customSamples = customShape && customShape.length > 1 ? resamplePolyline(customShape, count) : undefined
   const group = new THREE.Group()
   scene.add(group)
   const positions = new Float32Array(count * 3)
@@ -295,7 +297,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
     const sample = getFireworkDirection(preset.pattern, i, count, random(), random(), depth)
-    const drawn = customShape && customShape.length > 1 ? customShape[Math.floor((i / count) * customShape.length)] : undefined
+    const drawn = customSamples?.[i]
     const d = drawn
       ? new THREE.Vector3(drawn[0], drawn[1], (random() - 0.5) * 0.12).normalize().multiplyScalar(0.92 + random() * 0.16)
       : new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
@@ -641,7 +643,7 @@ function setDrawingMode(enabled: boolean) {
   document.querySelector('#stage-hint')!.textContent = enabled ? '绘制模式：在夜空中画出你的烟花形状' : '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
 }
 drawCanvas.addEventListener('pointerdown', event => {
-  if (!drawingMode) return
+  if (!drawingMode || drawingPointer !== null) return
   event.preventDefault()
   drawCanvas.setPointerCapture(event.pointerId)
   drawingPointer = event.pointerId
@@ -663,6 +665,7 @@ drawCanvas.addEventListener('pointermove', event => {
 function finishDrawing(event: PointerEvent) {
   if (drawingPointer !== event.pointerId) return
   drawingPointer = null
+  if (drawCanvas.hasPointerCapture(event.pointerId)) drawCanvas.releasePointerCapture(event.pointerId)
   document.querySelector('#draw-status')!.textContent = drawnShape.length > 1 ? '已记录 ' + drawnShape.length + ' 个轮廓采样点，可以发射。' : '轨迹太短，请重新绘制。'
 }
 drawCanvas.addEventListener('pointerup', finishDrawing)
@@ -683,7 +686,8 @@ document.querySelector('#draw-launch')!.addEventListener('click', () => {
   const shape = drawnShape.map(([x, y]) => [x, y] as [number, number])
   burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, shape)
 })
-new ResizeObserver(resizeDrawCanvas).observe(stage)
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeDrawCanvas).observe(stage)
+else window.addEventListener('resize', resizeDrawCanvas)
 resizeDrawCanvas()
 
 document.querySelector('#sound-toggle')!.addEventListener('click', e => {
@@ -773,6 +777,7 @@ document.querySelectorAll<HTMLButtonElement>('.color').forEach(btn => btn.addEve
   document.querySelector('.color.active')?.classList.remove('active')
   btn.classList.add('active')
   selectedColor = btn.dataset.color || '#ffbd65'
+  if (drawnShape.length > 1) paintDrawnShape()
 }))
 document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelector('[data-quality].active')?.classList.remove('active')
