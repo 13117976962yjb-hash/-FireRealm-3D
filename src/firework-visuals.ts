@@ -41,7 +41,7 @@ export function getFireworkDirection(
     y = 0.72 + safeV * 0.28
     z = Math.cos(angle) * 0.25
   } else if (pattern === 'ring') {
-    y = (safeV - 0.5) * 0.10
+    y = (safeV - 0.5) * 0.03
   } else if (pattern === 'double') {
     if (safeIndex % 2 === 0) speedScale = 0.62
   } else if (pattern === 'willow' || pattern === 'horsetail') {
