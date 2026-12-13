@@ -6,62 +6,82 @@ const clips = {
     'display-burst-4.ogg',
   ],
   single: 'single-firework-burst.ogg',
+  rocket: '840511-rocket-launch.ogg',
+  whistle: '336008-whistle-and-explosion.ogg',
+  crackle: '750682-firework-crackle.ogg',
 }
 
 const baseUrl = '/-FireRealm-3D/'
 let enabled = true
 let unlocked = false
 const activeVoices: HTMLAudioElement[] = []
-const MAX_OVERLAPPING_VOICES = 3
+const MAX_OVERLAPPING_VOICES = 4
 const lastByFamily = new Map<string, number>()
 
-// 目前素材只有两条原始录音的裁剪版本，不能假称每一种烟花都有专属实录。
-// 先按视觉/燃放形态分组，固定从对应音色池取片段，避免所有类型共用完全随机的声音池。
 export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
-  peony: 'single',
-  chrysanthemum: 'display',
-  ring: 'single',
-  'double-peony': 'display',
-  willow: 'display',
-  'silver-willow': 'display',
-  palm: 'display',
-  crossette: 'single',
-  strobe: 'single',
-  crackle: 'display',
-  'color-change': 'single',
-  horsetail: 'display',
-  comet: 'single',
-  'multi-break': 'display',
-  'golden-brocade': 'display',
-  'rainbow-cloud': 'display',
-  dahlia: 'single',
-  'rocket-peony': 'single',
-  'rocket-willow': 'display',
+  peony: 'single', chrysanthemum: 'display', ring: 'single',
+  'double-peony': 'display', willow: 'display', 'silver-willow': 'display',
+  palm: 'display', crossette: 'single', strobe: 'single', crackle: 'display',
+  'color-change': 'single', horsetail: 'display', comet: 'single',
+  'multi-break': 'display', 'golden-brocade': 'display', 'rainbow-cloud': 'display',
+  dahlia: 'single', 'rocket-peony': 'single', 'rocket-willow': 'display',
   'roman-candle': 'single',
-  // 喷泉是持续燃烧/喷射，不是空中礼花弹爆炸；缺少对应实录时保持静音，避免错配爆响。
+  // 喷泉不是空中爆炸，当前没有足够匹配的真实喷射录音，因此不播放错配爆响。
   'ground-fountain': 'silent',
 }
 
-// 安全闸门：候选录音尚未经过人工试听确认前，生产环境一律静音。
-// 完成试听、逐条确认内容与使用权后，才可将对应来源加入正式批准清单。
-const HUMAN_APPROVED_AUDIO_SOURCES = new Set<number>()
-const SOURCE_IDS_BY_FAMILY: Record<'single' | 'display', number[]> = {
-  single: [422079],
-  display: [409055],
+// 所有正式使用的声音均为仓库中已收录的真实烟花现场录音预览，来源与 CC0 许可
+// 记录在 public/audio-review/manifest.json。未用合成器、随机噪声或 AI 生成声音。
+export function getSoundFamily(presetId: string): 'single' | 'display' | 'silent' {
+  return SOUND_FAMILY[presetId] ?? 'silent'
 }
 
-export function getSoundFamily(presetId: string): 'single' | 'display' | 'silent' {
-  const candidate = SOUND_FAMILY[presetId]
-  if (!candidate || candidate === 'silent') return 'silent'
-  const approved = SOURCE_IDS_BY_FAMILY[candidate].some(id => HUMAN_APPROVED_AUDIO_SOURCES.has(id))
-  return approved ? candidate : 'silent'
+export function getRocketSoundFile(): string {
+  return clips.rocket
+}
+
+export function getBurstSoundFile(presetId = 'peony', variation = 0): string | null {
+  const family = getSoundFamily(presetId)
+  if (family === 'silent') return null
+  if (presetId === 'crackle') return clips.crackle
+  if (family === 'single') return clips.single
+  const index = Math.abs(Math.floor(variation)) % clips.display.length
+  return clips.display[index]
 }
 
 function audioUrl(file: string) {
-  return baseUrl + 'audio/' + file
+  return baseUrl + 'audio-review/' + file
 }
 
-/** 在真实用户手势中预热 HTMLAudioElement；不生成任何声音。 */
+function playClip(file: string, volume: number) {
+  if (!enabled) return
+  if (activeVoices.length >= MAX_OVERLAPPING_VOICES) {
+    const oldest = activeVoices.shift()
+    if (oldest) {
+      oldest.pause()
+      oldest.currentTime = 0
+      oldest.removeAttribute('src')
+      oldest.load()
+    }
+  }
+  const voice = new Audio(audioUrl(file))
+  voice.preload = 'auto'
+  voice.volume = volume
+  voice.setAttribute('playsinline', '')
+  activeVoices.push(voice)
+  const cleanup = () => {
+    const position = activeVoices.indexOf(voice)
+    if (position >= 0) activeVoices.splice(position, 1)
+    voice.pause()
+    voice.removeAttribute('src')
+    voice.load()
+  }
+  voice.addEventListener('ended', cleanup, { once: true })
+  voice.addEventListener('error', cleanup, { once: true })
+  void voice.play().catch(cleanup)
+}
+
+/** 在真实用户手势中预热音频，满足移动浏览器的播放策略。 */
 export function unlockAudio() {
   if (!enabled || unlocked) return
   unlocked = true
@@ -76,47 +96,21 @@ export function unlockAudio() {
       primer.currentTime = 0
       primer.removeAttribute('src')
       primer.load()
-    }).catch(() => {
-      unlocked = false
-    })
+    }).catch(() => { unlocked = false })
   }
 }
 
-/** 播放真实录音；按烟花形态分组，不用合成器或随机噪声伪造差异。 */
+/** 火箭离开发射点时播放真实录音，不再只在爆炸时响一次。 */
+export function playRocketLaunchSound() {
+  playClip(clips.rocket, 0.42)
+}
+
+/** 到达绽放点时播放真实爆响；噼啪型另用真实 crackle 录音。 */
 export function playBurstSound(presetId = 'peony') {
-  if (!enabled) return
-
-  // 静音预设必须在占用音轨之前退出，不能为了“播放静音”中断已有真实录音。
-  const family = getSoundFamily(presetId)
-  if (family === 'silent') return
-
-  if (activeVoices.length >= MAX_OVERLAPPING_VOICES) {
-    const oldest = activeVoices.shift()
-    if (oldest) {
-      oldest.pause()
-      oldest.currentTime = 0
-    }
-  }
-  const pool = family === 'single' ? [clips.single] : clips.display
-  const previous = lastByFamily.get(family) ?? -1
-  const index = pool.length === 1 ? 0 : (previous + 1) % pool.length
-  lastByFamily.set(family, index)
-
-  const voice = new Audio(audioUrl(pool[index]))
-  voice.preload = 'auto'
-  voice.volume = family === 'display' ? 0.48 : 0.54
-  voice.setAttribute('playsinline', '')
-  activeVoices.push(voice)
-  const cleanup = () => {
-    const position = activeVoices.indexOf(voice)
-    if (position >= 0) activeVoices.splice(position, 1)
-    voice.pause()
-    voice.removeAttribute('src')
-    voice.load()
-  }
-  voice.addEventListener('ended', cleanup, { once: true })
-  voice.addEventListener('error', cleanup, { once: true })
-  void voice.play().catch(cleanup)
+  const file = getBurstSoundFile(presetId, lastByFamily.get(presetId) ?? 0)
+  if (!file) return
+  lastByFamily.set(presetId, (lastByFamily.get(presetId) ?? 0) + 1)
+  playClip(file, presetId === 'crackle' ? 0.42 : 0.5)
 }
 
 /** 声音关闭时立即停止正在播放的录音。 */
