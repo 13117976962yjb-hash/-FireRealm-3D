@@ -42,7 +42,7 @@ jobs:
             "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID/zip" > /tmp/audio.zip
           mkdir -p artifacts/freesound-previews
           unzip -o /tmp/audio.zip -d /tmp/audio-artifact
-          find /tmp/audio-artifact -type f -name '*.ogg' -exec cp {} artifacts/freesound-previews/ ;
+          find /tmp/audio-artifact -type f -name '*.ogg' -exec cp {} artifacts/freesound-previews/ \;
           test -s artifacts/freesound-previews/409055-firework-display.ogg
           test -s artifacts/freesound-previews/422079-single-firework.ogg
       - name: Install FFmpeg
