@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
+import { getFireworkDirection } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
   it('首批目录包含 20 种有独立 ID 的预设', () => {
@@ -40,8 +41,6 @@ describe('商业烟花效果预设目录', () => {
 })
 
 
-import { describe, expect, it } from 'vitest'
-import { getFireworkDirection } from './firework-visuals'
 
 describe('烟花形态方向采样', () => {
   it('环形星体集中在同一平面，中心保持空白', () => {
@@ -74,6 +73,17 @@ describe('烟花形态方向采样', () => {
     const sample = getFireworkDirection('crossette', 0, 100, 0.25, 0.9)
     expect(sample.direction[1]).toBeGreaterThan(0.7)
     expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+  })
+
+  it('十字分裂的次级星沿四个交叉方向散开，而不是再次形成球体', () => {
+    const directions = [0, 1, 2, 3].map(index =>
+      getFireworkDirection('crossette', index, 18, 0.5, 0.5, 1).direction,
+    )
+    expect(directions.map(direction => Math.abs(direction[1])).every(value => value < 0.01)).toBe(true)
+    expect(directions[0][0]).toBeCloseTo(1, 5)
+    expect(directions[1][2]).toBeCloseTo(1, 5)
+    expect(directions[2][0]).toBeCloseTo(-1, 5)
+    expect(directions[3][2]).toBeCloseTo(-1, 5)
   })
 
   it('无效随机输入也会产生有限且归一化的方向', () => {
