@@ -172,19 +172,31 @@ export function extractImageStrokes(
   }
   if (!loops.length) return []
 
-  const total = loops.reduce((sum, loop) => sum + loop.length, 0)
-  const stride = Math.max(1, Math.ceil(total / maxPoints))
+  // Resample each closed contour independently. Always retain an explicit
+  // closing point; the previous stride filter could drop it and create an open
+  // path, especially when maxPoints was small.
+  const total = loops.reduce((sum, loop) => sum + loop.length - 1, 0)
+  const stride = Math.max(1, Math.ceil(total / Math.max(1, maxPoints - Math.min(loops.length, maxStrokes))))
   const scale = 2 / Math.max(width, height)
   const cx = width / 2
   const cy = height / 2
   const result: DrawingStroke[] = []
   let usedPoints = 0
   for (const loop of loops) {
-    const sampled = loop.filter((_, index) => index % stride === 0)
-    if (sampled.length < 3 || usedPoints + sampled.length > maxPoints) continue
+    const perimeterPoints = loop.length - 1
+    const desiredDistinct = Math.max(3, Math.ceil(perimeterPoints / stride))
+    const availableDistinct = maxPoints - usedPoints - 1
+    const distinctCount = Math.min(perimeterPoints, desiredDistinct, availableDistinct)
+    if (distinctCount < 3) continue
+    const sampled: DrawingPoint[] = []
+    for (let index = 0; index < distinctCount; index++) {
+      const sourceIndex = Math.floor(index * perimeterPoints / distinctCount)
+      sampled.push(loop[sourceIndex])
+    }
+    sampled.push(sampled[0])
     result.push(sampled.map(([x, y]) => [(x - cx) * scale, (cy - y) * scale]))
     usedPoints += sampled.length
-    if (result.length >= maxStrokes) break
+    if (result.length >= maxStrokes || usedPoints >= maxPoints) break
   }
   return result
 }
