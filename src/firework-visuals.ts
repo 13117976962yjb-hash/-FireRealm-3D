@@ -15,6 +15,7 @@ export function getFireworkDirection(
   count: number,
   u: number,
   v: number,
+  depth = 0,
 ): FireworkDirectionSample {
   const safeU = Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0.5
   const safeV = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5
@@ -28,7 +29,13 @@ export function getFireworkDirection(
   let z = Math.sin(phi) * Math.sin(theta)
   let speedScale = 1
 
-  if (pattern === 'fountain') {
+  if (pattern === 'crossette' && depth > 0) {
+    // Secondary stars split into four perpendicular spokes; depth prevents recursion.
+    const branchAngle = (safeIndex % 4) * (Math.PI / 2) + (safeU - 0.5) * 0.08
+    x = Math.cos(branchAngle)
+    y = (safeV - 0.5) * 0.12
+    z = Math.sin(branchAngle)
+  } else if (pattern === 'fountain') {
     const angle = (safeU - 0.5) * 1.15
     x = Math.sin(angle)
     y = 0.72 + safeV * 0.28
