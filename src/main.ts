@@ -4,6 +4,8 @@ import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
+import { createSeededRandom } from './seeded-random'
+import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
 
@@ -68,6 +70,7 @@ root.innerHTML = `
           <select id="show-plan" aria-label="选择组合烟花编排"></select>
           <p class="scene-description" id="show-description">多枚火箭按时间与空间位置协同发射。</p>
           <button id="launch-show" class="show-launch">▶ 播放组合编排</button>
+          <button id="export-show" class="show-launch">↓ 导出演出 JSON</button>
         </div>
         <div class="control-block">
           <div class="label-row"><label for="power">爆炸规模</label><output id="power-value">中等</output></div>
@@ -123,12 +126,15 @@ const pointLight = new THREE.PointLight(0x5278ff, 18, 100)
 pointLight.position.set(0, 8, -8)
 scene.add(pointLight)
 
+// Preview and show playback share a reproducible random stream.
+let random = createSeededRandom('fire-realm-preview-v1')
+
 // 远景星点，作为空间深度参照
 const starPositions = new Float32Array(1800 * 3)
 for (let i = 0; i < 1800; i++) {
-  starPositions[i * 3] = (Math.random() - 0.5) * 180
-  starPositions[i * 3 + 1] = (Math.random() - 0.2) * 100
-  starPositions[i * 3 + 2] = -Math.random() * 100
+  starPositions[i * 3] = (random() - 0.5) * 180
+  starPositions[i * 3 + 1] = (random() - 0.2) * 100
+  starPositions[i * 3 + 2] = -random() * 100
 }
 const starGeo = new THREE.BufferGeometry()
 starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3))
@@ -233,7 +239,7 @@ function createSmokeCloud(origin: THREE.Vector3) {
   }
 }
 
-function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true) {
+function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true) {
   if (playSound) playBurstSound(presetId)
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
@@ -280,12 +286,12 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const particleColors: THREE.Color[] = []
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
-    const sample = getFireworkDirection(preset.pattern, i, count, Math.random(), Math.random(), depth)
+    const sample = getFireworkDirection(preset.pattern, i, count, random(), random(), depth)
     const d = new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
     const c = preset.pattern === 'rainbow-cloud'
-      ? new THREE.Color(getRainbowCloudColor(i, count)).lerp(new THREE.Color('#fff0cf'), 0.12 + Math.random() * 0.16)
-      : color.clone().lerp(new THREE.Color('#fff0cf'), Math.random() * 0.28)
+      ? new THREE.Color(getRainbowCloudColor(i, count)).lerp(new THREE.Color('#fff0cf'), 0.12 + random() * 0.16)
+      : color.clone().lerp(new THREE.Color('#fff0cf'), random() * 0.28)
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
@@ -293,8 +299,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   const speed = (5.5 + power * 3.8) * preset.speedScale
   for (let i = 0; i < count; i++) {
     const d = directions[i]
-    const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * (0.78 + Math.random() * 0.42))
-    const maxLife = getFireworkParticleLifetime(preset.pattern, depth, Math.random(), preset.lifeScale)
+    const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * (0.78 + random() * 0.42))
+    const maxLife = getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
     particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
   }
   groupParticleCounts.set(group, count)
@@ -319,13 +325,13 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }))
   group.add(trail)
   scene.add(group)
-  const velocity = launchVelocity?.clone() ?? new THREE.Vector3((Math.random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + Math.random() * 0.04), (Math.random() - 0.5) * 0.7)
+  const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)
   const history = Array.from({ length: 8 }, () => start.clone())
   rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId })
   return true
 }
 
-function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8, -12 - Math.random() * 16)) {
+function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 8, -12 - random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
@@ -344,6 +350,7 @@ function launchSelected(target = new THREE.Vector3((Math.random() - 0.5) * 24, 8
 function launchShow() {
   if (showRunning || rockets.length >= MAX_ACTIVE_ROCKETS - 4 || particles.length >= PARTICLE_LIMIT[quality] * 0.72) return
   const plan = getShowPlan((document.querySelector<HTMLSelectElement>('#show-plan')?.value) || 'fan')
+  random = createSeededRandom(`fire-realm:${plan.id}:v1`)
   showQueue.length = 0
   showElapsed = 0
   for (const cue of plan.cues) {
@@ -625,6 +632,19 @@ showSelect.addEventListener('change', () => {
   showDescription.textContent = getShowPlan(showSelect.value).description
 })
 document.querySelector('#launch-show')!.addEventListener('click', () => { unlockAudio(); launchShow() })
+document.querySelector('#export-show')!.addEventListener('click', () => {
+  const plan = getShowPlan(showSelect.value || 'fan')
+  const project = createShowProjectFromPlan(plan, selectedColor)
+  const errors = validateShowProject(project)
+  if (errors.length) { window.alert(`演出项目无法导出：${errors.join('；')}`); return }
+  const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `fire-realm-${project.id}.json`
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+})
 const presetSelect = document.querySelector<HTMLSelectElement>('#firework-preset')!
 const presetDescription = document.querySelector<HTMLElement>('#firework-description')!
 for (const preset of FIREWORK_PRESETS) {
