@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSymmetricStrokes, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke } from './drawing'
+import { createSymmetricStrokes, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke, type DrawingStroke } from './drawing'
 
 describe('resamplePolyline', () => {
   it('returns the requested number of samples at equal path-length intervals', () => {
