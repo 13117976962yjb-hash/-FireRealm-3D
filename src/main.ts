@@ -11,7 +11,7 @@ import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
 
 type Quality = '省电' | '均衡' | '极致'
-type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string }
+type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
@@ -242,9 +242,9 @@ function launchCustomDrawing() {
   const pauseButton = document.querySelector<HTMLButtonElement>('#pause')
   if (pauseButton) pauseButton.textContent = 'Ⅱ 暂停'
   try {
-    const launched = burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
+    const launched = spawnRocket(new THREE.Vector3(0, 8, -12), selectedPresetId, undefined, cloneDrawing(shape))
     if (!launched) {
-      status.textContent = '发射失败：粒子容量不足。请清空夜空后重试。'
+      status.textContent = '发射失败：火箭数量或粒子容量已满。请清空夜空后重试。'
       if (textStatus) textStatus.textContent = status.textContent
       return false
     }
@@ -403,7 +403,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   return true
 }
 
-function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3) {
+function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3, customShape?: DrawingStroke[]) {
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= PARTICLE_LIMIT[quality] * 0.88) return false
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
@@ -417,7 +417,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)
   const history = Array.from({ length: 8 }, () => start.clone())
-  rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId })
+  rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId, customShape: customShape ? cloneDrawing(customShape) : undefined })
   return true
 }
 
@@ -549,7 +549,7 @@ function animate() {
         })
         scene.remove(rocket.group)
         rockets.splice(i, 1)
-        burst(burstPosition, 0, rocket.presetId)
+        burst(burstPosition, 0, rocket.presetId, undefined, true, rocket.customShape)
       }
     }
     for (let i = smokeClouds.length - 1; i >= 0; i--) {
