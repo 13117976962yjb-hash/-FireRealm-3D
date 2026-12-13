@@ -44,6 +44,15 @@ export function getFireworkDirection(
     y = (safeV - 0.5) * 0.03
   } else if (pattern === 'double') {
     if (safeIndex % 2 === 0) speedScale = 0.62
+  } else if (pattern === 'rainbow-cloud') {
+    // A broad, gently twisted canopy: staggered color bands are added by the renderer.
+    const twist = (safeV - 0.5) * 0.72
+    const twistedX = x * Math.cos(twist) - z * Math.sin(twist)
+    const twistedZ = x * Math.sin(twist) + z * Math.cos(twist)
+    x = twistedX
+    z = twistedZ
+    y *= 0.68
+    speedScale = 0.9 + safeV * 0.16
   } else if (pattern === 'brocade') {
     // Broad crown: a shallow vertical spread lets gravity create the hanging canopy.
     y *= 0.42
@@ -105,4 +114,21 @@ export function getFireworkTrailSampleInterval(pattern: FireworkPattern): number
   if (pattern === 'willow' || pattern === 'brocade' || pattern === 'horsetail') return 0.055
   if (pattern === 'crackle') return 0.025
   return 0.035
+}
+
+
+/** Stable color-band assignment for the dedicated rainbow-cloud effect. */
+export function getRainbowCloudColor(index: number, count: number): string {
+  const palette = ['#ff4b55', '#ff9b38', '#ffe36a', '#65e58b', '#48c9ff', '#7778ff', '#d77bff']
+  const safeCount = Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1
+  const safeIndex = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0
+  const band = ((safeIndex / safeCount) * 5.2 + Math.sin(safeIndex * 2.399) * 0.12) % 1
+  const scaled = band * (palette.length - 1)
+  const left = Math.floor(scaled)
+  const mix = scaled - left
+  const parse = (hex: string) => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16))
+  const a = parse(palette[left])
+  const b = parse(palette[Math.min(left + 1, palette.length - 1)])
+  const channels = a.map((value, channel) => Math.round(value + (b[channel] - value) * mix))
+  return '#' + channels.map(value => value.toString(16).padStart(2, '0')).join('')
 }
