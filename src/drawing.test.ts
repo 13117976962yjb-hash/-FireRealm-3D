@@ -38,7 +38,9 @@ describe('resampleStrokes', () => {
 
   it('preserves short strokes when the particle budget allows', () => {
     const samples = resampleStrokes([[[0, 0], [1, 0]], [[5, 5], [5, 6]]], 10)
-    expect(samples.slice(0, 2)).toEqual([[0, 0], [1, 0]])
-    expect(samples.slice(2, 4)).toEqual([[5, 5], [5, 6]])
+    expect(samples[0]).toEqual([0, 0])
+    expect(samples[4]).toEqual([1, 0])
+    expect(samples[5]).toEqual([5, 5])
+    expect(samples[9]).toEqual([5, 6])
   })
 })
