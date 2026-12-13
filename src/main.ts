@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkDirection } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
@@ -236,7 +236,7 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
   if (playSound) playBurstSound(presetId)
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
-  const requestedCount = countOverride ?? (depth > 0 ? Math.max(18, Math.round(baseCount * 0.12)) : preset.pattern === 'comet' ? Math.round(baseCount * 0.62) : baseCount)
+  const requestedCount = countOverride ?? getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth)
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return
   const color = new THREE.Color(selectedColor)
