@@ -776,7 +776,7 @@ const imageStatus = document.querySelector<HTMLElement>('#image-status')!
 function updateImageTrace() {
   if (!loadedImagePixels) return
   imagePreviewStrokes = extractImageStrokes(loadedImagePixels.data, loadedImagePixels.width, loadedImagePixels.height, {
-    threshold: Number(imageThreshold.value), maxRows: 128, maxStrokes: 180, maxPoints: 2400,
+    threshold: Number(imageThreshold.value), maxStrokes: 180, maxPoints: 2400,
   })
   imageImportButton.disabled = imagePreviewStrokes.length === 0
   imageStatus.textContent = imagePreviewStrokes.length
