@@ -49,11 +49,11 @@ export function getBurstSoundFile(presetId = 'peony', variation = 0): string | n
   return clips.display[index]
 }
 
-function audioUrl(file: string) {
-  return baseUrl + 'audio-review/' + file
+function audioUrl(file: string, folder: 'audio' | 'audio-review' = 'audio-review') {
+  return baseUrl + folder + '/' + file
 }
 
-function playClip(file: string, volume: number) {
+function playClip(file: string, volume: number, folder: 'audio' | 'audio-review' = 'audio-review') {
   if (!enabled) return
   if (activeVoices.length >= MAX_OVERLAPPING_VOICES) {
     const oldest = activeVoices.shift()
@@ -64,7 +64,7 @@ function playClip(file: string, volume: number) {
       oldest.load()
     }
   }
-  const voice = new Audio(audioUrl(file))
+  const voice = new Audio(audioUrl(file, folder))
   voice.preload = 'auto'
   voice.volume = volume
   voice.setAttribute('playsinline', '')
@@ -85,7 +85,7 @@ function playClip(file: string, volume: number) {
 export function unlockAudio() {
   if (!enabled || unlocked) return
   unlocked = true
-  const primer = new Audio(audioUrl(clips.single))
+  const primer = new Audio(audioUrl(clips.single, 'audio'))
   primer.preload = 'auto'
   primer.muted = true
   primer.volume = 0
@@ -110,7 +110,7 @@ export function playBurstSound(presetId = 'peony') {
   const file = getBurstSoundFile(presetId, lastByFamily.get(presetId) ?? 0)
   if (!file) return
   lastByFamily.set(presetId, (lastByFamily.get(presetId) ?? 0) + 1)
-  playClip(file, presetId === 'crackle' ? 0.42 : 0.5)
+  playClip(file, presetId === 'crackle' ? 0.42 : 0.5, presetId === 'crackle' ? 'audio-review' : 'audio')
 }
 
 /** 声音关闭时立即停止正在播放的录音。 */
