@@ -130,7 +130,7 @@ root.innerHTML = `
         </div>
         <div class="button-row">
           <button id="launch" class="primary"><span>✦</span> 发射烟花</button>
-          <button id="auto" class="secondary active">自动演示：开</button>
+          <button id="auto" class="secondary">自动演示：关</button>
         </div>
         <div class="button-row lower">
           <button id="pause" class="text-btn">Ⅱ 暂停</button>
@@ -223,7 +223,7 @@ const MAX_DRAWING_HISTORY = 20
 let quality: Quality = '均衡'
 let power = 1
 let paused = false
-let auto = true
+let auto = false
 let lastLaunch = 0
 let drag = false
 let previous = { x: 0, y: 0 }
@@ -281,13 +281,13 @@ function createSmokeCloud(origin: THREE.Vector3) {
   }
 }
 
-function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]) {
+function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
   if (playSound) playBurstSound(presetId)
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
   const requestedCount = countOverride ?? getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth)
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
-  if (count === 0) return
+  if (count === 0) return false
   const color = new THREE.Color(selectedColor)
   const customSamples = customShape?.length ? resampleStrokes(customShape, count) : undefined
   const group = new THREE.Group()
@@ -357,6 +357,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   flash.position.copy(origin)
   group.add(flash)
   window.setTimeout(() => { flash.intensity = 0 }, 160)
+  return true
 }
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3) {
@@ -743,12 +744,20 @@ document.querySelector('#draw-clear')!.addEventListener('click', () => {
 })
 document.querySelector('#draw-launch')!.addEventListener('click', () => {
   const shape = drawnStrokes.filter(stroke => stroke.length > 1)
-  if (!shape.length) {
-    document.querySelector('#draw-status')!.textContent = '请先开启绘制并画出一个图案。'
+  const pointCount = shape.reduce((sum, stroke) => sum + stroke.length, 0)
+  const status = document.querySelector<HTMLElement>('#draw-status')!
+  if (!shape.length || pointCount < 3) {
+    status.textContent = '没有可发射的有效轨迹。请开启绘制，画出一条有长度的线，再点击发射。'
     return
   }
   unlockAudio()
-  burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
+  const launched = burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
+  if (launched) {
+    setDrawingMode(false)
+    status.textContent = '手绘烟花已发射！当前保留原图，可再次发射或继续编辑。'
+  } else {
+    status.textContent = '发射失败：当前粒子容量已满。请暂停自动演示或清空夜空后重试。'
+  }
 })
 
 const textFireworkInput = document.querySelector<HTMLTextAreaElement>('#text-firework-input')!
