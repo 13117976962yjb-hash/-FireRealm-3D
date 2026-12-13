@@ -70,3 +70,6 @@ select option{background:#111a2d;color:#e8edf9}
 .draw-transform{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .draw-transform button{padding:5px 3px;font-size:9px}
 @media(max-width:680px){.draw-tools button,.draw-transform button{min-height:40px;font-size:10px}}
+
+.draw-tools select{margin:0;min-height:34px;padding:0 7px;font-size:10px}
+@media(max-width:680px){.draw-tools select{min-height:40px}}

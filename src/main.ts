@@ -5,7 +5,7 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
-import { createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
+import { createDrawingStamp, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
@@ -63,7 +63,7 @@ root.innerHTML = `
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
           <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
-          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销</button><button id="draw-redo" class="show-launch">↷ 重做</button><button id="draw-clear" class="show-launch">清除图案</button></div><div class="draw-tools"><button id="draw-pen" class="active" aria-pressed="true">✎ 画笔</button><button id="draw-eraser" aria-pressed="false">▱ 橡皮擦</button></div><div class="draw-transform"><button id="draw-rotate-left">↶ 旋转 -15°</button><button id="draw-rotate-right">↷ 旋转 +15°</button><button id="draw-flip">⇋ 左右翻转</button><button id="draw-smaller">－ 缩小</button><button id="draw-larger">＋ 放大</button></div><div class="drawing-options"><label for="draw-symmetry">径向对称</label><select id="draw-symmetry" aria-label="径向对称"><option value="1">关闭</option><option value="2">2 向</option><option value="4">4 向</option><option value="6">6 向</option><option value="8">8 向</option></select><label class="drawing-check"><input id="draw-mirror" type="checkbox" /> 左右镜像</label><label class="drawing-check"><input id="draw-smooth" type="checkbox" checked /> 稳定手绘（平滑抖动）</label></div>
+          <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销</button><button id="draw-redo" class="show-launch">↷ 重做</button><button id="draw-clear" class="show-launch">清除图案</button></div><div class="draw-tools"><button id="draw-pen" class="active" aria-pressed="true">✎ 画笔</button><button id="draw-eraser" aria-pressed="false">▱ 橡皮擦</button><button id="draw-stamp" aria-pressed="false">✿ 印章</button><select id="draw-stamp-shape" aria-label="选择印章"><option value="heart">爱心</option><option value="star">星星</option><option value="circle">圆环</option><option value="flower">花朵</option></select></div><div class="draw-transform"><button id="draw-rotate-left">↶ 旋转 -15°</button><button id="draw-rotate-right">↷ 旋转 +15°</button><button id="draw-flip">⇋ 左右翻转</button><button id="draw-smaller">－ 缩小</button><button id="draw-larger">＋ 放大</button></div><div class="drawing-options"><label for="draw-symmetry">径向对称</label><select id="draw-symmetry" aria-label="径向对称"><option value="1">关闭</option><option value="2">2 向</option><option value="4">4 向</option><option value="6">6 向</option><option value="8">8 向</option></select><label class="drawing-check"><input id="draw-mirror" type="checkbox" /> 左右镜像</label><label class="drawing-check"><input id="draw-smooth" type="checkbox" checked /> 稳定手绘（平滑抖动）</label></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
           <div class="text-firework">
@@ -220,7 +220,7 @@ let loadedImagePixels: { data: Uint8ClampedArray; width: number; height: number 
 let imagePreviewStrokes: DrawingStroke[] = []
 const drawingHistory: DrawingStroke[][] = []
 const drawingRedoHistory: DrawingStroke[][] = []
-let drawingTool: 'pen' | 'eraser' = 'pen'
+let drawingTool: 'pen' | 'eraser' | 'stamp' = 'pen'
 const MAX_DRAWING_HISTORY = 20
 
 /** 手绘、文字和图片轮廓共用同一发射入口；发射不应被暂停状态或自动演示影响。 */
@@ -745,7 +745,7 @@ function paintDrawnShape() {
 function setDrawingMode(enabled: boolean) {
   drawingMode = enabled
   drawCanvas.style.pointerEvents = enabled ? 'auto' : 'none'
-  drawCanvas.style.cursor = enabled ? (drawingTool === 'eraser' ? 'cell' : 'crosshair') : 'default'
+  drawCanvas.style.cursor = enabled ? (drawingTool === 'eraser' ? 'cell' : drawingTool === 'stamp' ? 'copy' : 'crosshair') : 'default'
   document.querySelector('#draw-mode')!.textContent = enabled ? '✓ 完成绘制' : '✎ 开始绘制'
   document.querySelector('#draw-status')!.textContent = enabled ? '可连续绘制多条独立笔画；点击“撤销上一笔”可逐笔撤回。' : drawnStrokes.length ? '图案已保存，可以发射或继续绘制。' : '开启绘制后，在夜空区域画出你想要的烟花轮廓。'
   document.querySelector('#stage-hint')!.textContent = enabled ? '绘制模式：可画多条互不连接的线条' : '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
@@ -761,6 +761,16 @@ drawCanvas.addEventListener('pointerdown', event => {
   drawCanvas.setPointerCapture(event.pointerId)
   drawingPointer = event.pointerId
   saveDrawingHistory()
+  if (drawingTool === 'stamp') {
+    const shape = document.querySelector<HTMLSelectElement>('#draw-stamp-shape')!.value as 'heart' | 'star' | 'circle' | 'flower'
+    const rect = drawCanvas.getBoundingClientRect()
+    const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
+    drawnStrokes.push(...createDrawingStamp(shape, point, 0.16))
+    activeStroke = null
+    paintDrawnShape()
+    document.querySelector('#draw-status')!.textContent = '印章已放置，可以继续盖章、变换或发射。'
+    return
+  }
   if (drawingTool === 'eraser') {
     activeStroke = null
     const rect = drawCanvas.getBoundingClientRect()
@@ -830,14 +840,16 @@ document.querySelector('#draw-redo')!.addEventListener('click', () => {
   paintDrawnShape()
   document.querySelector('#draw-status')!.textContent = '已恢复操作；当前共 ' + drawnStrokes.length + ' 笔。'
 })
-function setDrawingTool(tool: 'pen' | 'eraser') {
+function setDrawingTool(tool: 'pen' | 'eraser' | 'stamp') {
   drawingTool = tool
   const pen = document.querySelector<HTMLButtonElement>('#draw-pen')!
   const eraser = document.querySelector<HTMLButtonElement>('#draw-eraser')!
+  const stamp = document.querySelector<HTMLButtonElement>('#draw-stamp')!
   pen.classList.toggle('active', tool === 'pen'); pen.setAttribute('aria-pressed', String(tool === 'pen'))
   eraser.classList.toggle('active', tool === 'eraser'); eraser.setAttribute('aria-pressed', String(tool === 'eraser'))
-  drawCanvas.style.cursor = tool === 'eraser' ? 'cell' : 'crosshair'
-  document.querySelector('#draw-status')!.textContent = tool === 'eraser' ? '橡皮擦已启用：沿着要删除的线条滑动。' : '画笔已启用：继续绘制独立笔画。'
+  stamp.classList.toggle('active', tool === 'stamp'); stamp.setAttribute('aria-pressed', String(tool === 'stamp'))
+  drawCanvas.style.cursor = tool === 'eraser' ? 'cell' : tool === 'stamp' ? 'copy' : 'crosshair'
+  document.querySelector('#draw-status')!.textContent = tool === 'eraser' ? '橡皮擦已启用：沿着要删除的线条滑动。' : tool === 'stamp' ? '印章已启用：点击画布放置选中的图案。' : '画笔已启用：继续绘制独立笔画。'
 }
 function applyDrawingTransform(options: { rotation?: number; scale?: number; mirrorX?: boolean }) {
   if (!drawnStrokes.length) { document.querySelector('#draw-status')!.textContent = '请先绘制或导入图案。'; return }
@@ -848,6 +860,7 @@ function applyDrawingTransform(options: { rotation?: number; scale?: number; mir
 }
 document.querySelector('#draw-pen')!.addEventListener('click', () => setDrawingTool('pen'))
 document.querySelector('#draw-eraser')!.addEventListener('click', () => setDrawingTool('eraser'))
+document.querySelector('#draw-stamp')!.addEventListener('click', () => setDrawingTool('stamp'))
 document.querySelector('#draw-rotate-left')!.addEventListener('click', () => applyDrawingTransform({ rotation: -Math.PI / 12 }))
 document.querySelector('#draw-rotate-right')!.addEventListener('click', () => applyDrawingTransform({ rotation: Math.PI / 12 }))
 document.querySelector('#draw-flip')!.addEventListener('click', () => applyDrawingTransform({ mirrorX: true }))

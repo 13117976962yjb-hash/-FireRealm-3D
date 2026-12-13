@@ -337,3 +337,30 @@ export function transformDrawing(strokes: DrawingStroke[], options: {rotation?:n
     return [Math.max(-1,Math.min(1,cx+rx)),Math.max(-1,Math.min(1,cy+ry))] as DrawingPoint
   })).filter(stroke=>stroke.length>=2)
 }
+
+
+export type DrawingStamp = 'heart' | 'star' | 'circle' | 'flower'
+
+/** Create a closed geometric stamp centered at a normalized canvas position. */
+export function createDrawingStamp(type: DrawingStamp, center: DrawingPoint, size = 0.18): DrawingStroke[] {
+  if (!center.every(Number.isFinite)) return []
+  const radius = Number.isFinite(size) ? Math.max(0.025, Math.min(0.6, size)) : 0.18
+  const points: DrawingPoint[] = []
+  if (type === 'heart') {
+    for (let i = 0; i <= 48; i++) {
+      const a = i / 48 * Math.PI * 2
+      points.push([center[0] + 16 * Math.pow(Math.sin(a), 3) / 18 * radius,
+        center[1] + (13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/18*radius])
+    }
+  } else {
+    const count = type === 'circle' ? 48 : type === 'flower' ? 64 : 10
+    for (let i = 0; i <= count; i++) {
+      const a = i / count * Math.PI * 2 - Math.PI / 2
+      let r = radius
+      if (type === 'star') r *= i % 2 === 0 ? 1 : 0.43
+      if (type === 'flower') r *= 0.68 + 0.32 * Math.cos(8 * a)
+      points.push([center[0] + Math.cos(a)*r, center[1] + Math.sin(a)*r])
+    }
+  }
+  return [points.map(([x,y]) => [Math.max(-1,Math.min(1,x)),Math.max(-1,Math.min(1,y))])]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
+import { createDrawingStamp, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 
 describe('resamplePolyline', () => {
   it('returns the requested number of samples at equal path-length intervals', () => {
@@ -221,5 +221,20 @@ describe('绘画编辑工具', () => {
   it('变换后坐标有限且保持在画布范围', () => {
     const result=transformDrawing([[[0.9,0.9],[-0.9,-0.9]]],{rotation:1.2,scale:3})
     expect(result.flat(2).every(value=>Number.isFinite(value)&&Math.abs(value)<=1)).toBe(true)
+  })
+})
+
+
+describe('图案印章', () => {
+  it.each(['heart','star','circle','flower'] as const)('生成闭合的 %s 印章轮廓', type => {
+    const result=createDrawingStamp(type,[0,0],0.2)
+    expect(result).toHaveLength(1)
+    expect(result[0].length).toBeGreaterThan(10)
+    expect(result[0][0]).toEqual(result[0].at(-1))
+    expect(result.flat(2).every(value=>Number.isFinite(value)&&Math.abs(value)<=1)).toBe(true)
+  })
+  it('限制印章尺寸和坐标，拒绝非法中心点', () => {
+    expect(createDrawingStamp('star',[0.95,0.95],0.6).flat(2).every(v=>Math.abs(v)<=1)).toBe(true)
+    expect(createDrawingStamp('heart',[Number.NaN,0])).toEqual([])
   })
 })
