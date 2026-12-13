@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
-import { getFireworkDirection } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
   it('首批目录包含 20 种有独立 ID 的预设', () => {
@@ -21,6 +21,7 @@ describe('商业烟花效果预设目录', () => {
 
   it('火箭、罗马烛光和地面喷花使用独立发射模式', () => {
     expect(getFireworkPreset('rocket-peony').launchMode).toBe('rocket')
+    expect(getFireworkPreset('palm').launchMode).toBe('rocket')
     expect(getFireworkPreset('roman-candle').launchMode).toBe('roman-candle')
     expect(getFireworkPreset('ground-fountain').launchMode).toBe('fountain')
   })
@@ -43,6 +44,17 @@ describe('商业烟花效果预设目录', () => {
 
 
 describe('烟花形态方向采样', () => {
+  it('棕榈与大丽花使用更稀疏的星体数量，避免误用牡丹密度', () => {
+    expect(getFireworkBurstParticleCount('palm', 'palm', 145)).toBe(17)
+    expect(getFireworkBurstParticleCount('dahlia', 'peony', 145)).toBe(80)
+    expect(getFireworkBurstParticleCount('peony', 'peony', 145)).toBe(145)
+  })
+
+  it('次级爆裂有独立粒子预算，异常预算不会创建粒子', () => {
+    expect(getFireworkBurstParticleCount('crossette', 'crossette', 145, 1)).toBe(18)
+    expect(getFireworkBurstParticleCount('palm', 'palm', Number.NaN)).toBe(0)
+  })
+
   it('环形星体集中在同一平面，中心保持空白', () => {
     const sample = getFireworkDirection('ring', 0, 100, 0.25, 0.9)
     expect(Math.abs(sample.direction[1])).toBeLessThanOrEqual(0.05)
