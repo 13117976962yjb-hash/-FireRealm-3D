@@ -47,7 +47,6 @@ export function getFireworkDirection(
   } else if (pattern === 'brocade') {
     // Broad crown: a shallow vertical spread lets gravity create the hanging canopy.
     y *= 0.42
-    speedScale = 0.72
   } else if (pattern === 'willow' || pattern === 'horsetail') {
     if (pattern === 'willow') y = y * 0.55 - 0.25
     else y = -Math.abs(y) * 2.4
