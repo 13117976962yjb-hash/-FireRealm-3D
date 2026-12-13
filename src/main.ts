@@ -8,7 +8,7 @@ import { createSeededRandom } from './seeded-random'
 import { extractImageStrokes, resampleStrokes, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
-import { unlockAudio, playBurstSound, toggleSound } from './audio'
+import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
 
 type Quality = '省电' | '均衡' | '极致'
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
@@ -412,6 +412,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3, customShape?: DrawingStroke[]) {
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= PARTICLE_LIMIT[quality] * 0.88) return false
+  playRocketLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(selectedColor)
