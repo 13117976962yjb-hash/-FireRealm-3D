@@ -67,8 +67,15 @@ root.innerHTML = `
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
           <div class="text-firework">
-            <label for="text-firework-input">文字烟花</label>
-            <input id="text-firework-input" type="text" maxlength="12" placeholder="输入中文或英文，最多 12 个字符" />
+            <label for="text-firework-input">文字烟花（支持两行）</label>
+            <textarea id="text-firework-input" rows="2" maxlength="24" placeholder="输入中文或英文，可换行；最多 24 个字符"></textarea>
+            <div class="text-firework-options">
+              <label for="text-firework-weight">字体粗细</label>
+              <select id="text-firework-weight" aria-label="文字烟花字体粗细">
+                <option value="700">较粗</option>
+                <option value="900" selected>特粗</option>
+              </select>
+            </div>
             <button id="text-firework-generate" class="show-launch">生成文字轮廓</button>
             <p class="scene-description" id="text-firework-status">将文字转换为轮廓路径，在夜空中发射。文字识别在本机完成。</p>
           </div>
@@ -730,11 +737,17 @@ document.querySelector('#draw-launch')!.addEventListener('click', () => {
   burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
 })
 
-const textFireworkInput = document.querySelector<HTMLInputElement>('#text-firework-input')!
+const textFireworkInput = document.querySelector<HTMLTextAreaElement>('#text-firework-input')!
 const textFireworkStatus = document.querySelector<HTMLElement>('#text-firework-status')!
+const textFireworkWeight = document.querySelector<HTMLSelectElement>('#text-firework-weight')!
 document.querySelector<HTMLButtonElement>('#text-firework-generate')!.addEventListener('click', () => {
-  const value = textFireworkInput.value.trim()
+  const value = textFireworkInput.value.replace(/\r/g, '').trim()
   if (!value) {
+    textFireworkStatus.textContent = '请先输入要生成的文字。'
+    return
+  }
+  const lines = value.split('\n').map(line => line.trim()).filter(Boolean).slice(0, 2)
+  if (!lines.length) {
     textFireworkStatus.textContent = '请先输入要生成的文字。'
     return
   }
@@ -747,12 +760,23 @@ document.querySelector<HTMLButtonElement>('#text-firework-generate')!.addEventLi
     return
   }
   context.clearRect(0, 0, canvas.width, canvas.height)
-  const fontSize = Math.min(220, Math.floor(660 / Math.max(1, value.length * 0.92)))
-  context.font = '900 ' + fontSize + 'px system-ui, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif'
+  const weight = textFireworkWeight.value === '700' ? '700' : '900'
+  const fontFamily = 'system-ui, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif'
+  let fontSize = 200
+  const maxWidth = 700
+  const maxHeight = lines.length === 1 ? 270 : 300
+  const measureAt = (size: number) => {
+    context.font = weight + ' ' + size + 'px ' + fontFamily
+    return Math.max(...lines.map(line => context.measureText(line).width))
+  }
+  while (fontSize > 28 && (measureAt(fontSize) > maxWidth || fontSize * lines.length * 1.18 > maxHeight)) fontSize -= 2
+  context.font = weight + ' ' + fontSize + 'px ' + fontFamily
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.fillStyle = '#ffffff'
-  context.fillText(value, canvas.width / 2, canvas.height / 2, 700)
+  const lineHeight = fontSize * 1.18
+  const firstY = canvas.height / 2 - (lines.length - 1) * lineHeight / 2
+  lines.forEach((line, index) => context.fillText(line, canvas.width / 2, firstY + index * lineHeight, maxWidth))
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
   const strokes = extractImageStrokes(pixels.data, canvas.width, canvas.height, {
     maxStrokes: 180, maxPoints: 2400,
@@ -765,7 +789,7 @@ document.querySelector<HTMLButtonElement>('#text-firework-generate')!.addEventLi
   drawnStrokes = cloneDrawing(strokes)
   activeStroke = null
   paintDrawnShape()
-  textFireworkStatus.textContent = '已生成 ' + strokes.length + ' 条文字轮廓，可继续手绘或直接发射。'
+  textFireworkStatus.textContent = '已生成 ' + strokes.length + ' 条文字轮廓（' + lines.length + ' 行），可继续手绘或直接发射。'
   document.querySelector('#draw-status')!.textContent = '文字轮廓已导入，共 ' + strokes.length + ' 笔。'
 })
 const imageFileInput = document.querySelector<HTMLInputElement>('#image-file')!
