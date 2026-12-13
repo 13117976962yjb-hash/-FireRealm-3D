@@ -38,3 +38,47 @@ describe('商业烟花效果预设目录', () => {
     expect(getFireworkPreset('not-a-real-effect').id).toBe('peony')
   })
 })
+
+
+import { describe, expect, it } from 'vitest'
+import { getFireworkDirection } from './firework-visuals'
+
+describe('烟花形态方向采样', () => {
+  it('环形星体集中在同一平面，中心保持空白', () => {
+    const sample = getFireworkDirection('ring', 0, 100, 0.25, 0.9)
+    expect(Math.abs(sample.direction[1])).toBeLessThanOrEqual(0.05)
+    expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+  })
+
+  it('棕榈由七条较粗主枝构成，而不是均匀球形星点', () => {
+    const first = getFireworkDirection('palm', 0, 70, 0.2, 0.5)
+    const sameBranch = getFireworkDirection('palm', 7, 70, 0.2, 0.5)
+    expect(first.direction[1]).toBeGreaterThan(0)
+    expect(first.direction[0]).toBeCloseTo(sameBranch.direction[0], 10)
+    expect(first.direction[2]).toBeCloseTo(sameBranch.direction[2], 10)
+  })
+
+  it('柳枝与马尾方向偏下，马尾的下垂更集中', () => {
+    const willow = getFireworkDirection('willow', 0, 100, 0.3, 0.8)
+    const horsetail = getFireworkDirection('horsetail', 0, 100, 0.3, 0.8)
+    expect(willow.direction[1]).toBeLessThan(0)
+    expect(horsetail.direction[1]).toBeLessThan(willow.direction[1])
+  })
+
+  it('双层烟花通过两种不同初始半径形成内外层', () => {
+    expect(getFireworkDirection('double', 0, 100, 0.2, 0.8).speedScale).toBe(0.62)
+    expect(getFireworkDirection('double', 1, 100, 0.2, 0.8).speedScale).toBe(1)
+  })
+
+  it('十字分裂的母星仍从球形方向向外扩散，分裂应由后续次级事件完成', () => {
+    const sample = getFireworkDirection('crossette', 0, 100, 0.25, 0.9)
+    expect(sample.direction[1]).toBeGreaterThan(0.7)
+    expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+  })
+
+  it('无效随机输入也会产生有限且归一化的方向', () => {
+    const sample = getFireworkDirection('peony', Number.NaN, 0, Number.NaN, Number.POSITIVE_INFINITY)
+    expect(sample.direction.every(Number.isFinite)).toBe(true)
+    expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+  })
+})
