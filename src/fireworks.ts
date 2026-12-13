@@ -3,6 +3,7 @@ export type FireworkPattern =
   | 'ring'
   | 'double'
   | 'willow'
+  | 'brocade'
   | 'palm'
   | 'crossette'
   | 'strobe'
