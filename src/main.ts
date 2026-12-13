@@ -220,7 +220,7 @@ let loadedImagePixels: { data: Uint8ClampedArray; width: number; height: number 
 let imagePreviewStrokes: DrawingStroke[] = []
 const drawingHistory: DrawingStroke[][] = []
 const drawingRedoHistory: DrawingStroke[][] = []
-let drawingTool: 'pen' | 'eraser' | 'stamp' = 'pen'
+let drawingTool: 'pen' | 'eraser' | 'stamp' | 'fill' = 'pen'
 const MAX_DRAWING_HISTORY = 20
 
 /** 手绘、文字和图片轮廓共用同一发射入口；发射不应被暂停状态或自动演示影响。 */
@@ -766,6 +766,8 @@ drawCanvas.addEventListener('pointerdown', event => {
     const fill = fillClosedDrawingAtPoint(drawnStrokes, point)
     if (!fill.length) {
       document.querySelector('#draw-status')!.textContent = '填充失败：请点击一个已闭合轮廓的内部；开放线条不能填充。'
+      drawingPointer = null
+      if (drawCanvas.hasPointerCapture(event.pointerId)) drawCanvas.releasePointerCapture(event.pointerId)
       return
     }
     saveDrawingHistory()
@@ -773,6 +775,8 @@ drawCanvas.addEventListener('pointerdown', event => {
     activeStroke = null
     paintDrawnShape()
     document.querySelector('#draw-status')!.textContent = '区域填充完成；填充线条会随图案一起发射，可撤销。'
+    drawingPointer = null
+    if (drawCanvas.hasPointerCapture(event.pointerId)) drawCanvas.releasePointerCapture(event.pointerId)
     return
   }
   saveDrawingHistory()
