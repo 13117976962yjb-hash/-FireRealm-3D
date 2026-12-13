@@ -117,5 +117,6 @@ describe('extractImageStrokes', () => {
     const limited = extractImageStrokes(pixels, 8, 8, { maxStrokes: 2, maxPoints: 4 })
     expect(limited).toHaveLength(1)
     expect(limited[0].length).toBeLessThanOrEqual(4)
+    expect(limited[0][0]).toEqual(limited[0][limited[0].length - 1])
   })
 })
