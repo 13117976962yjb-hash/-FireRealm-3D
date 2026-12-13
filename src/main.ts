@@ -331,8 +331,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   for (let i = 0; i < count; i++) {
     const sample = getFireworkDirection(preset.pattern, i, count, random(), random(), depth)
     const drawn = customSamples?.[i]
+    // 手绘/文字坐标本身就是轮廓位置；不能 normalize，否则会抹掉
+    // 每个采样点到中心的距离，把文字和图案压成近似圆形。
     const d = drawn
-      ? new THREE.Vector3(drawn[0], drawn[1], (random() - 0.5) * 0.12).normalize().multiplyScalar(0.92 + random() * 0.16)
+      ? new THREE.Vector3(drawn[0], drawn[1], (random() - 0.5) * 0.12).multiplyScalar(0.92 + random() * 0.16)
       : new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
     const c = preset.pattern === 'rainbow-cloud'
@@ -812,8 +814,8 @@ document.querySelector<HTMLButtonElement>('#text-firework-generate')!.addEventLi
   drawnStrokes = cloneDrawing(strokes)
   activeStroke = null
   paintDrawnShape()
-  textFireworkStatus.textContent = '已生成 ' + strokes.length + ' 条文字轮廓（' + lines.length + ' 行），可继续手绘或直接发射。'
-  document.querySelector('#draw-status')!.textContent = '文字轮廓已导入，共 ' + strokes.length + ' 笔。'
+  textFireworkStatus.textContent = '文字轮廓制作完成（' + lines.length + ' 行）。请点击“发射我的图案”让文字在夜空中绽放。'
+  document.querySelector('#draw-status')!.textContent = '文字轮廓已就绪，共 ' + strokes.length + ' 笔；点击“发射我的图案”开始绽放。'
 })
 const imageFileInput = document.querySelector<HTMLInputElement>('#image-file')!
 const imageThreshold = document.querySelector<HTMLInputElement>('#image-threshold')!
