@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
 import { unlockAudio, playBurstSound, toggleSound } from './audio'
@@ -283,7 +283,9 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     const sample = getFireworkDirection(preset.pattern, i, count, Math.random(), Math.random(), depth)
     const d = new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
-    const c = color.clone().lerp(new THREE.Color('#fff0cf'), Math.random() * 0.28)
+    const c = preset.pattern === 'rainbow-cloud'
+      ? new THREE.Color(getRainbowCloudColor(i, count)).lerp(new THREE.Color('#fff0cf'), 0.12 + Math.random() * 0.16)
+      : color.clone().lerp(new THREE.Color('#fff0cf'), Math.random() * 0.28)
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
