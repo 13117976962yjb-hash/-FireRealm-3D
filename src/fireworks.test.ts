@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
   it('首批目录包含 20 种有独立 ID 的预设', () => {
@@ -32,6 +32,11 @@ describe('商业烟花效果预设目录', () => {
     expect(getFireworkPreset('crossette').description).toContain('不再递归分裂')
   })
 
+  it('金色锦冠拥有独立于柳枝的形态类型', () => {
+    expect(getFireworkPreset('golden-brocade').pattern).toBe('brocade')
+    expect(getFireworkPreset('willow').pattern).toBe('willow')
+  })
+
   it('按 ID 返回对应预设', () => {
     expect(getFireworkPreset('willow').name).toBe('金柳垂枝')
   })
@@ -44,6 +49,21 @@ describe('商业烟花效果预设目录', () => {
 
 
 describe('烟花形态方向采样', () => {
+  it('噼啪爆裂的次级火星寿命明显短于长尾烟花', () => {
+    const crackle = getFireworkParticleLifetime('crackle', 1, 0.5, 1)
+    const crossette = getFireworkParticleLifetime('crossette', 1, 0.5, 1)
+    const willow = getFireworkParticleLifetime('willow', 0, 0.5, 1.9)
+    expect(crackle).toBeLessThan(0.3)
+    expect(crackle).toBeLessThan(crossette)
+    expect(willow).toBeGreaterThan(5)
+  })
+
+  it('柳枝、锦冠和噼啪效果使用不同的尾迹采样节奏', () => {
+    expect(getFireworkTrailSampleInterval('willow')).toBe(0.055)
+    expect(getFireworkTrailSampleInterval('brocade')).toBe(0.055)
+    expect(getFireworkTrailSampleInterval('crackle')).toBe(0.025)
+  })
+
   it('十字分裂只使用少量母星，再让每颗母星触发子星分裂', () => {
     expect(getFireworkBurstParticleCount('crossette', 'crossette', 145)).toBe(12)
   })
