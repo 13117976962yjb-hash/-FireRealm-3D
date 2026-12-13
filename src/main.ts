@@ -66,6 +66,12 @@ root.innerHTML = `
           <div class="draw-actions"><button id="draw-mode" class="show-launch">✎ 开始绘制</button><button id="draw-undo" class="show-launch">↶ 撤销上一笔</button><button id="draw-clear" class="show-launch">清除图案</button></div>
           <button id="draw-launch" class="show-launch">✦ 发射我的图案</button>
           <p class="scene-description" id="draw-status">开启绘制后，在夜空区域画出你想要的烟花轮廓。</p>
+          <div class="text-firework">
+            <label for="text-firework-input">文字烟花</label>
+            <input id="text-firework-input" type="text" maxlength="12" placeholder="输入中文或英文，最多 12 个字符" />
+            <button id="text-firework-generate" class="show-launch">生成文字轮廓</button>
+            <p class="scene-description" id="text-firework-status">将文字转换为轮廓路径，在夜空中发射。文字识别在本机完成。</p>
+          </div>
           <div class="image-import"><label for="image-file">从图片生成轮廓（PNG / JPG / WebP，最大 10MB）</label><input id="image-file" type="file" accept="image/png,image/jpeg,image/webp" /><div class="label-row"><label for="image-threshold">识别阈值</label><output id="image-threshold-value">210</output></div><input id="image-threshold" type="range" min="20" max="245" value="210" /><button id="image-import" class="show-launch" disabled>导入图片轮廓</button><p class="scene-description" id="image-status">图片只在本机浏览器处理，不会上传服务器。</p></div>
         </div>
         <div class="control-block">
@@ -724,6 +730,44 @@ document.querySelector('#draw-launch')!.addEventListener('click', () => {
   burst(new THREE.Vector3(0, 8, -12), 0, selectedPresetId, undefined, true, cloneDrawing(shape))
 })
 
+const textFireworkInput = document.querySelector<HTMLInputElement>('#text-firework-input')!
+const textFireworkStatus = document.querySelector<HTMLElement>('#text-firework-status')!
+document.querySelector<HTMLButtonElement>('#text-firework-generate')!.addEventListener('click', () => {
+  const value = textFireworkInput.value.trim()
+  if (!value) {
+    textFireworkStatus.textContent = '请先输入要生成的文字。'
+    return
+  }
+  const canvas = document.createElement('canvas')
+  canvas.width = 768
+  canvas.height = 384
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) {
+    textFireworkStatus.textContent = '当前浏览器无法生成文字轮廓。'
+    return
+  }
+  context.clearRect(0, 0, canvas.width, canvas.height)
+  const fontSize = Math.min(220, Math.floor(660 / Math.max(1, value.length * 0.92)))
+  context.font = '900 ' + fontSize + 'px system-ui, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillStyle = '#ffffff'
+  context.fillText(value, canvas.width / 2, canvas.height / 2, 700)
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+  const strokes = extractImageStrokes(pixels.data, canvas.width, canvas.height, {
+    maxStrokes: 180, maxPoints: 2400,
+  })
+  if (!strokes.length) {
+    textFireworkStatus.textContent = '没有提取到文字轮廓，请更换较粗字体或缩短文字。'
+    return
+  }
+  saveDrawingHistory()
+  drawnStrokes = cloneDrawing(strokes)
+  activeStroke = null
+  paintDrawnShape()
+  textFireworkStatus.textContent = '已生成 ' + strokes.length + ' 条文字轮廓，可继续手绘或直接发射。'
+  document.querySelector('#draw-status')!.textContent = '文字轮廓已导入，共 ' + strokes.length + ' 笔。'
+})
 const imageFileInput = document.querySelector<HTMLInputElement>('#image-file')!
 const imageThreshold = document.querySelector<HTMLInputElement>('#image-threshold')!
 const imageThresholdValue = document.querySelector<HTMLOutputElement>('#image-threshold-value')!
