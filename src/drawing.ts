@@ -172,17 +172,32 @@ export function extractImageStrokes(
   }
   if (!loops.length) return []
 
+  // Gently soften pixel stair-steps without collapsing corners: each edge
+  // contributes two points close to its endpoints (15% / 85%).
+  const softenedLoops = loops.map(loop => {
+    const ring = loop.slice(0, -1)
+    const softened: DrawingPoint[] = []
+    for (let index = 0; index < ring.length; index++) {
+      const a = ring[index]
+      const b = ring[(index + 1) % ring.length]
+      softened.push([a[0] * 0.85 + b[0] * 0.15, a[1] * 0.85 + b[1] * 0.15])
+      softened.push([a[0] * 0.15 + b[0] * 0.85, a[1] * 0.15 + b[1] * 0.85])
+    }
+    softened.push(softened[0])
+    return softened
+  })
+
   // Resample each closed contour independently. Always retain an explicit
   // closing point; the previous stride filter could drop it and create an open
   // path, especially when maxPoints was small.
-  const total = loops.reduce((sum, loop) => sum + loop.length - 1, 0)
-  const stride = Math.max(1, Math.ceil(total / Math.max(1, maxPoints - Math.min(loops.length, maxStrokes))))
+  const total = softenedLoops.reduce((sum, loop) => sum + loop.length - 1, 0)
+  const stride = Math.max(1, Math.ceil(total / Math.max(1, maxPoints - Math.min(softenedLoops.length, maxStrokes))))
   const scale = 2 / Math.max(width, height)
   const cx = width / 2
   const cy = height / 2
   const result: DrawingStroke[] = []
   let usedPoints = 0
-  for (const loop of loops) {
+  for (const loop of softenedLoops) {
     const perimeterPoints = loop.length - 1
     const desiredDistinct = Math.max(3, Math.ceil(perimeterPoints / stride))
     const availableDistinct = maxPoints - usedPoints - 1
