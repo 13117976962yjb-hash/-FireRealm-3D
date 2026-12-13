@@ -258,6 +258,9 @@ function launchCustomDrawing() {
     setDrawingMode(false)
     drawnStrokes = []
     activeStroke = null
+    selectedStrokeIndex = null
+    selectionStart = null
+    selectedStrokeOriginal = null
     drawingHistory.length = 0
     drawingRedoHistory.length = 0
     const drawingRect = stage.getBoundingClientRect()
@@ -834,6 +837,7 @@ drawCanvas.addEventListener('pointerdown', event => {
     const rect = drawCanvas.getBoundingClientRect()
     const point: [number, number] = [((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2]
     drawnStrokes = eraseDrawingAtPoint(drawnStrokes, point)
+    selectedStrokeIndex = null
     paintDrawnShape()
     return
   }
