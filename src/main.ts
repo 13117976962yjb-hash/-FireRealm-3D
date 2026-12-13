@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { getAllowedParticleCount, stepParticle } from './physics'
+import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import './style.css'
@@ -10,6 +11,7 @@ type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vec
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
+type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[] }
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -131,6 +133,17 @@ starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3))
 const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x9aa9d9, size: 0.13, transparent: true, opacity: 0.7 }))
 scene.add(stars)
 
+// 低透明度、柔边灰白烟雾纹理；使用普通混合，避免火星式强发光。
+const smokeCanvas = document.createElement('canvas')
+smokeCanvas.width = 64; smokeCanvas.height = 64
+const smokeContext = smokeCanvas.getContext('2d')!
+const smokeGradient = smokeContext.createRadialGradient(32, 32, 2, 32, 32, 32)
+smokeGradient.addColorStop(0, 'rgba(255,255,255,0.32)')
+smokeGradient.addColorStop(0.45, 'rgba(255,255,255,0.13)')
+smokeGradient.addColorStop(1, 'rgba(255,255,255,0)')
+smokeContext.fillStyle = smokeGradient; smokeContext.fillRect(0, 0, 64, 64)
+const smokeTexture = new THREE.CanvasTexture(smokeCanvas)
+
 const floor = new THREE.GridHelper(160, 40, 0x172343, 0x101a32)
 floor.position.y = -15
 ;(floor.material as THREE.Material).transparent = true
@@ -138,6 +151,8 @@ floor.position.y = -15
 scene.add(floor)
 
 const particles: Particle[] = []
+const smokeClouds: SmokeCloud[] = []
+const MAX_SMOKE_CLOUDS = 8
 const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
 const fountainEmitters: FountainEmitter[] = []
@@ -190,6 +205,30 @@ function disposeParticleGroup(group: THREE.Group) {
     }
   })
   groupParticleCounts.delete(group)
+}
+
+function createSmokeCloud(origin: THREE.Vector3) {
+  const puffs = createSmokePuffs(origin, quality === '省电' ? 6 : 9)
+  const positions = new Float32Array(puffs.length * 3)
+  puffs.forEach((puff, index) => {
+    positions[index * 3] = puff.position.x
+    positions[index * 3 + 1] = puff.position.y
+    positions[index * 3 + 2] = puff.position.z
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: 0x9da6b5, size: 2.7, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const points = new THREE.Points(geometry, material)
+  points.frustumCulled = false
+  scene.add(points)
+  smokeClouds.push({ points, puffs })
+  while (smokeClouds.length > MAX_SMOKE_CLOUDS) {
+    const oldest = smokeClouds.shift()!
+    scene.remove(oldest.points)
+    oldest.points.geometry.dispose()
+    ;(oldest.points.material as THREE.Material).dispose()
+  }
 }
 
 function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.random() * 15, -8 - Math.random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true) {
@@ -280,6 +319,8 @@ function burst(origin = new THREE.Vector3((Math.random() - 0.5) * 24, 5 + Math.r
     particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
   }
   groupParticleCounts.set(group, count)
+  // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
+  if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin)
   // 中心闪光
   const flash = new THREE.PointLight(color, 34, 14)
   flash.position.copy(origin)
@@ -423,6 +464,28 @@ function animate() {
         burst(burstPosition, 0, rocket.presetId)
       }
     }
+    for (let i = smokeClouds.length - 1; i >= 0; i--) {
+      const cloud = smokeClouds[i]
+      let opacityTotal = 0
+      let aliveCount = 0
+      const positionAttr = cloud.points.geometry.attributes.position as THREE.BufferAttribute
+      for (let j = 0; j < cloud.puffs.length; j++) {
+        const puff = cloud.puffs[j]
+        const alive = stepSmokePuff(puff, dt)
+        const fadeIn = THREE.MathUtils.clamp(puff.age / 0.22, 0, 1)
+        const fadeOut = THREE.MathUtils.clamp(1 - puff.age / puff.life, 0, 1)
+        if (alive) { aliveCount++; opacityTotal += fadeIn * fadeOut }
+        positionAttr.setXYZ(j, puff.position.x, puff.position.y, puff.position.z)
+      }
+      positionAttr.needsUpdate = true
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.13 * opacityTotal / cloud.puffs.length : 0
+      if (aliveCount === 0) {
+        scene.remove(cloud.points)
+        cloud.points.geometry.dispose()
+        ;(cloud.points.material as THREE.Material).dispose()
+        smokeClouds.splice(i, 1)
+      }
+    }
     const dirtyGroups = new Set<THREE.Group>()
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
@@ -549,6 +612,12 @@ document.querySelector('#clear')!.addEventListener('click', () => {
     scene.remove(rocket.group)
   }
   rockets.length = 0
+  for (const cloud of smokeClouds) {
+    scene.remove(cloud.points)
+    cloud.points.geometry.dispose()
+    ;(cloud.points.material as THREE.Material).dispose()
+  }
+  smokeClouds.length = 0
   pendingLaunches.length = 0
   fountainEmitters.length = 0
   showQueue.length = 0
