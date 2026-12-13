@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { extractImageStrokes, resampleStrokes, type DrawingStroke } from './drawing'
@@ -350,6 +350,9 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  const starSizes = new Float32Array(count)
+  for (let i = 0; i < count; i++) starSizes[i] = getFireworkStarSizeScale(random())
+  geometry.setAttribute('aSparkSize', new THREE.BufferAttribute(starSizes, 1))
   ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   const sparkCanvas = document.createElement('canvas')
@@ -359,7 +362,12 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   sparkGradient.addColorStop(0, 'rgba(255,255,255,1)'); sparkGradient.addColorStop(0.16, 'rgba(255,255,255,0.72)'); sparkGradient.addColorStop(0.48, 'rgba(255,255,255,0.16)'); sparkGradient.addColorStop(1, 'rgba(255,255,255,0)')
   sparkContext.fillStyle = sparkGradient; sparkContext.fillRect(0, 0, 64, 64)
   const sparkTexture = new THREE.CanvasTexture(sparkCanvas)
-  const material = new THREE.PointsMaterial({ map: sparkTexture, alphaTest: 0.015, size: quality === '极致' ? 0.15 : 0.12, vertexColors: true, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+  const material = new THREE.PointsMaterial({ map: sparkTexture, alphaTest: 0.015, size: quality === '极致' ? 0.17 : 0.14, vertexColors: true, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\\nattribute float aSparkSize;')
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSparkSize;')
+  }
   const cloud = new THREE.Points(geometry, material)
   cloud.frustumCulled = false
   group.add(cloud)
@@ -369,7 +377,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
   const trailCloud = new THREE.LineSegments(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   group.add(trailCloud)
@@ -633,7 +641,7 @@ function animate() {
           trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
           trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
         }
-        const trailFade = valid ? fade * (1 - j / TRAIL_SEGMENT_COUNT) * 0.2 * Math.min(p.trailScale, 1.5) : 0
+        const trailFade = valid ? fade * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) : 0
         for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
       }
       if (p.life <= 0) {
