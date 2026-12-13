@@ -44,6 +44,10 @@ export function getFireworkDirection(
     y = (safeV - 0.5) * 0.03
   } else if (pattern === 'double') {
     if (safeIndex % 2 === 0) speedScale = 0.62
+  } else if (pattern === 'brocade') {
+    // Broad, gently drooping crown: it hangs before gravity carries it down.
+    y = -Math.abs(y) * 0.42
+    speedScale = 0.72
   } else if (pattern === 'willow' || pattern === 'horsetail') {
     const downwardBias = pattern === 'horsetail' ? 2.4 : 1.3
     y = -Math.abs(y) * downwardBias
@@ -81,4 +85,25 @@ export function getFireworkBurstParticleCount(
   if (presetId === 'dahlia') return Math.min(safeBase, Math.max(12, Math.round(safeBase * 0.55)))
   if (pattern === 'comet') return Math.max(1, Math.round(safeBase * 0.62))
   return safeBase
+}
+
+/** Lifetimes distinguish brief crackling inserts from long-burning trailing stars. */
+export function getFireworkParticleLifetime(
+  pattern: FireworkPattern,
+  depth: number,
+  random: number,
+  lifeScale: number,
+): number {
+  const r = Number.isFinite(random) ? Math.min(1, Math.max(0, random)) : 0.5
+  const scale = Number.isFinite(lifeScale) && lifeScale > 0 ? lifeScale : 1
+  if (depth > 0 && pattern === 'crackle') return (0.12 + r * 0.18) * scale
+  if (depth > 0) return (0.75 + r * 0.55) * scale
+  return (1.8 + r * 1.25) * scale
+}
+
+/** Sampling interval controls how much real motion is retained in each visible tail. */
+export function getFireworkTrailSampleInterval(pattern: FireworkPattern): number {
+  if (pattern === 'willow' || pattern === 'brocade' || pattern === 'horsetail') return 0.055
+  if (pattern === 'crackle') return 0.025
+  return 0.035
 }
