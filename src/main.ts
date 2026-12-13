@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
+import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor } from './firework-visuals'
@@ -527,8 +527,7 @@ function animate() {
     for (let i = rockets.length - 1; i >= 0; i--) {
       const rocket = rockets[i]
       rocket.age += dt
-      rocket.velocity.y -= 5.2 * dt
-      rocket.position.addScaledVector(rocket.velocity, dt)
+      const reachedApogee = stepRocket(rocket.position, rocket.velocity, dt)
       rocket.trail.shift(); rocket.trail.push(rocket.position.clone())
       rocket.group.position.copy(rocket.position)
       const trail = rocket.group.children[1] as THREE.Line
@@ -538,7 +537,7 @@ function animate() {
         attr.setXYZ(j, point.x, point.y, point.z)
       }
       attr.needsUpdate = true
-      if (rocket.velocity.y <= 0 || rocket.age > 4) {
+      if (reachedApogee || rocket.age > 4) {
         const burstPosition = rocket.position.clone()
         rocket.group.traverse(object => {
           if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
