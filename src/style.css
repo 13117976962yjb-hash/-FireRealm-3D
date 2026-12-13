@@ -19,3 +19,9 @@ select option{background:#111a2d;color:#e8edf9}
 .sound-toggle{border:1px solid #ffffff20;border-radius:8px;background:#ffffff08;color:#a9e7ca;padding:7px 10px;font-size:10px;white-space:nowrap}
 .sound-toggle[aria-pressed="false"]{color:#8490a9;border-color:#ffffff12}
 @media(max-width:680px){.top-actions{gap:8px}.sound-toggle{padding:7px 8px;font-size:9px}}
+
+
+.draw-canvas{position:absolute;inset:0;z-index:4;width:100%;height:100%;pointer-events:none;touch-action:none}
+.draw-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.draw-actions .show-launch{margin-top:10px}
+.stage:has(.draw-canvas[style*="pointer-events: auto"]){cursor:crosshair}
