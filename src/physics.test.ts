@@ -87,3 +87,33 @@ describe('火箭弹道高度计算', () => {
     expect(getRocketLaunchSpeed(-14, 1000)).toBeCloseTo(Math.sqrt(2 * 5.2 * 42))
   })
 })
+
+
+describe('火箭升空与顶点判定', () => {
+  it('火箭在到达顶点前持续上升，顶点后才触发绽放', async () => {
+    const { stepRocket } = await import('./physics')
+    const position = new Vector3(0, -14, 0)
+    const velocity = new Vector3(0, getRocketLaunchSpeed(-14, 8), 0)
+    let reachedApex = false
+    let steps = 0
+    while (!reachedApex && steps < 1000) {
+      reachedApex = stepRocket(position, velocity, 1 / 120)
+      steps++
+      if (!reachedApex) expect(velocity.y).toBeGreaterThan(0)
+    }
+    expect(reachedApex).toBe(true)
+    expect(position.y).toBeGreaterThan(7.9)
+    expect(position.y).toBeLessThan(8.1)
+    expect(velocity.y).toBeLessThanOrEqual(0)
+  })
+
+  it('无效或零时间不会提前触发火箭绽放', async () => {
+    const { stepRocket } = await import('./physics')
+    const position = new Vector3(0, -14, 0)
+    const velocity = new Vector3(0, 20, 0)
+    expect(stepRocket(position, velocity, 0)).toBe(false)
+    expect(stepRocket(position, velocity, Number.NaN)).toBe(false)
+    expect(position.y).toBe(-14)
+    expect(velocity.y).toBe(20)
+  })
+})
