@@ -366,3 +366,72 @@ export function createDrawingStamp(type: DrawingStamp, center: DrawingPoint, siz
   if (closed.length > 1) closed[closed.length - 1] = [closed[0][0], closed[0][1]]
   return [closed]
 }
+
+
+/** Fills the smallest closed contour containing a tap with independent scanline
+ * strokes. The generated geometry is shared by the editor preview and the
+ * existing custom-firework particle sampler, so filled regions survive launch. */
+export function fillClosedDrawingAtPoint(
+  strokes: DrawingStroke[],
+  point: DrawingPoint,
+  spacing = 0.035,
+  maxLines = 240,
+): DrawingStroke[] {
+  if (!point.every(Number.isFinite) || !Number.isFinite(spacing) || !Number.isFinite(maxLines)) return []
+  const step = Math.max(0.008, Math.min(0.15, spacing))
+  const lineLimit = Math.max(1, Math.min(600, Math.floor(maxLines)))
+  const pointOnSegment = (p: DrawingPoint, a: DrawingPoint, b: DrawingPoint) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    const length2 = dx * dx + dy * dy
+    const t = length2 > 1e-12 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2)) : 0
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)) <= 0.012
+  }
+  const candidates = strokes.map(stroke => {
+    const clean = stroke.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
+    if (clean.length < 4 || Math.hypot(clean[0][0] - clean[clean.length - 1][0], clean[0][1] - clean[clean.length - 1][1]) > 0.06) return null
+    const polygon = clean.slice(0, -1)
+    if (polygon.length < 3) return null
+    let area2 = 0
+    for (let i = 0; i < polygon.length; i++) {
+      const a = polygon[i], b = polygon[(i + 1) % polygon.length]
+      area2 += a[0] * b[1] - b[0] * a[1]
+    }
+    const area = Math.abs(area2) * 0.5
+    if (area < 0.0005) return null
+    let inside = false
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const a = polygon[j], b = polygon[i]
+      if (pointOnSegment(point, a, b)) { inside = true; break }
+      if ((a[1] > point[1]) !== (b[1] > point[1]) &&
+          point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside
+    }
+    if (!inside) return null
+    return { polygon, area }
+  }).filter((item): item is { polygon: DrawingStroke; area: number } => item !== null)
+  if (!candidates.length) return []
+  candidates.sort((a, b) => a.area - b.area)
+  const polygon = candidates[0].polygon
+  const minY = Math.min(...polygon.map(p => p[1]))
+  const maxY = Math.max(...polygon.map(p => p[1]))
+  const height = maxY - minY
+  if (height < 0.008) return []
+  const count = Math.min(lineLimit, Math.max(1, Math.floor(height / step)))
+  const actualStep = height / count
+  const result: DrawingStroke[] = []
+  for (let line = 0; line < count; line++) {
+    const y = minY + actualStep * (line + 0.5)
+    const intersections: number[] = []
+    for (let i = 0; i < polygon.length; i++) {
+      const a = polygon[i], b = polygon[(i + 1) % polygon.length]
+      if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) {
+        intersections.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+      }
+    }
+    intersections.sort((a, b) => a - b)
+    for (let i = 0; i + 1 < intersections.length; i += 2) {
+      const left = intersections[i], right = intersections[i + 1]
+      if (right - left >= 0.012) result.push([[left, y], [right, y]])
+    }
+  }
+  return result
+}

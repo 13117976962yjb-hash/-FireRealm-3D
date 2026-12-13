@@ -238,3 +238,47 @@ describe('图案印章', () => {
     expect(createDrawingStamp('heart',[Number.NaN,0])).toEqual([])
   })
 })
+
+
+describe('fillClosedDrawingAtPoint', () => {
+  it('fills a closed contour with separate scanlines inside its boundary', async () => {
+    const { fillClosedDrawingAtPoint } = await import('./drawing')
+    const square: DrawingStroke = [[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5],[-0.5,-0.5]]
+    const fill = fillClosedDrawingAtPoint([square], [0,0], 0.1)
+    expect(fill.length).toBeGreaterThan(5)
+    expect(fill.every(line => line.length === 2 && line[0][1] === line[1][1])).toBe(true)
+    expect(fill.every(line => line[0][0] >= -0.5 && line[1][0] <= 0.5)).toBe(true)
+  })
+
+  it('rejects open contours and taps outside the shape', async () => {
+    const { fillClosedDrawingAtPoint } = await import('./drawing')
+    const open: DrawingStroke = [[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5]]
+    expect(fillClosedDrawingAtPoint([open], [0,0])).toEqual([])
+    const closed = [...open, [-0.5,-0.5] as [number,number]]
+    expect(fillClosedDrawingAtPoint([closed], [0.8,0.8])).toEqual([])
+  })
+
+  it('chooses the smallest containing contour when shapes are nested', async () => {
+    const { fillClosedDrawingAtPoint } = await import('./drawing')
+    const outer: DrawingStroke = [[-0.8,-0.8],[0.8,-0.8],[0.8,0.8],[-0.8,0.8],[-0.8,-0.8]]
+    const inner: DrawingStroke = [[-0.3,-0.3],[0.3,-0.3],[0.3,0.3],[-0.3,0.3],[-0.3,-0.3]]
+    const fill = fillClosedDrawingAtPoint([outer, inner], [0,0], 0.05)
+    expect(fill.length).toBeGreaterThan(0)
+    expect(fill.every(line => line[0][0] >= -0.3 && line[1][0] <= 0.3)).toBe(true)
+  })
+
+  it('handles concave contours without drawing across empty regions', async () => {
+    const { fillClosedDrawingAtPoint } = await import('./drawing')
+    const concave: DrawingStroke = [[-0.6,-0.6],[0.6,-0.6],[0.6,-0.2],[-0.2,-0.2],[-0.2,0.6],[-0.6,0.6],[-0.6,-0.6]]
+    const fill = fillClosedDrawingAtPoint([concave], [-0.4,0.3], 0.04)
+    expect(fill.length).toBeGreaterThan(0)
+    expect(fill.every(line => !(line[0][0] < -0.2 && line[1][0] > -0.2 && line[0][1] > -0.2))).toBe(true)
+  })
+
+  it('bounds spacing and output work for extreme input', async () => {
+    const { fillClosedDrawingAtPoint } = await import('./drawing')
+    const square: DrawingStroke = [[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5],[-0.5,-0.5]]
+    expect(fillClosedDrawingAtPoint([square], [0,0], 0, 99999).length).toBeLessThanOrEqual(600)
+    expect(fillClosedDrawingAtPoint([square], [Number.NaN,0])).toEqual([])
+  })
+})
