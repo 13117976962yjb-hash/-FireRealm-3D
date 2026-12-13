@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createSeededRandom, hashSeed } from './seeded-random'
-import { createEmptyShowProject, validateShowProject } from './show-project'
+import { createEmptyShowProject, createShowProjectFromPlan, validateShowProject } from './show-project'
 
 describe('确定性随机数', () => {
   it('相同种子产生完全相同的序列', () => {
@@ -64,5 +64,21 @@ describe('版本化演出项目', () => {
     expect(errors).toContain('发射位置或规模必须是有限数值')
     expect(errors).toContain('烟花颜色格式无效')
     expect(errors).toContain('烟花规模超出限制')
+  })
+})
+
+describe('演出计划导出', () => {
+  it('将内置计划转换为可验证的共享项目格式', () => {
+    const project = createShowProjectFromPlan({
+      id: 'sample',
+      name: '测试齐射',
+      duration: 3,
+      cues: [{ at: 0.5, launches: [{ x: -4, z: -10, presetId: 'rocket-peony' }] }],
+    }, '#67d9ff', 'fixed-seed')
+    expect(validateShowProject(project)).toEqual([])
+    expect(project.seed).toBe('fixed-seed')
+    expect(project.cues[0].launches[0]).toMatchObject({
+      x: -4, y: 8, z: -10, presetId: 'rocket-peony', color: '#67d9ff', scale: 1,
+    })
   })
 })
