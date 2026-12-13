@@ -282,3 +282,42 @@ describe('fillClosedDrawingAtPoint', () => {
     expect(fillClosedDrawingAtPoint([square], [Number.NaN,0])).toEqual([])
   })
 })
+
+
+describe('independent stroke selection and transforms', () => {
+  it('selects the nearest stroke and rejects misses', async () => {
+    const { findDrawingStrokeAtPoint } = await import('./drawing')
+    const strokes: DrawingStroke[] = [[[-0.8,0],[ -0.4,0]], [[0.3,0.3],[0.8,0.3]]]
+    expect(findDrawingStrokeAtPoint(strokes, [0.6,0.31])).toBe(1)
+    expect(findDrawingStrokeAtPoint(strokes, [0,0.9])).toBe(-1)
+    expect(findDrawingStrokeAtPoint(strokes, [Number.NaN,0])).toBe(-1)
+  })
+
+  it('moves only the selected stroke and clamps it within the canvas', async () => {
+    const { moveDrawingStroke } = await import('./drawing')
+    const original: DrawingStroke = [[0.7,0.2],[0.9,0.4]]
+    expect(moveDrawingStroke(original, [-0.2,0.1])).toEqual([[0.5,0.30000000000000004],[0.7,0.5]])
+    expect(moveDrawingStroke(original, [0.8,0])).toEqual([[0.7,0.2],[0.9,0.4]])
+    expect(original).toEqual([[0.7,0.2],[0.9,0.4]])
+  })
+
+  it('scales around the stroke center, preserves aspect ratio, and stays in bounds', async () => {
+    const { scaleDrawingStroke } = await import('./drawing')
+    const original: DrawingStroke = [[-0.5,-0.25],[0.5,0.25]]
+    const scaled = scaleDrawingStroke(original, 2)
+    expect(scaled[0][0]).toBe(-1)
+    expect(scaled[1][0]).toBe(1)
+    expect(scaled[0][1]).toBe(-0.5)
+    expect(scaled[1][1]).toBe(0.5)
+    const reduced = scaleDrawingStroke(original, 0.5)
+    expect(reduced).toEqual([[-0.25,-0.125],[0.25,0.125]])
+  })
+
+  it('handles invalid transforms without mutating source data', async () => {
+    const { moveDrawingStroke, scaleDrawingStroke } = await import('./drawing')
+    const stroke: DrawingStroke = [[-0.2,0.1],[0.4,0.6]]
+    expect(moveDrawingStroke(stroke, [Number.NaN,0])).toEqual(stroke)
+    expect(scaleDrawingStroke(stroke, Number.POSITIVE_INFINITY)).toEqual(stroke)
+    expect(stroke).toEqual([[-0.2,0.1],[0.4,0.6]])
+  })
+})

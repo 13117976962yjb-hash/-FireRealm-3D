@@ -435,3 +435,58 @@ export function fillClosedDrawingAtPoint(
   }
   return result
 }
+
+
+/** Finds the closest stroke within a normalized hit radius; returns -1 on a miss. */
+export function findDrawingStrokeAtPoint(strokes: DrawingStroke[], point: DrawingPoint, tolerance = 0.045): number {
+  if (!point.every(Number.isFinite) || !Number.isFinite(tolerance) || tolerance <= 0) return -1
+  const radius = Math.min(0.25, Math.max(0.005, tolerance))
+  let bestIndex = -1
+  let bestDistance = radius
+  const distanceToSegment = (p: DrawingPoint, a: DrawingPoint, b: DrawingPoint) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    const length2 = dx * dx + dy * dy
+    const t = length2 > 1e-12 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2)) : 0
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+  }
+  strokes.forEach((stroke, index) => {
+    if (!stroke.length) return
+    let distance = stroke.length === 1 ? Math.hypot(point[0] - stroke[0][0], point[1] - stroke[0][1]) : Infinity
+    for (let i = 1; i < stroke.length; i++) {
+      distance = Math.min(distance, distanceToSegment(point, stroke[i - 1], stroke[i]))
+      if (distance <= 0.001) break
+    }
+    if (distance <= bestDistance) {
+      bestDistance = distance
+      bestIndex = index
+    }
+  })
+  return bestIndex
+}
+
+/** Moves one stroke while preserving its shape and keeping its bounds on-canvas. */
+export function moveDrawingStroke(stroke: DrawingStroke, delta: DrawingPoint): DrawingStroke {
+  if (!delta.every(Number.isFinite) || !stroke.length || stroke.some(point => !point.every(Number.isFinite))) {
+    return stroke.map(([x, y]) => [x, y])
+  }
+  const minX = Math.min(...stroke.map(p => p[0])), maxX = Math.max(...stroke.map(p => p[0]))
+  const minY = Math.min(...stroke.map(p => p[1])), maxY = Math.max(...stroke.map(p => p[1]))
+  const dx = Math.max(-1 - minX, Math.min(1 - maxX, delta[0]))
+  const dy = Math.max(-1 - minY, Math.min(1 - maxY, delta[1]))
+  return stroke.map(([x, y]) => [x + dx, y + dy])
+}
+
+/** Scales one stroke around its bounding-box center without distorting its proportions. */
+export function scaleDrawingStroke(stroke: DrawingStroke, requestedScale: number): DrawingStroke {
+  if (!Number.isFinite(requestedScale) || !stroke.length || stroke.some(point => !point.every(Number.isFinite))) {
+    return stroke.map(([x, y]) => [x, y])
+  }
+  const minX = Math.min(...stroke.map(p => p[0])), maxX = Math.max(...stroke.map(p => p[0]))
+  const minY = Math.min(...stroke.map(p => p[1])), maxY = Math.max(...stroke.map(p => p[1]))
+  const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5
+  const halfW = (maxX - minX) * 0.5, halfH = (maxY - minY) * 0.5
+  const limitX = halfW > 1e-9 ? 1 / halfW : Infinity
+  const limitY = halfH > 1e-9 ? 1 / halfH : Infinity
+  const scale = Math.min(3, Math.max(0.1, requestedScale), limitX, limitY)
+  return stroke.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale])
+}
