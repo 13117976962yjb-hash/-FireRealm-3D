@@ -82,7 +82,7 @@ root.innerHTML = `
           <div class="image-import">
             <label for="image-file">从图片生成轮廓（PNG / JPG / WebP，最大 10MB）</label>
             <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp" />
-            <div class="image-preview-wrap"><img id="image-source-preview" alt="待提取轮廓的原始图片预览" hidden /><span id="image-preview-empty">选择图片后显示原图预览</span></div>
+            <div class="image-preview-grid"><div><span class="image-preview-title">原图</span><div class="image-preview-wrap"><img id="image-source-preview" alt="待提取轮廓的原始图片预览" hidden /><span id="image-preview-empty">选择图片后显示原图</span></div></div><div><span class="image-preview-title">提取轮廓</span><div class="image-preview-wrap"><canvas id="image-outline-preview" width="256" height="256" aria-label="图片提取轮廓预览"></canvas></div></div></div>
             <label for="image-foreground">图案颜色识别</label>
             <select id="image-foreground" aria-label="选择图片前景颜色">
               <option value="auto" selected>自动判断</option>
@@ -812,6 +812,8 @@ const imageThresholdValue = document.querySelector<HTMLOutputElement>('#image-th
 const imageForeground = document.querySelector<HTMLSelectElement>('#image-foreground')!
 const imageSourcePreview = document.querySelector<HTMLImageElement>('#image-source-preview')!
 const imagePreviewEmpty = document.querySelector<HTMLElement>('#image-preview-empty')!
+const imageOutlinePreview = document.querySelector<HTMLCanvasElement>('#image-outline-preview')!
+const imageOutlineContext = imageOutlinePreview.getContext('2d')!
 let imageObjectUrl: string | null = null
 const imageImportButton = document.querySelector<HTMLButtonElement>('#image-import')!
 const imageStatus = document.querySelector<HTMLElement>('#image-status')!
@@ -821,6 +823,26 @@ function updateImageTrace() {
     threshold: Number(imageThreshold.value), foreground: imageForeground.value as 'auto' | 'dark' | 'light', maxStrokes: 180, maxPoints: 2400,
   })
   imageImportButton.disabled = imagePreviewStrokes.length === 0
+  if (imageOutlineContext) {
+    imageOutlineContext.clearRect(0, 0, imageOutlinePreview.width, imageOutlinePreview.height)
+    imageOutlineContext.fillStyle = '#080d1a'
+    imageOutlineContext.fillRect(0, 0, imageOutlinePreview.width, imageOutlinePreview.height)
+    imageOutlineContext.strokeStyle = '#f3c47f'
+    imageOutlineContext.lineWidth = 1.5
+    imageOutlineContext.lineJoin = 'round'
+    imageOutlineContext.lineCap = 'round'
+    for (const stroke of imagePreviewStrokes) {
+      if (stroke.length < 2) continue
+      imageOutlineContext.beginPath()
+      stroke.forEach(([x, y], index) => {
+        const px = (x + 1) * imageOutlinePreview.width / 2
+        const py = (1 - y) * imageOutlinePreview.height / 2
+        if (index === 0) imageOutlineContext.moveTo(px, py)
+        else imageOutlineContext.lineTo(px, py)
+      })
+      imageOutlineContext.stroke()
+    }
+  }
   imageStatus.textContent = imagePreviewStrokes.length
     ? '已识别 ' + imagePreviewStrokes.length + ' 条轮廓线。点击导入后可继续手绘、撤销或发射。'
     : '没有识别到轮廓，请调整阈值或换一张图片。'
@@ -833,6 +855,7 @@ imageFileInput.addEventListener('change', async () => {
   imageObjectUrl = null
   imageSourcePreview.hidden = true
   imageSourcePreview.removeAttribute('src')
+  if (imageOutlineContext) imageOutlineContext.clearRect(0, 0, imageOutlinePreview.width, imageOutlinePreview.height)
   imagePreviewEmpty.hidden = false
   imageImportButton.disabled = true
   if (!file) return
