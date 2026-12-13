@@ -23,5 +23,6 @@ select option{background:#111a2d;color:#e8edf9}
 
 .draw-canvas{position:absolute;inset:0;z-index:4;width:100%;height:100%;pointer-events:none;touch-action:none}
 .draw-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.draw-actions #draw-undo{grid-column:1 / -1}
 .draw-actions .show-launch{margin-top:10px}
 .stage:has(.draw-canvas[style*="pointer-events: auto"]){cursor:crosshair}
