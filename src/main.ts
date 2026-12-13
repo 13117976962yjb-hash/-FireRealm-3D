@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { extractImageStrokes, resampleStrokes, type DrawingStroke } from './drawing'
@@ -595,7 +595,7 @@ function animate() {
       const p = particles[i]
       p.life -= dt
       p.age += dt
-      stepParticle(p.position, p.velocity, dt)
+      stepParticle(p.position, p.velocity, dt, getFireworkGravityScale(p.pattern))
       p.trailAccumulator += dt
       const trailInterval = getFireworkTrailSampleInterval(p.pattern)
       if (p.trailAccumulator >= trailInterval) {

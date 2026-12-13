@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
   it('首批目录包含 20 种有独立 ID 的预设', () => {
-    expect(FIREWORK_PRESETS).toHaveLength(21)
-    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(21)
+    expect(FIREWORK_PRESETS).toHaveLength(25)
+    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(25)
   })
 
   it('每个预设都有完整且有效的表现参数', () => {
@@ -38,6 +38,14 @@ describe('商业烟花效果预设目录', () => {
     const brocade = getFireworkDirection('brocade', 0, 100, 0.3, 0.8)
     const willow = getFireworkDirection('willow', 0, 100, 0.3, 0.8)
     expect(brocade.direction[1]).toBeGreaterThan(willow.direction[1])
+  })
+
+  it('补齐原版核心花型：冠菊、落叶、蜂群和飞游星各自使用独立动力学类型', () => {
+    expect(getFireworkPreset('kamuro').pattern).toBe('kamuro')
+    expect(getFireworkPreset('falling-leaves').pattern).toBe('falling-leaves')
+    expect(getFireworkPreset('bees').pattern).toBe('bees')
+    expect(getFireworkPreset('darting-stars').pattern).toBe('darting-stars')
+    expect(getFireworkPreset('chrysanthemum').pattern).toBe('chrysanthemum')
   })
 
   it('按 ID 返回对应预设', () => {
@@ -123,6 +131,13 @@ describe('烟花形态方向采样', () => {
     expect(directions[1][2]).toBeCloseTo(1, 5)
     expect(directions[2][0]).toBeCloseTo(-1, 5)
     expect(directions[3][2]).toBeCloseTo(-1, 5)
+  })
+
+  it('冠菊与落叶使用更强下坠，蜂群和飞游星保持更灵活的运动', () => {
+    expect(getFireworkGravityScale('kamuro')).toBeGreaterThan(1)
+    expect(getFireworkGravityScale('falling-leaves')).toBeGreaterThan(getFireworkGravityScale('kamuro'))
+    expect(getFireworkGravityScale('bees')).toBeLessThan(1)
+    expect(getFireworkGravityScale('darting-stars')).toBeLessThan(getFireworkGravityScale('bees'))
   })
 
   it('无效随机输入也会产生有限且归一化的方向', () => {

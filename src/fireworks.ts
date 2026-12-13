@@ -1,5 +1,10 @@
 export type FireworkPattern =
   | 'peony'
+  | 'chrysanthemum'
+  | 'kamuro'
+  | 'falling-leaves'
+  | 'bees'
+  | 'darting-stars'
   | 'ring'
   | 'double'
   | 'willow'
@@ -33,7 +38,7 @@ export type FireworkPreset = {
 
 export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'peony', name: '牡丹', englishName: 'Peony', category: '空中礼花弹', pattern: 'peony', speedScale: 1, lifeScale: 1, trailScale: 1, split: true, description: '均匀球形星点向外扩散，形成饱满花球。' },
-  { id: 'chrysanthemum', name: '菊花', englishName: 'Chrysanthemum', category: '空中礼花弹', pattern: 'comet', speedScale: 0.92, lifeScale: 1.2, trailScale: 1.8, split: false, description: '较长发光尾迹构成细密放射状花瓣。' },
+  { id: 'chrysanthemum', name: '菊花', englishName: 'Chrysanthemum', category: '空中礼花弹', pattern: 'chrysanthemum', speedScale: 0.96, lifeScale: 1.35, trailScale: 1.9, split: false, description: '密集放射星体带着连续金色光尾，形成层次分明的菊瓣。' },
   { id: 'ring', name: '环形', englishName: 'Ring', category: '空中礼花弹', pattern: 'ring', speedScale: 1, lifeScale: 1, trailScale: 0.9, split: false, description: '粒子集中在近似同一平面，形成清晰圆环。' },
   { id: 'double-peony', name: '双层牡丹', englishName: 'Double Peony', category: '空中礼花弹', pattern: 'double', speedScale: 1, lifeScale: 1.1, trailScale: 1, split: false, description: '内外两层不同半径的球形花层。' },
   { id: 'willow', name: '金柳垂枝', englishName: 'Willow', category: '空中礼花弹', pattern: 'willow', speedScale: 0.78, lifeScale: 1.9, trailScale: 2.4, split: false, description: '长寿命金色火星缓慢下垂，形成柳枝轮廓。' },
@@ -52,6 +57,10 @@ export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'rocket-peony', name: '升空牡丹火箭', englishName: 'Rocket Peony', category: '升空发射', pattern: 'peony', speedScale: 1, lifeScale: 1, trailScale: 1.4, split: true, launchMode: 'rocket', description: '从地面拖着尾焰升空，在高点绽放成牡丹花球。' },
   { id: 'rocket-willow', name: '升空金柳', englishName: 'Rocket Willow', category: '升空发射', pattern: 'willow', speedScale: 0.82, lifeScale: 1.9, trailScale: 2.4, split: false, launchMode: 'rocket', description: '火箭升空后绽放，金色长尾缓慢垂落。' },
   { id: 'roman-candle', name: '罗马烛光', englishName: 'Roman Candle', category: '升空发射', pattern: 'comet', speedScale: 1.05, lifeScale: 1.1, trailScale: 1.8, split: false, launchMode: 'roman-candle', description: '从地面连续发射多颗带尾迹的星体，并在空中逐颗开花。' },
+  { id: 'kamuro', name: '冠菊', englishName: 'Kamuro', category: '空中礼花弹', pattern: 'kamuro', speedScale: 0.72, lifeScale: 2.35, trailScale: 2.6, split: false, description: '金色长燃星缓慢向外舒展，再受重力牵引形成厚实下垂的金色帘幕。' },
+  { id: 'falling-leaves', name: '落叶', englishName: 'Falling Leaves', category: '特殊星体效果', pattern: 'falling-leaves', speedScale: 0.58, lifeScale: 2.0, trailScale: 1.45, split: false, description: '星体缓慢翻滚、漂移并逐片飘落，像发光的秋叶。' },
+  { id: 'bees', name: '蜂群', englishName: 'Bees', category: '特殊星体效果', pattern: 'bees', speedScale: 1.28, lifeScale: 0.72, trailScale: 0.65, split: false, description: '明亮小星快速窜动，轨迹短促且方向不规则，形成蜂群般的活跃效果。' },
+  { id: 'darting-stars', name: '飞游星', englishName: 'Darting Stars', category: '特殊星体效果', pattern: 'darting-stars', speedScale: 1.42, lifeScale: 0.68, trailScale: 0.55, split: false, description: '高速星体向不同方向飞窜，短尾、急促、明暗有变化。' },
   { id: 'ground-fountain', name: '地面喷泉', englishName: 'Ground Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 0.62, lifeScale: 0.72, trailScale: 1.8, split: false, launchMode: 'fountain', description: '从地面持续向上喷射扇形火星，不进行空中球形爆炸。' },
 ]
 

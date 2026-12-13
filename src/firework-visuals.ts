@@ -35,6 +35,23 @@ export function getFireworkDirection(
     x = Math.cos(branchAngle)
     y = (safeV - 0.5) * 0.12
     z = Math.sin(branchAngle)
+  } else if (pattern === 'chrysanthemum') {
+    // Chrysanthemum: tight, dense radial spokes with slight speed staggering.
+    speedScale = 0.88 + safeV * 0.28
+  } else if (pattern === 'kamuro') {
+    // Kamuro stars leave the shell on a broad crown before gravity pulls them down.
+    y = y * 0.42 - 0.38
+    speedScale = 0.72 + safeV * 0.18
+  } else if (pattern === 'falling-leaves') {
+    // Slow, broad distribution; gravity and low initial speed create drifting leaves.
+    y = y * 0.3 - 0.72
+    speedScale = 0.42 + safeV * 0.24
+  } else if (pattern === 'bees') {
+    // Compact energetic stars; the renderer adds irregular per-star velocity.
+    speedScale = 1.25 + safeU * 0.48
+  } else if (pattern === 'darting-stars') {
+    // Fast stars with deliberately uneven speed, unlike a uniform peony shell.
+    speedScale = 1.35 + Math.abs(Math.sin(safeIndex * 2.17 + safeU * 6.28)) * 0.62
   } else if (pattern === 'fountain') {
     const angle = (safeU - 0.5) * 1.15
     x = Math.sin(angle)
@@ -105,6 +122,10 @@ export function getFireworkParticleLifetime(
   const r = Number.isFinite(random) ? Math.min(1, Math.max(0, random)) : 0.5
   const scale = Number.isFinite(lifeScale) && lifeScale > 0 ? lifeScale : 1
   if (depth > 0 && pattern === 'crackle') return (0.12 + r * 0.18) * scale
+  if (pattern === 'bees' || pattern === 'darting-stars') return (0.48 + r * 0.5) * scale
+  if (pattern === 'falling-leaves') return (2.1 + r * 1.1) * scale
+  if (pattern === 'kamuro') return (2.8 + r * 1.4) * scale
+  if (pattern === 'chrysanthemum') return (2.2 + r * 0.9) * scale
   if (depth > 0) return (0.75 + r * 0.55) * scale
   return (1.8 + r * 1.25) * scale
 }
@@ -112,7 +133,8 @@ export function getFireworkParticleLifetime(
 /** Sampling interval controls how much real motion is retained in each visible tail. */
 export function getFireworkTrailSampleInterval(pattern: FireworkPattern): number {
   if (pattern === 'willow' || pattern === 'brocade' || pattern === 'horsetail') return 0.055
-  if (pattern === 'crackle') return 0.025
+  if (pattern === 'crackle' || pattern === 'bees' || pattern === 'darting-stars') return 0.025
+  if (pattern === 'kamuro' || pattern === 'falling-leaves') return 0.065
   return 0.035
 }
 
@@ -147,4 +169,13 @@ export function getFireworkTrailIntensity(trailScale: number, segmentIndex: numb
   const index = Number.isFinite(segmentIndex) ? Math.min(count - 1, Math.max(0, Math.floor(segmentIndex))) : 0
   const taper = 1 - index / count
   return taper * 0.34 * scale
+}
+
+/** Per-effect gravity tuning keeps slow drifting leaves distinct from fast darting stars. */
+export function getFireworkGravityScale(pattern: FireworkPattern): number {
+  if (pattern === 'falling-leaves') return 1.55
+  if (pattern === 'kamuro' || pattern === 'willow' || pattern === 'brocade') return 1.18
+  if (pattern === 'bees') return 0.82
+  if (pattern === 'darting-stars') return 0.68
+  return 1
 }
