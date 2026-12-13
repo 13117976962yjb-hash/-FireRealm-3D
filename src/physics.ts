@@ -28,3 +28,13 @@ export function getRocketLaunchSpeed(startY: number, targetY: number, gravity = 
   const height = Math.max(4, Math.min(42, targetY - startY))
   return Math.sqrt(2 * gravity * height)
 }
+
+
+/** Advance a launch rocket under gravity and report when it reaches its apex. */
+export function stepRocket(position: Vector3, velocity: Vector3, deltaSeconds: number): boolean {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return false
+  const dt = Math.min(deltaSeconds, MAX_STEP_SECONDS)
+  velocity.y -= GRAVITY * dt
+  position.addScaledVector(velocity, dt)
+  return velocity.y <= 0
+}
