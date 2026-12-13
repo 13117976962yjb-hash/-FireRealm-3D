@@ -133,7 +133,7 @@ describe('extractImageStrokes', () => {
     }
     const contours = extractImageStrokes(pixels, width, height, { maxPoints: 12 })
     expect(contours).toHaveLength(3)
-    expect(contours.every(contour => contour.length === 4 && contour[0] === contour[3])).toBe(true)
+    expect(contours.every(contour => contour.length === 4 && JSON.stringify(contour[0]) === JSON.stringify(contour[3]))).toBe(true)
   })
 
   it('rejects invalid rasters and respects output limits', () => {
