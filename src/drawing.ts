@@ -68,8 +68,9 @@ export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): 
 
 export type ImageTraceOptions = { threshold?: number; maxRows?: number; maxStrokes?: number; maxPoints?: number }
 
-/** Converts a small RGBA raster into independent horizontal silhouette strokes.
- * Transparent pixels are ignored; opaque pixels are selected by luminance. */
+/** Converts a raster silhouette into closed, ordered boundary paths.
+ * Alpha images use opacity; opaque images use the luminance threshold.
+ * The result is geometric tracing, not semantic/photo recognition. */
 export function extractImageStrokes(
   rgba: Uint8ClampedArray,
   width: number,
@@ -79,43 +80,79 @@ export function extractImageStrokes(
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
       rgba.length < width * height * 4) return []
   const threshold = Math.max(0, Math.min(255, options.threshold ?? 210))
-  const rowStep = Math.max(1, Math.ceil(height / Math.max(1, options.maxRows ?? 128)))
-  const maxStrokes = Math.max(1, options.maxStrokes ?? 180)
-  const maxPoints = Math.max(2, options.maxPoints ?? 2400)
-  const scale = 2 / Math.max(width, height)
-  let hasTransparency = false
-  for (let i = 3; i < width * height * 4; i += 4) {
-    if (rgba[i] < 245) { hasTransparency = true; break }
-  }
-  const strokes: DrawingStroke[] = []
-  let usedPoints = 0
-
-  for (let y = 0; y < height && strokes.length < maxStrokes && usedPoints < maxPoints; y += rowStep) {
-    let runStart = -1
-    for (let x = 0; x <= width; x++) {
-      let selected = false
-      if (x < width) {
-        const index = (y * width + x) * 4
-        const alpha = rgba[index + 3]
-        const luminance = 0.2126 * rgba[index] + 0.7152 * rgba[index + 1] + 0.0722 * rgba[index + 2]
-        selected = alpha > 24 && (hasTransparency || luminance <= threshold)
-      }
-      if (selected && runStart < 0) runStart = x
-      if (!selected && runStart >= 0) {
-        const runEnd = x - 1
-        if (runEnd >= runStart && usedPoints + 2 <= maxPoints) {
-          const midY = (height - 1) / 2 - y
-          const stroke: DrawingStroke = [
-            [(runStart - (width - 1) / 2) * scale, midY * scale],
-            [(runEnd - (width - 1) / 2) * scale, midY * scale],
-          ]
-          strokes.push(stroke)
-          usedPoints += 2
-        }
-        runStart = -1
-        if (strokes.length >= maxStrokes || usedPoints >= maxPoints) break
-      }
+  const maxStrokes = Math.max(1, Math.floor(options.maxStrokes ?? 180))
+  const maxPoints = Math.max(4, Math.floor(options.maxPoints ?? 2400))
+  const hasTransparency = (() => {
+    for (let i = 3; i < width * height * 4; i += 4) if (rgba[i] < 245) return true
+    return false
+  })()
+  const mask = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      const alpha = rgba[i + 3]
+      const luminance = 0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]
+      mask[y * width + x] = alpha > 24 && (hasTransparency || luminance <= threshold) ? 1 : 0
     }
   }
-  return strokes
+
+  type Edge = { ax: number; ay: number; bx: number; by: number; used: boolean }
+  const edges: Edge[] = []
+  const filled = (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height && mask[y * width + x] === 1
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (!filled(x, y)) continue
+    // Clockwise boundary edges around each selected pixel.
+    if (!filled(x, y - 1)) edges.push({ ax: x, ay: y, bx: x + 1, by: y, used: false })
+    if (!filled(x + 1, y)) edges.push({ ax: x + 1, ay: y, bx: x + 1, by: y + 1, used: false })
+    if (!filled(x, y + 1)) edges.push({ ax: x + 1, ay: y + 1, bx: x, by: y + 1, used: false })
+    if (!filled(x - 1, y)) edges.push({ ax: x, ay: y + 1, bx: x, by: y, used: false })
+  }
+  if (!edges.length) return []
+
+  const key = (x: number, y: number) => y * (width + 1) + x
+  const outgoing = new Map<number, number[]>()
+  edges.forEach((edge, index) => {
+    const k = key(edge.ax, edge.ay)
+    const list = outgoing.get(k) ?? []
+    list.push(index)
+    outgoing.set(k, list)
+  })
+  const loops: DrawingPoint[][] = []
+  for (let seed = 0; seed < edges.length && loops.length < maxStrokes; seed++) {
+    if (edges[seed].used) continue
+    const first = edges[seed]
+    const points: DrawingPoint[] = [[first.ax, first.ay]]
+    let current = seed
+    let guard = 0
+    while (guard++ <= edges.length + 1) {
+      const edge = edges[current]
+      if (edge.used) break
+      edge.used = true
+      points.push([edge.bx, edge.by])
+      if (edge.bx === first.ax && edge.by === first.ay) break
+      const candidates = outgoing.get(key(edge.bx, edge.by)) ?? []
+      const next = candidates.find(index => !edges[index].used)
+      if (next === undefined) break
+      current = next
+    }
+    if (points.length >= 4 && points[0][0] === points[points.length - 1][0] &&
+        points[0][1] === points[points.length - 1][1]) loops.push(points)
+  }
+  if (!loops.length) return []
+
+  const total = loops.reduce((sum, loop) => sum + loop.length, 0)
+  const stride = Math.max(1, Math.ceil(total / maxPoints))
+  const scale = 2 / Math.max(width, height)
+  const cx = width / 2
+  const cy = height / 2
+  const result: DrawingStroke[] = []
+  let usedPoints = 0
+  for (const loop of loops) {
+    const sampled = loop.filter((_, index) => index % stride === 0)
+    if (sampled.length < 3 || usedPoints + sampled.length > maxPoints) continue
+    result.push(sampled.map(([x, y]) => [(x - cx) * scale, (cy - y) * scale]))
+    usedPoints += sampled.length
+    if (result.length >= maxStrokes) break
+  }
+  return result
 }
