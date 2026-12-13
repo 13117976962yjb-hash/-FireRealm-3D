@@ -92,6 +92,22 @@ describe('extractImageStrokes', () => {
     expect(extractImageStrokes(pixels, width, height)).toHaveLength(2)
   })
 
+  it('automatically traces light artwork on a dark opaque background', () => {
+    const width = 8, height = 6
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
+    }
+    for (let y = 2; y <= 3; y++) for (let x = 3; x <= 5; x++) {
+      const i = (y * width + x) * 4
+      pixels[i] = 255; pixels[i + 1] = 255; pixels[i + 2] = 255
+    }
+    const contours = extractImageStrokes(pixels, width, height)
+    expect(contours).toHaveLength(1)
+    expect(contours[0].length).toBeGreaterThanOrEqual(4)
+    expect(contours[0][0]).toEqual(contours[0][contours[0].length - 1])
+  })
+
   it('rejects invalid rasters and respects output limits', () => {
     expect(extractImageStrokes(new Uint8ClampedArray(2), 4, 4)).toEqual([])
     const pixels = new Uint8ClampedArray(8 * 8 * 4)
