@@ -4,6 +4,7 @@ export type FireworkPattern =
   | 'double'
   | 'willow'
   | 'brocade'
+  | 'rainbow-cloud'
   | 'palm'
   | 'crossette'
   | 'strobe'
@@ -46,6 +47,7 @@ export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'comet', name: '彗星尾', englishName: 'Comet', category: '特殊星体效果', pattern: 'comet', speedScale: 1.15, lifeScale: 1.1, trailScale: 2.1, split: false, description: '明亮星体带有明显连续尾迹。' },
   { id: 'multi-break', name: '多段开花', englishName: 'Multi-break', category: '多段绽放', pattern: 'multi-break', speedScale: 0.92, lifeScale: 1.25, trailScale: 1.1, split: true, description: '主层绽放后出现延迟的次级星团。' },
   { id: 'golden-brocade', name: '金色锦冠', englishName: 'Brocade Crown', category: '空中礼花弹', pattern: 'brocade', speedScale: 0.72, lifeScale: 2.2, trailScale: 2.6, split: false, description: '金色长尾星缓慢舒展并向下垂落。' },
+  { id: 'rainbow-cloud', name: '七彩祥云', englishName: 'Rainbow Cloud', category: '空中礼花弹', pattern: 'rainbow-cloud', speedScale: 0.78, lifeScale: 1.65, trailScale: 2.15, split: false, description: '多色分层星体以轻微旋卷的云冠结构扩散，形成连续交叠的彩色彗尾云层。' },
   { id: 'dahlia', name: '大丽花', englishName: 'Dahlia', category: '空中礼花弹', pattern: 'peony', speedScale: 1.12, lifeScale: 0.9, trailScale: 0.7, split: false, description: '较大半径、较短尾迹的饱满球状绽放。' },
   { id: 'rocket-peony', name: '升空牡丹火箭', englishName: 'Rocket Peony', category: '升空发射', pattern: 'peony', speedScale: 1, lifeScale: 1, trailScale: 1.4, split: true, launchMode: 'rocket', description: '从地面拖着尾焰升空，在高点绽放成牡丹花球。' },
   { id: 'rocket-willow', name: '升空金柳', englishName: 'Rocket Willow', category: '升空发射', pattern: 'willow', speedScale: 0.82, lifeScale: 1.9, trailScale: 2.4, split: false, launchMode: 'rocket', description: '火箭升空后绽放，金色长尾缓慢垂落。' },
