@@ -83,6 +83,10 @@ export function extractImageStrokes(
   const maxStrokes = Math.max(1, options.maxStrokes ?? 180)
   const maxPoints = Math.max(2, options.maxPoints ?? 2400)
   const scale = 2 / Math.max(width, height)
+  let hasTransparency = false
+  for (let i = 3; i < width * height * 4; i += 4) {
+    if (rgba[i] < 245) { hasTransparency = true; break }
+  }
   const strokes: DrawingStroke[] = []
   let usedPoints = 0
 
@@ -94,7 +98,7 @@ export function extractImageStrokes(
         const index = (y * width + x) * 4
         const alpha = rgba[index + 3]
         const luminance = 0.2126 * rgba[index] + 0.7152 * rgba[index + 1] + 0.0722 * rgba[index + 2]
-        selected = alpha > 24 && (alpha < 245 || luminance <= threshold)
+        selected = alpha > 24 && (hasTransparency || luminance <= threshold)
       }
       if (selected && runStart < 0) runStart = x
       if (!selected && runStart >= 0) {
