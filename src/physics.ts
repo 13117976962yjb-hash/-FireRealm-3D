@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 
-const GRAVITY = 5.2
+export const GRAVITY = 5.2
 const FRAME_DRAG = 0.985
 const MAX_STEP_SECONDS = 0.04
 
@@ -20,4 +20,11 @@ export function stepParticle(position: Vector3, velocity: Vector3, deltaSeconds:
   velocity.y -= GRAVITY * dt
   velocity.multiplyScalar(Math.pow(FRAME_DRAG, dt * 60))
   position.addScaledVector(velocity, dt)
+}
+
+/** Calculate the vertical launch speed needed to reach the requested burst altitude. */
+export function getRocketLaunchSpeed(startY: number, targetY: number, gravity = GRAVITY): number {
+  if (![startY, targetY, gravity].every(Number.isFinite) || gravity <= 0) return 0
+  const height = Math.max(4, Math.min(42, targetY - startY))
+  return Math.sqrt(2 * gravity * height)
 }
