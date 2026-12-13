@@ -65,3 +65,19 @@ export function getFireworkDirection(
     speedScale,
   }
 }
+
+/** Particle density is part of the firework's silhouette, not just a quality setting. */
+export function getFireworkBurstParticleCount(
+  presetId: string,
+  pattern: FireworkPattern,
+  baseCount: number,
+  depth = 0,
+): number {
+  if (!Number.isFinite(baseCount) || baseCount <= 0) return 0
+  const safeBase = Math.floor(baseCount)
+  if (depth > 0) return Math.min(safeBase, Math.max(18, Math.round(safeBase * 0.12)))
+  if (presetId === 'palm') return Math.min(safeBase, Math.max(7, Math.round(safeBase * 0.12)))
+  if (presetId === 'dahlia') return Math.min(safeBase, Math.max(12, Math.round(safeBase * 0.55)))
+  if (pattern === 'comet') return Math.max(1, Math.round(safeBase * 0.62))
+  return safeBase
+}
