@@ -147,4 +147,23 @@ describe('extractImageStrokes', () => {
     expect(limited[0].length).toBeLessThanOrEqual(4)
     expect(limited[0][0]).toEqual(limited[0][limited[0].length - 1])
   })
+  
+  it('allows manually selecting light artwork on a dark background', () => {
+    const width = 5, height = 5
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
+    }
+    for (let y = 1; y <= 3; y++) for (let x = 1; x <= 3; x++) {
+      const i = (y * width + x) * 4
+      pixels[i] = 230; pixels[i + 1] = 230; pixels[i + 2] = 230
+    }
+    const light = extractImageStrokes(pixels, width, height, { threshold: 120, foreground: 'light' })
+    const dark = extractImageStrokes(pixels, width, height, { threshold: 120, foreground: 'dark' })
+    expect(light.length).toBeGreaterThan(0)
+    expect(dark.length).toBeGreaterThan(0)
+    const extent = (strokes: typeof light) => Math.max(...strokes.flat(2).map(Math.abs))
+    expect(extent(light)).toBeLessThan(extent(dark))
+  })
+
 })
