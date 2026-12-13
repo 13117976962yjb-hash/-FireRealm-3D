@@ -33,6 +33,7 @@ export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   comet: 'single',
   'multi-break': 'display',
   'golden-brocade': 'display',
+  'rainbow-cloud': 'display',
   dahlia: 'single',
   'rocket-peony': 'single',
   'rocket-willow': 'display',
