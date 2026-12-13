@@ -32,3 +32,10 @@ select option{background:#111a2d;color:#e8edf9}
 .image-import input[type=file]{display:block;width:100%;max-width:100%;font-size:10px;color:#8794af;margin:8px 0 12px}
 .image-import input[type=range]{margin:8px 0 2px}
 .image-import button:disabled{opacity:.4;cursor:not-allowed}
+
+
+.text-firework{margin-top:12px;padding:12px;border:1px solid #ffffff14;border-radius:9px;background:#ffffff05}
+.text-firework>label{display:block;color:#aeb9d0;font-size:10px;margin-bottom:8px}
+.text-firework input{width:100%;min-height:40px;padding:0 11px;border:1px solid #ffffff20;border-radius:8px;background:#0c1324;color:#f1f4fb;font:inherit;font-size:12px;outline:none}
+.text-firework input:focus{border-color:#eab66f}
+.text-firework input::placeholder{color:#64718c}
