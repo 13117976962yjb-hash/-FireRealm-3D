@@ -79,7 +79,21 @@ root.innerHTML = `
             <button id="text-firework-generate" class="show-launch">生成文字轮廓</button>
             <p class="scene-description" id="text-firework-status">将文字转换为轮廓路径，在夜空中发射。文字识别在本机完成。</p>
           </div>
-          <div class="image-import"><label for="image-file">从图片生成轮廓（PNG / JPG / WebP，最大 10MB）</label><input id="image-file" type="file" accept="image/png,image/jpeg,image/webp" /><div class="label-row"><label for="image-threshold">识别阈值</label><output id="image-threshold-value">210</output></div><input id="image-threshold" type="range" min="20" max="245" value="210" /><button id="image-import" class="show-launch" disabled>导入图片轮廓</button><p class="scene-description" id="image-status">图片只在本机浏览器处理，不会上传服务器。</p></div>
+          <div class="image-import">
+            <label for="image-file">从图片生成轮廓（PNG / JPG / WebP，最大 10MB）</label>
+            <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp" />
+            <div class="image-preview-wrap"><img id="image-source-preview" alt="待提取轮廓的原始图片预览" hidden /><span id="image-preview-empty">选择图片后显示原图预览</span></div>
+            <label for="image-foreground">图案颜色识别</label>
+            <select id="image-foreground" aria-label="选择图片前景颜色">
+              <option value="auto" selected>自动判断</option>
+              <option value="dark">深色图案 / 浅色背景</option>
+              <option value="light">浅色图案 / 深色背景</option>
+            </select>
+            <div class="label-row"><label for="image-threshold">识别阈值</label><output id="image-threshold-value">210</output></div>
+            <input id="image-threshold" type="range" min="20" max="245" value="210" />
+            <button id="image-import" class="show-launch" disabled>导入图片轮廓</button>
+            <p class="scene-description" id="image-status">图片只在本机浏览器处理，不会上传服务器；预览显示原图，轮廓在本机提取。</p>
+          </div>
         </div>
         <div class="control-block">
           <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 20 种可选预设</span></div>
@@ -795,12 +809,16 @@ document.querySelector<HTMLButtonElement>('#text-firework-generate')!.addEventLi
 const imageFileInput = document.querySelector<HTMLInputElement>('#image-file')!
 const imageThreshold = document.querySelector<HTMLInputElement>('#image-threshold')!
 const imageThresholdValue = document.querySelector<HTMLOutputElement>('#image-threshold-value')!
+const imageForeground = document.querySelector<HTMLSelectElement>('#image-foreground')!
+const imageSourcePreview = document.querySelector<HTMLImageElement>('#image-source-preview')!
+const imagePreviewEmpty = document.querySelector<HTMLElement>('#image-preview-empty')!
+let imageObjectUrl: string | null = null
 const imageImportButton = document.querySelector<HTMLButtonElement>('#image-import')!
 const imageStatus = document.querySelector<HTMLElement>('#image-status')!
 function updateImageTrace() {
   if (!loadedImagePixels) return
   imagePreviewStrokes = extractImageStrokes(loadedImagePixels.data, loadedImagePixels.width, loadedImagePixels.height, {
-    threshold: Number(imageThreshold.value), maxStrokes: 180, maxPoints: 2400,
+    threshold: Number(imageThreshold.value), foreground: imageForeground.value as 'auto' | 'dark' | 'light', maxStrokes: 180, maxPoints: 2400,
   })
   imageImportButton.disabled = imagePreviewStrokes.length === 0
   imageStatus.textContent = imagePreviewStrokes.length
@@ -811,6 +829,11 @@ imageFileInput.addEventListener('change', async () => {
   const file = imageFileInput.files?.[0]
   loadedImagePixels = null
   imagePreviewStrokes = []
+  if (imageObjectUrl) URL.revokeObjectURL(imageObjectUrl)
+  imageObjectUrl = null
+  imageSourcePreview.hidden = true
+  imageSourcePreview.removeAttribute('src')
+  imagePreviewEmpty.hidden = false
   imageImportButton.disabled = true
   if (!file) return
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
@@ -822,6 +845,10 @@ imageFileInput.addEventListener('change', async () => {
     return
   }
   try {
+    imageObjectUrl = URL.createObjectURL(file)
+    imageSourcePreview.src = imageObjectUrl
+    imageSourcePreview.hidden = false
+    imagePreviewEmpty.hidden = true
     const bitmap = await createImageBitmap(file)
     const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height))
     const width = Math.max(1, Math.round(bitmap.width * scale))
@@ -840,6 +867,7 @@ imageFileInput.addEventListener('change', async () => {
     imageStatus.textContent = error instanceof Error ? error.message : '图片读取失败，请更换图片。'
   }
 })
+imageForeground.addEventListener('change', updateImageTrace)
 imageThreshold.addEventListener('input', () => {
   imageThresholdValue.textContent = imageThreshold.value
   updateImageTrace()
