@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { getAllowedParticleCount, stepParticle } from './physics'
+import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
@@ -340,7 +340,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }))
   group.add(trail)
   scene.add(group)
-  const velocity = launchVelocity?.clone() ?? new THREE.Vector3((Math.random() - 0.5) * 0.7, 15 + Math.random() * 2, (Math.random() - 0.5) * 0.7)
+  const velocity = launchVelocity?.clone() ?? new THREE.Vector3((Math.random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + Math.random() * 0.04), (Math.random() - 0.5) * 0.7)
   const history = Array.from({ length: 8 }, () => start.clone())
   rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId })
   return true
@@ -415,7 +415,9 @@ function animate() {
       while (showQueue.length && showQueue[0].at <= showElapsed) {
         const item = showQueue.shift()!
         const launch = item.launch
-        const velocity = new THREE.Vector3(launch.vx, 16, launch.vz)
+        const launchTarget = new THREE.Vector3(launch.x, 8, launch.z)
+        const launchStartY = -14
+        const velocity = new THREE.Vector3(launch.vx, getRocketLaunchSpeed(launchStartY, launchTarget.y), launch.vz)
         spawnRocket(new THREE.Vector3(launch.x, 8, launch.z), launch.presetId, velocity)
       }
       if (showQueue.length === 0) showRunning = false
