@@ -45,12 +45,12 @@ export function getFireworkDirection(
   } else if (pattern === 'double') {
     if (safeIndex % 2 === 0) speedScale = 0.62
   } else if (pattern === 'brocade') {
-    // Broad, gently drooping crown: it hangs before gravity carries it down.
-    y = -Math.abs(y) * 0.42
+    // Broad crown: a shallow vertical spread lets gravity create the hanging canopy.
+    y *= 0.42
     speedScale = 0.72
   } else if (pattern === 'willow' || pattern === 'horsetail') {
-    const downwardBias = pattern === 'horsetail' ? 2.4 : 1.3
-    y = -Math.abs(y) * downwardBias
+    if (pattern === 'willow') y = y * 0.55 - 0.25
+    else y = -Math.abs(y) * 2.4
   } else if (pattern === 'palm') {
     // Seven broad comet arms: far fewer, thicker rays than a spherical peony.
     const branchCount = Math.min(7, safeCount)
