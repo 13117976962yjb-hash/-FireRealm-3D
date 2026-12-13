@@ -31,7 +31,7 @@ describe('版本化演出项目', () => {
     const project = createEmptyShowProject()
     project.cues.push({
       at: 1.5,
-      launches: [{ x: 0, y: 12, z: -8, presetId: 'rainbow-cloud', color: '#ff55aa', scale: 1 }],
+      launches: [{ x: 0, y: 12, z: -8, vx: 0, vz: 0, presetId: 'rainbow-cloud', color: '#ff55aa', scale: 1 }],
     })
     expect(validateShowProject(project)).toEqual([])
     project.cues[0].launches[0].presetId = 'unknown-effect'
