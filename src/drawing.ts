@@ -362,5 +362,7 @@ export function createDrawingStamp(type: DrawingStamp, center: DrawingPoint, siz
       points.push([center[0] + Math.cos(a)*r, center[1] + Math.sin(a)*r])
     }
   }
-  return [points.map(([x,y]) => [Math.max(-1,Math.min(1,x)),Math.max(-1,Math.min(1,y))])]
+  const closed = points.map(([x,y]) => [Math.max(-1,Math.min(1,x)),Math.max(-1,Math.min(1,y))] as DrawingPoint)
+  if (closed.length > 1) closed[closed.length - 1] = [closed[0][0], closed[0][1]]
+  return [closed]
 }
