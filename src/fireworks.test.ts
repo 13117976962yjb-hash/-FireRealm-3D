@@ -24,6 +24,12 @@ describe('商业烟花效果预设目录', () => {
     expect(getFireworkPreset('ground-fountain').launchMode).toBe('fountain')
   })
 
+  it('十字分裂预设会触发受控的次级星团', () => {
+    expect(getFireworkPreset('crossette').split).toBe(true)
+    expect(getFireworkPreset('crossette').pattern).toBe('crossette')
+    expect(getFireworkPreset('crossette').description).toContain('不再递归分裂')
+  })
+
   it('按 ID 返回对应预设', () => {
     expect(getFireworkPreset('willow').name).toBe('金柳垂枝')
   })
