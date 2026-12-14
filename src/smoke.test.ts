@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, stepSmokePuff } from './smoke'
+import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff } from './smoke'
 
 describe('烟花烟雾扩散', () => {
   it('生成数量受限且从爆点附近开始', () => {
@@ -61,6 +61,8 @@ describe('烟雾体积层次与着色', () => {
 
   it('烟雾纹理边缘不规则、柔和且结果确定', () => {
     const center = getSmokeTextureAlpha(0.5, 0.5)
+    expect(Math.round(center * SMOKE_TEXTURE_ALPHA_SCALE)).toBeGreaterThan(140)
+    expect(SMOKE_TEXTURE_ALPHA_SCALE).toBeGreaterThanOrEqual(200)
     const edgeA = getSmokeTextureAlpha(0.98, 0.5)
     const edgeB = getSmokeTextureAlpha(0.82, 0.5)
     expect(center).toBeGreaterThan(edgeA)
