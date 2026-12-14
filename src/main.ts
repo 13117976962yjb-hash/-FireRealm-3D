@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
-import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
+import { createSmokePuffs, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
@@ -496,21 +496,27 @@ function disposeParticleGroup(group: THREE.Group) {
 
 function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   const puffs = createSmokePuffs(origin, quality === '省电' ? 8 : quality === '均衡' ? 12 : 16)
-  const positions = new Float32Array(puffs.length * 3)
-  const smokeSizes = new Float32Array(puffs.length)
-  const smokeOpacities = new Float32Array(puffs.length)
-  const smokeColors = new Float32Array(puffs.length * 3)
-  puffs.forEach((puff, index) => {
-    positions[index * 3] = puff.position.x
-    positions[index * 3 + 1] = puff.position.y
-    positions[index * 3 + 2] = puff.position.z
+  const layerCount = 3
+  const vertexCount = puffs.length * layerCount
+  const positions = new Float32Array(vertexCount * 3)
+  const smokeSizes = new Float32Array(vertexCount)
+  const smokeOpacities = new Float32Array(vertexCount)
+  const smokeColors = new Float32Array(vertexCount * 3)
+  puffs.forEach((puff, puffIndex) => {
     const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale)
-    smokeSizes[index] = visual.sizeScale
-    smokeOpacities[index] = visual.opacity
-    const shade = THREE.MathUtils.clamp(0.68 + puff.opacityScale * 0.18 + puff.sizeScale * 0.12, 0.72, 1)
-    smokeColors[index * 3] = shade
-    smokeColors[index * 3 + 1] = shade
-    smokeColors[index * 3 + 2] = shade
+    for (let layer = 0; layer < layerCount; layer++) {
+      const index = puffIndex * layerCount + layer
+      const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer)
+      positions[index * 3] = puff.position.x + layerVisual.offsetX
+      positions[index * 3 + 1] = puff.position.y + layerVisual.offsetY
+      positions[index * 3 + 2] = puff.position.z + layerVisual.offsetZ
+      smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale
+      smokeOpacities[index] = visual.opacity * layerVisual.opacityScale
+      const shade = THREE.MathUtils.clamp(0.68 + puff.opacityScale * 0.18 + puff.sizeScale * 0.12 - layer * 0.055, 0.65, 1)
+      smokeColors[index * 3] = shade
+      smokeColors[index * 3 + 1] = shade
+      smokeColors[index * 3 + 2] = shade
+    }
   })
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -527,7 +533,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     shader.vertexShader = injected.vertexShader
     shader.fragmentShader = injected.fragmentShader
   }
-  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v2'
+  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v3'
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
@@ -886,9 +892,16 @@ function animate() {
         const alive = stepSmokePuff(puff, dt)
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale)
         if (alive) aliveCount++
-        positionAttr.setXYZ(j, puff.position.x, puff.position.y, puff.position.z)
-        sizeAttr.setX(j, visual.sizeScale)
-        opacityAttr.setX(j, visual.opacity)
+        for (let layer = 0; layer < 3; layer++) {
+          const index = j * 3 + layer
+          const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer)
+          positionAttr.setXYZ(index,
+            puff.position.x + layerVisual.offsetX,
+            puff.position.y + layerVisual.offsetY,
+            puff.position.z + layerVisual.offsetZ)
+          sizeAttr.setX(index, visual.sizeScale * layerVisual.sizeScale)
+          opacityAttr.setX(index, visual.opacity * layerVisual.opacityScale)
+        }
       }
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
