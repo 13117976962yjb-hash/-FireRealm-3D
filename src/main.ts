@@ -47,7 +47,7 @@ root.innerHTML = `
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark">焰</span><span><b>焰界</b><small>三维烟花创作引擎</small></span></a>
       <div class="top-actions">
-        <span class="status"><i></i> 本地实时渲染</span><button id="gallery-open" class="sound-toggle" type="button">作品库</button><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
+        <span class="status"><i></i> 本地实时渲染</span><button id="panel-reopen" class="sound-toggle panel-reopen" type="button" hidden>展开控制台</button><button id="gallery-open" class="sound-toggle" type="button">作品库</button><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
         <button id="fullscreen" class="icon-btn" aria-label="全屏">⛶</button>
       </div>
     </header>
@@ -75,8 +75,8 @@ root.innerHTML = `
           <div id="gallery-list" class="gallery-list"></div>
         </section>
       </div>
-      <aside class="panel">
-        <div class="panel-heading"><div><span class="eyebrow">CREATE YOUR NIGHT</span><h1>创造一场<br>属于你的焰火</h1></div><span class="live-dot"></span></div>
+      <aside id="control-panel" class="panel">
+        <div class="panel-heading"><div><span class="eyebrow">CREATE YOUR NIGHT</span><h1>创造一场<br>属于你的焰火</h1></div><div class="panel-heading-actions"><span class="live-dot"></span><button id="panel-collapse" class="panel-collapse" type="button" aria-expanded="true" aria-controls="control-panel">收起</button></div></div>
         <p class="intro">在真实三维空间中发射、观察与编排烟花。转动视角，感受每一束火花的空间轨迹。</p>
         <div class="control-block">
           <div class="label-row"><label>手绘烟花</label><span class="subtle">绘制轮廓并发射</span></div>
@@ -1263,6 +1263,21 @@ document.querySelector('#result-create')!.addEventListener('click', () => {
 })
 document.querySelector('#result-gallery')!.addEventListener('click', () => { void openGallery() })
 document.querySelector('#gallery-open')!.addEventListener('click', () => { void openGallery() })
+const controlPanel = document.querySelector<HTMLElement>('#control-panel')!
+const panelCollapseButton = document.querySelector<HTMLButtonElement>('#panel-collapse')!
+const panelReopenButton = document.querySelector<HTMLButtonElement>('#panel-reopen')!
+function setControlPanelCollapsed(collapsed: boolean) {
+  root.classList.toggle('panel-collapsed', collapsed)
+  panelCollapseButton.setAttribute('aria-expanded', String(!collapsed))
+  panelCollapseButton.textContent = collapsed ? '展开' : '收起'
+  panelReopenButton.hidden = !collapsed
+  controlPanel.setAttribute('aria-hidden', String(collapsed))
+  if ('inert' in controlPanel) controlPanel.inert = collapsed
+  requestAnimationFrame(resize)
+}
+panelCollapseButton.addEventListener('click', () => setControlPanelCollapsed(true))
+panelReopenButton.addEventListener('click', () => setControlPanelCollapsed(false))
+
 document.querySelector('#gallery-close')!.addEventListener('click', () => {
   document.querySelector<HTMLElement>('#gallery-panel')!.hidden = true
 })
