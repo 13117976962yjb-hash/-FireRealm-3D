@@ -1,0 +1,91 @@
+import { spawn } from 'node:child_process'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright'
+
+const port = 4173
+const baseUrl = `http://127.0.0.1:${port}`
+const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: { ...process.env, CI: '1' },
+})
+let serverOutput = ''
+server.stdout.on('data', chunk => { serverOutput += chunk.toString() })
+server.stderr.on('data', chunk => { serverOutput += chunk.toString() })
+
+async function waitForServer() {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(baseUrl)
+      if (response.ok) return
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 250))
+  }
+  throw new Error(`Vite did not become ready.\n${serverOutput}`)
+}
+
+let browser
+try {
+  await waitForServer()
+  browser = await chromium.launch({
+    headless: true,
+    args: [
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
+    ],
+  })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
+  const pageErrors = []
+  const consoleErrors = []
+  page.on('pageerror', error => pageErrors.push(error.message))
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+
+  await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
+  await page.waitForSelector('#stage canvas', { timeout: 15_000 })
+  await page.waitForFunction(() => !document.querySelector('#loading'), { timeout: 15_000 })
+
+  const canvas = page.locator('#stage canvas').first()
+  const dimensions = await canvas.evaluate(element => ({ width: element.width, height: element.height }))
+  if (dimensions.width < 320 || dimensions.height < 240) {
+    throw new Error(`Renderer canvas has invalid dimensions: ${JSON.stringify(dimensions)}`)
+  }
+
+  await page.locator('#launch').click()
+  await page.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+  await page.waitForTimeout(1_500)
+
+  const glState = await canvas.evaluate(element => {
+    const gl = element.getContext('webgl2')
+    if (!gl) return { available: false, contextLost: true, error: -1 }
+    return { available: true, contextLost: gl.isContextLost(), error: gl.getError() }
+  })
+  if (!glState.available || glState.contextLost || glState.error !== 0) {
+    throw new Error(`WebGL runtime check failed: ${JSON.stringify(glState)}`)
+  }
+
+  await mkdir('artifacts', { recursive: true })
+  await page.screenshot({ path: 'artifacts/fire-realm-browser-smoke.png', fullPage: true })
+  await page.locator('#return-create').click()
+  await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+
+  const fatalConsole = consoleErrors.filter(message =>
+    /THREE\.WebGLProgram|Shader Error|GL_INVALID|WebGL.*error|Uncaught/i.test(message),
+  )
+  if (pageErrors.length || fatalConsole.length) {
+    throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\n')}\nconsole: ${fatalConsole.join('\n')}`)
+  }
+
+  console.log(JSON.stringify({ dimensions, glState, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
+} catch (error) {
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  if (browser) await browser.close()
+  server.kill('SIGTERM')
+}
