@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -883,6 +883,11 @@ function animate() {
       p.life -= dt
       p.age += dt
       stepParticle(p.position, p.velocity, dt, p.custom ? 0.08 : getFireworkGravityScale(p.pattern))
+      if (!p.custom) {
+        const [lateralX, lateralZ] = getFireworkLateralAcceleration(p.pattern, p.age, p.index)
+        p.velocity.x += lateralX * dt
+        p.velocity.z += lateralZ * dt
+      }
       p.trailAccumulator += dt
       const trailInterval = getFireworkTrailSampleInterval(p.pattern)
       if (p.trailAccumulator >= trailInterval) {
@@ -901,6 +906,7 @@ function animate() {
       let fade = Math.pow(THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1), 1.35)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
+      fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)
       const displayColor = p.displayColor.copy(p.color)
       if (p.pattern === 'color-change') {
         const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
