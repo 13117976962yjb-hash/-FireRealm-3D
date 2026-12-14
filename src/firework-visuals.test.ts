@@ -77,3 +77,20 @@ describe('camera-facing firework ribbon width', () => {
     expect(getFireworkTrailWidth('peony', 0, 1, 99)).toBeLessThanOrEqual(0.22)
   })
 })
+
+
+describe('stable firework ribbon orientation', () => {
+  it('keeps the ribbon perpendicular when the camera direction is parallel to motion', async () => {
+    const { getFireworkTrailSide } = await import('./firework-visuals')
+    const side = getFireworkTrailSide([1, 0, 0], [1, 0, 0])
+    expect(Math.hypot(...side)).toBeCloseTo(1)
+    expect(side[0]).toBeCloseTo(0)
+  })
+  it('returns finite perpendicular orientation for vertical and invalid inputs', async () => {
+    const { getFireworkTrailSide } = await import('./firework-visuals')
+    const side = getFireworkTrailSide([0, 1, 0], [0, 1, 0])
+    expect(side.every(Number.isFinite)).toBe(true)
+    expect(Math.hypot(...side)).toBeCloseTo(1)
+    expect(getFireworkTrailSide([Number.NaN, 0, 0], [0, 0, 0])).toEqual([1, 0, 0])
+  })
+})
