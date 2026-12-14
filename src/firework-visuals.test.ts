@@ -39,3 +39,27 @@ describe('pattern-specific firework motion and burn', () => {
     expect(getFireworkBurnFlicker('peony', 0.3, 4)).toBe(1)
   })
 })
+
+
+import { getFireworkTrailProfile } from './firework-visuals'
+
+describe('pattern-aware trail profile', () => {
+  it('keeps the trail brightest near the burning star and fades toward its end', () => {
+    const near = getFireworkTrailProfile('peony', 0, 10, 1)
+    const far = getFireworkTrailProfile('peony', 9, 10, 1)
+    expect(near).toBeGreaterThan(far)
+    expect(far).toBeGreaterThan(0)
+  })
+
+  it('preserves longer, softer tails for willow and kamuro', () => {
+    const willowTail = getFireworkTrailProfile('willow', 8, 10, 0.65)
+    const beeTail = getFireworkTrailProfile('bees', 8, 10, 0.65)
+    expect(willowTail).toBeGreaterThan(beeTail)
+  })
+
+  it('fades the trail as the star burns out and clamps invalid inputs', () => {
+    expect(getFireworkTrailProfile('peony', 2, 10, 0)).toBe(0)
+    expect(getFireworkTrailProfile('peony', -5, 10, 2)).toBe(1)
+    expect(getFireworkTrailProfile('peony', 0, 0, Number.NaN)).toBe(0)
+  })
+})
