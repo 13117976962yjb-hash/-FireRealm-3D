@@ -66,6 +66,24 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   }
 }
 
+
+/** Irregular, multi-scale smoke mask; avoids the obvious circular sprite edge. */
+export function getSmokeTextureAlpha(u: number, v: number): number {
+  if (!Number.isFinite(u) || !Number.isFinite(v)) return 0
+  const x = (u - 0.5) * 2
+  const y = (v - 0.5) * 2
+  const radius = Math.sqrt(x * x + y * y)
+  const broad = Math.sin(x * 3.1 + Math.cos(y * 2.2)) * 0.10
+    + Math.cos(y * 3.7 - x * 1.8) * 0.075
+  const fine = Math.sin(x * 9.4 + y * 5.7) * Math.cos(y * 8.1 - x * 4.3) * 0.045
+  const boundary = 0.82 + broad + fine
+  const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.24))
+  const softEdge = edge * edge * (3 - 2 * edge)
+  const wisps = 0.58 + 0.42 * (0.5 + 0.5 * Math.sin(x * 7.2 + Math.sin(y * 5.1)) * Math.cos(y * 6.4 - x * 2.7))
+  const centerFade = 0.78 + 0.22 * Math.min(1, radius * 1.7)
+  return Math.max(0, Math.min(1, softEdge * wisps * centerFade))
+}
+
 /** Add per-puff point size and alpha attributes to Three.js PointsMaterial shaders. */
 export function injectSmokeAttributes(vertexShader: string, fragmentShader: string): { vertexShader: string; fragmentShader: string } {
   if (!vertexShader.includes('#include <common>') || !vertexShader.includes('gl_PointSize = size;')) {
