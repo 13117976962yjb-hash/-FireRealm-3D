@@ -580,7 +580,6 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const halo = new THREE.Points(geometry, haloMaterial)
   halo.frustumCulled = false
   halo.renderOrder = -1
-  group.add(halo)
 
   const material = new THREE.PointsMaterial({
     map: sparkTexture,
@@ -611,6 +610,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const trailCloud = new THREE.LineSegments(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   group.add(trailCloud)
+  // 保持 children[0]/children[1] 分别为核心星点和尾迹，供固定步长更新逻辑使用。
+  group.add(halo)
 
   const particleColors: THREE.Color[] = []
   const directions: THREE.Vector3[] = []
