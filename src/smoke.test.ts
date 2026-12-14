@@ -8,6 +8,7 @@ describe('烟花烟雾扩散', () => {
     const puffs = createSmokePuffs(origin, 99, () => 0.5)
     expect(puffs).toHaveLength(16)
     expect(puffs.every(puff => puff.position.distanceTo(origin) < 1)).toBe(true)
+    expect(puffs.every(puff => puff.life >= 3.2 && puff.life <= 4.8)).toBe(true)
   })
 
   it('烟雾缓慢上升并随时间扩散', () => {
