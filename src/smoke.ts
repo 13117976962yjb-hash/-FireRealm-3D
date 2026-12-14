@@ -56,30 +56,33 @@ export type SmokeLayerVisual = {
 }
 
 /** Three overlapping lobes turn each smoke puff into a soft volume instead of one flat sprite. */
-export function getSmokeLayerVisual(age: number, phase: number, layer: number): SmokeLayerVisual {
+export function getSmokeLayerVisual(age: number, phase: number, layer: number, out: SmokeLayerVisual = { offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.72 }): SmokeLayerVisual {
   const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
   const safePhase = Number.isFinite(phase) ? phase : 0
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
-  if (safeLayer === 0) return { offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.72 }
-  if (safeLayer === 1) return {
-    offsetX: Math.sin(drift) * 0.22,
-    offsetY: 0.16 + safeAge * 0.055,
-    offsetZ: Math.cos(drift * 0.83) * 0.22,
-    sizeScale: 1.42,
-    opacityScale: 0.34,
+  if (safeLayer === 0) {
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 1; out.opacityScale = 0.72
+    return out
   }
-  return {
-    offsetX: Math.cos(drift * 0.91 + 1.2) * 0.34,
-    offsetY: -0.10 + safeAge * 0.035,
-    offsetZ: Math.sin(drift * 1.07 + 0.7) * 0.34,
-    sizeScale: 0.88,
-    opacityScale: 0.26,
+  if (safeLayer === 1) {
+    out.offsetX = Math.sin(drift) * 0.22
+    out.offsetY = 0.16 + safeAge * 0.055
+    out.offsetZ = Math.cos(drift * 0.83) * 0.22
+    out.sizeScale = 1.42
+    out.opacityScale = 0.34
+    return out
   }
+  out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.34
+  out.offsetY = -0.10 + safeAge * 0.035
+  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.34
+  out.sizeScale = 0.88
+  out.opacityScale = 0.26
+  return out
 }
 
 /** Expanding, independently fading smoke lobes; values are normalized for GPU attributes. */
-export function getSmokePuffVisual(age: number, life: number, baseSize: number, opacityScale = 1): SmokePuffVisual {
+export function getSmokePuffVisual(age: number, life: number, baseSize: number, opacityScale = 1, out: SmokePuffVisual = { sizeScale: 1, opacity: 0 }): SmokePuffVisual {
   const safeLife = Number.isFinite(life) && life > 0 ? life : 1
   const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
   const size = Number.isFinite(baseSize) ? Math.min(2, Math.max(0.4, baseSize)) : 1
@@ -89,10 +92,9 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const safeOpacityScale = Number.isFinite(opacityScale) ? Math.min(1.2, Math.max(0, opacityScale)) : 1
   const envelope = fadeIn * fadeOut
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
-  return {
-    sizeScale: size * (1 + 1.45 * progress),
-    opacity: Math.min(0.78, 0.62 * safeOpacityScale * envelope * burstIllumination),
-  }
+  out.sizeScale = size * (1 + 1.45 * progress)
+  out.opacity = Math.min(0.78, 0.62 * safeOpacityScale * envelope * burstIllumination)
+  return out
 }
 
 /** Canvas alpha byte scale: keep smoke visible after material and per-puff alpha multiplication. */
