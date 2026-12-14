@@ -52,8 +52,8 @@ describe('烟雾体积层次与着色', () => {
 
   it('为烟雾顶点注入独立尺寸和片元透明度', () => {
     const result = injectSmokeAttributes(
-      '#include <common>\\ngl_PointSize = size;',
-      '#include <common>\\n#include <color_fragment>',
+      '#include <common>\ngl_PointSize = size;',
+      '#include <common>\n#include <color_fragment>',
     )
     expect(result.vertexShader).toContain('attribute float aSmokeSize;')
     expect(result.vertexShader).toContain('gl_PointSize = size * aSmokeSize;')
