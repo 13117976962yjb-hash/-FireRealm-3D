@@ -189,3 +189,38 @@ export function injectSparkSizeAttribute(vertexShader: string): string {
     .replace('#include <common>', '#include <common>\nattribute float aSparkSize;')
     .replace('gl_PointSize = size;', 'gl_PointSize = size * aSparkSize;')
 }
+
+
+/** Pattern-specific lateral acceleration adds organic drift without random frame noise. */
+export function getFireworkLateralAcceleration(
+  pattern: FireworkPattern,
+  age: number,
+  index: number,
+): [number, number] {
+  const t = Number.isFinite(age) ? Math.max(0, age) : 0
+  const i = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0
+  const phase = i * 2.399
+  if (pattern === 'falling-leaves') {
+    return [Math.sin(t * 3.1 + phase) * 0.72, Math.cos(t * 2.4 + phase) * 0.28]
+  }
+  if (pattern === 'bees') {
+    return [Math.sin(t * 17 + phase) * 1.9, Math.cos(t * 13 + phase * 1.7) * 1.4]
+  }
+  if (pattern === 'darting-stars') {
+    return [Math.sin(t * 10 + phase) * 1.15, Math.cos(t * 8.5 + phase * 1.3) * 0.9]
+  }
+  return [0, 0]
+}
+
+/** A subtle irregular burn is distinct from the stronger dedicated strobe pattern. */
+export function getFireworkBurnFlicker(pattern: FireworkPattern, age: number, index: number): number {
+  const t = Number.isFinite(age) ? Math.max(0, age) : 0
+  const i = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0
+  if (pattern === 'bees' || pattern === 'darting-stars') {
+    return 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * 23 + i * 1.91))
+  }
+  if (pattern === 'willow' || pattern === 'horsetail' || pattern === 'kamuro') {
+    return 0.88 + 0.12 * (0.5 + 0.5 * Math.sin(t * 8 + i * 0.73))
+  }
+  return 1
+}
