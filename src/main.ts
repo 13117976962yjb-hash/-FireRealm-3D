@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
-import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, stepSmokePuff, type SmokePuff } from './smoke'
+import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
