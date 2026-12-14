@@ -221,6 +221,12 @@ function exitViewingMode() {
   viewingMode = false
   waterSurface.visible = false
   floor.visible = true
+  for (const reflection of waterReflections) {
+    scene.remove(reflection.object)
+    reflection.object.geometry.dispose()
+    ;(reflection.object.material as THREE.Material).dispose()
+  }
+  waterReflections.length = 0
   document.documentElement.classList.remove('firework-viewing')
   document.querySelector<HTMLElement>('#stage-hint')!.textContent = '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
   resize()
@@ -278,6 +284,7 @@ const waterUniforms = {
   uPulseAge: { value: 99 },
   uPulsePosition: { value: new THREE.Vector2(0, 0) },
   uPulseColor: { value: new THREE.Color('#ffbd65') },
+  uFlashStrength: { value: 0 },
 }
 const waterMaterial = new THREE.ShaderMaterial({
   uniforms: waterUniforms,
@@ -296,6 +303,7 @@ const waterMaterial = new THREE.ShaderMaterial({
     uniform float uPulseAge;
     uniform vec2 uPulsePosition;
     uniform vec3 uPulseColor;
+    uniform float uFlashStrength;
     varying vec2 vUv;
     varying vec3 vWorldPosition;
     void main() {
@@ -313,6 +321,8 @@ const waterMaterial = new THREE.ShaderMaterial({
       vec3 color = mix(deep, blue, horizonFade * (0.35 + 0.18 * broadWave));
       color += vec3(0.20, 0.31, 0.39) * shimmer * horizonFade * 0.16;
       color += uPulseColor * reflection;
+      // 爆炸瞬间的宽幅柔光会短暂铺在水面，随后比波纹更快消退。
+      color += mix(vec3(0.20, 0.29, 0.39), uPulseColor, 0.42) * uFlashStrength * horizonFade * 0.13;
       gl_FragColor = vec4(color, 0.96);
     }
   `,
@@ -897,6 +907,7 @@ function animate() {
     }
   }
   waterUniforms.uPulseAge.value = waterPulseAge
+  waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   renderer.render(scene, camera)
   fpsFrames++
   const now = performance.now()
