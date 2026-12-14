@@ -35,6 +35,18 @@ describe('gallery work validation', () => {
     expect(validateGalleryWork({ ...validWork, power: 9 })).toBe(false)
   })
 
+  it('rejects oversized or out-of-bounds drawing data', () => {
+    expect(validateGalleryWork({ ...validWork, title: 'x'.repeat(41) })).toBe(false)
+    expect(validateGalleryWork({ ...validWork, strokes: [[[1.2, 0], [0, 1]]] })).toBe(false)
+    expect(validateGalleryWork({ ...validWork, strokes: Array.from({ length: 501 }, () => [[0, 0], [1, 1]]) })).toBe(false)
+  })
+
+  it('accepts supported image data URLs and rejects non-image or malformed data', () => {
+    expect(validateGalleryWork({ ...validWork, thumbnail: 'data:image/webp;base64,AA==' })).toBe(true)
+    expect(validateGalleryWork({ ...validWork, thumbnail: 'data:text/html;base64,AA==' })).toBe(false)
+    expect(validateGalleryWork({ ...validWork, thumbnail: 'data:image/jpeg;base64,***' })).toBe(false)
+  })
+
   it('deep-clones strokes so later edits cannot mutate a saved snapshot', () => {
     const copy = cloneGalleryStrokes(validWork.strokes)
     copy[0][0][0] = 0.5
