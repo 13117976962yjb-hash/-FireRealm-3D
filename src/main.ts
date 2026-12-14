@@ -486,7 +486,7 @@ function disposeParticleGroup(group: THREE.Group) {
   const disposedMaterials = new Set<THREE.Material>()
   const disposedTextures = new Set<THREE.Texture>()
   group.traverse(object => {
-    if (object instanceof THREE.Points || object instanceof THREE.LineSegments) {
+    if (object instanceof THREE.Points || object instanceof THREE.LineSegments || object instanceof THREE.Mesh) {
       if (!disposedGeometries.has(object.geometry)) {
         disposedGeometries.add(object.geometry)
         object.geometry.dispose()
