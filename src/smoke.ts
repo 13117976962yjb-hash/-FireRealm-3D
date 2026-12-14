@@ -45,7 +45,6 @@ export function stepSmokePuff(puff: SmokePuff, deltaSeconds: number): boolean {
   return puff.age < puff.life
 }
 
-
 export type SmokePuffVisual = { sizeScale: number; opacity: number }
 
 /** Expanding, independently fading smoke lobes; values are normalized for GPU attributes. */
@@ -58,7 +57,6 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const fadeOut = Math.min(1, Math.max(0, (1 - progress) / 0.42))
   const safeOpacityScale = Number.isFinite(opacityScale) ? Math.min(1.2, Math.max(0, opacityScale)) : 1
   const envelope = fadeIn * fadeOut
-  // 爆炸后的短暂环境光会照亮新生烟团，随后迅速回落到自然烟雾亮度。
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
   return {
     sizeScale: size * (1 + 1.45 * progress),
@@ -66,22 +64,60 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   }
 }
 
+/** Stable lattice hash used to build deterministic, non-repeating smoke noise. */
+function hashNoise2D(x: number, y: number): number {
+  const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123
+  return value - Math.floor(value)
+}
 
-/** Irregular, multi-scale smoke mask; avoids the obvious circular sprite edge. */
+function smoothNoise(value: number): number {
+  return value * value * (3 - 2 * value)
+}
+
+/** Bilinearly interpolated value noise in the normalized 0..1 range. */
+function valueNoise2D(x: number, y: number): number {
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const tx = smoothNoise(x - x0)
+  const ty = smoothNoise(y - y0)
+  const a = hashNoise2D(x0, y0)
+  const b = hashNoise2D(x0 + 1, y0)
+  const c = hashNoise2D(x0, y0 + 1)
+  const d = hashNoise2D(x0 + 1, y0 + 1)
+  const top = a + (b - a) * tx
+  const bottom = c + (d - c) * tx
+  return top + (bottom - top) * ty
+}
+
+/** Fractal Brownian motion: broad cloud masses plus smaller wisps. */
+function smokeFbm(x: number, y: number): number {
+  let frequency = 1
+  let amplitude = 0.5
+  let total = 0
+  let weight = 0
+  for (let octave = 0; octave < 4; octave++) {
+    total += valueNoise2D(x * frequency + 13.7, y * frequency - 8.3) * amplitude
+    weight += amplitude
+    frequency *= 2.03
+    amplitude *= 0.5
+  }
+  return weight > 0 ? total / weight : 0.5
+}
+
+/** Natural multi-scale smoke mask with soft, irregular edges and inner wisps. */
 export function getSmokeTextureAlpha(u: number, v: number): number {
   if (!Number.isFinite(u) || !Number.isFinite(v)) return 0
   const x = (u - 0.5) * 2
   const y = (v - 0.5) * 2
   const radius = Math.sqrt(x * x + y * y)
-  const broad = Math.sin(x * 3.1 + Math.cos(y * 2.2)) * 0.10
-    + Math.cos(y * 3.7 - x * 1.8) * 0.075
-  const fine = Math.sin(x * 9.4 + y * 5.7) * Math.cos(y * 8.1 - x * 4.3) * 0.045
-  const boundary = 0.82 + broad + fine
-  const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.24))
+  const broadNoise = smokeFbm(u * 3.4, v * 3.4)
+  const fineNoise = smokeFbm(u * 10.7 + 4.1, v * 10.7 - 2.6)
+  const boundary = 0.70 + (broadNoise - 0.5) * 0.30 + (fineNoise - 0.5) * 0.10
+  const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.27))
   const softEdge = edge * edge * (3 - 2 * edge)
-  const wisps = 0.58 + 0.42 * (0.5 + 0.5 * Math.sin(x * 7.2 + Math.sin(y * 5.1)) * Math.cos(y * 6.4 - x * 2.7))
-  const centerFade = 0.78 + 0.22 * Math.min(1, radius * 1.7)
-  return Math.max(0, Math.min(1, softEdge * wisps * centerFade))
+  const density = 0.52 + broadNoise * 0.30 + fineNoise * 0.18
+  const centerFade = 0.82 + 0.18 * Math.min(1, radius * 1.5)
+  return Math.max(0, Math.min(1, softEdge * density * centerFade))
 }
 
 /** Add per-puff point size and alpha attributes to Three.js PointsMaterial shaders. */
