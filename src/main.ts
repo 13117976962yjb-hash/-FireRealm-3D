@@ -9,8 +9,10 @@ import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes,
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
+import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 
 type Quality = '省电' | '均衡' | '极致'
+type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
@@ -45,7 +47,7 @@ root.innerHTML = `
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark">焰</span><span><b>焰界</b><small>三维烟花创作引擎</small></span></a>
       <div class="top-actions">
-        <span class="status"><i></i> 本地实时渲染</span><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
+        <span class="status"><i></i> 本地实时渲染</span><button id="gallery-open" class="sound-toggle" type="button">作品库</button><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
         <button id="fullscreen" class="icon-btn" aria-label="全屏">⛶</button>
       </div>
     </header>
@@ -60,6 +62,18 @@ root.innerHTML = `
         </div>
         
         <div class="loading" id="loading">正在点亮三维夜空…</div>
+        <section id="firework-result" class="overlay-panel result-panel" hidden aria-live="polite">
+          <div class="overlay-eyebrow">FIREWORK COMPLETE</div><h2>这一刻，已为你留存</h2>
+          <img id="result-preview" alt="本场烟花作品截图" />
+          <label for="result-title">作品名称</label><input id="result-title" maxlength="40" value="我的烟花作品" />
+          <p id="result-status" class="overlay-status">演出已结束。保存后可在作品库查看并重播。</p>
+          <div class="overlay-actions"><button id="result-save" class="overlay-primary" type="button">保存到作品库</button><button id="result-replay" type="button">重新发射</button><button id="result-gallery" type="button">打开作品库</button><button id="result-create" type="button">继续创作</button></div>
+        </section>
+        <section id="gallery-panel" class="overlay-panel gallery-panel" hidden aria-label="作品库">
+          <div class="gallery-heading"><div><div class="overlay-eyebrow">MY FIREWORKS</div><h2>作品库</h2></div><button id="gallery-close" type="button">关闭</button></div>
+          <p id="gallery-status" class="overlay-status">作品保存在当前浏览器本机，不会上传服务器。</p>
+          <div id="gallery-list" class="gallery-list"></div>
+        </section>
       </div>
       <aside class="panel">
         <div class="panel-heading"><div><span class="eyebrow">CREATE YOUR NIGHT</span><h1>创造一场<br>属于你的焰火</h1></div><span class="live-dot"></span></div>
@@ -233,7 +247,7 @@ function exitViewingMode() {
 }
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
 camera.position.set(0, 8, 34)
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8))
 renderer.setSize(stage.clientWidth, stage.clientHeight)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -348,6 +362,10 @@ const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
 const fountainEmitters: FountainEmitter[] = []
 const showQueue: ScheduledShowLaunch[] = []
+let fireworkSession: FireworkSession | null = null
+let sessionCapturePending = false
+let sessionThumbnail = ''
+let sessionFinished = false
 let showElapsed = 0
 let showRunning = false
 const MAX_ACTIVE_ROCKETS = 12
@@ -401,6 +419,7 @@ function launchCustomDrawing() {
       if (textStatus) textStatus.textContent = status.textContent
       return false
     }
+    beginFireworkSession('custom', shape)
     enterViewingMode()
     // spawnRocket 已克隆图案并交给火箭；发射后清除编辑层，避免旧轮廓
     // 一直覆盖夜空，让用户能直接看到火箭升空与后续爆炸。
@@ -684,6 +703,7 @@ function launchShow() {
   }
   showQueue.sort((a, b) => a.at - b.at)
   showRunning = showQueue.length > 0
+  if (showRunning) beginFireworkSession('show', [], plan.id)
   auto = false
   const autoButton = document.querySelector<HTMLButtonElement>('#auto')
   if (autoButton) { autoButton.textContent = '自动演示：关'; autoButton.classList.remove('active') }
@@ -700,6 +720,7 @@ function launchAt(clientX: number, clientY: number) {
     target.x = THREE.MathUtils.clamp(target.x, -28, 28)
     launchSelected(target)
   } else launchSelected()
+  if (!fireworkSession && hasActiveFireworkObjects()) beginFireworkSession('single')
 }
 
 function resize() {
@@ -909,6 +930,8 @@ function animate() {
   waterUniforms.uPulseAge.value = waterPulseAge
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   renderer.render(scene, camera)
+  if (sessionCapturePending && particles.length > 0) captureFireworkSessionFrame()
+  if (fireworkSession && !sessionFinished && !sessionCapturePending && !hasActiveFireworkObjects()) finishFireworkSession()
   fpsFrames++
   const now = performance.now()
   const sampleDuration = now - fpsLastTime
@@ -935,10 +958,12 @@ document.querySelector('#launch')!.addEventListener('click', () => {
   }
   enterViewingMode()
   launchSelected()
+  if (hasActiveFireworkObjects()) beginFireworkSession('single')
 })
 document.querySelector('#return-create')!.addEventListener('click', event => {
   event.stopPropagation()
   exitViewingMode()
+  resetFireworkSession()
 })
 
 const drawCanvas = document.createElement('canvas')
@@ -959,6 +984,203 @@ function resizeDrawCanvas() {
 function cloneDrawing(strokes: DrawingStroke[]): DrawingStroke[] {
   return strokes.map(stroke => stroke.map(([x, y]) => [x, y] as [number, number]))
 }
+
+function hasActiveFireworkObjects(): boolean {
+  return rockets.length > 0 || particles.length > 0 || smokeClouds.length > 0 ||
+    pendingLaunches.length > 0 || fountainEmitters.length > 0 || showQueue.length > 0 ||
+    showRunning || waterReflections.length > 0
+}
+
+function beginFireworkSession(kind: FireworkSession['kind'], strokes: DrawingStroke[] = [], showPlanId?: string) {
+  if (fireworkSession) return
+  fireworkSession = {
+    kind, strokes: cloneDrawing(strokes), presetId: selectedPresetId,
+    color: selectedColor, power, quality, ...(showPlanId ? { showPlanId } : {}),
+  }
+  sessionCapturePending = true
+  sessionThumbnail = ''
+  sessionFinished = false
+  document.querySelector<HTMLElement>('#firework-result')!.hidden = true
+}
+
+function captureFireworkSessionFrame() {
+  sessionCapturePending = false
+  try {
+    const source = renderer.domElement
+    const width = Math.min(960, source.width)
+    const height = Math.max(1, Math.round(source.height * width / Math.max(1, source.width)))
+    const capture = document.createElement('canvas')
+    capture.width = width
+    capture.height = height
+    const context = capture.getContext('2d')
+    if (!context) throw new Error('无法创建截图画布。')
+    context.drawImage(source, 0, 0, width, height)
+    sessionThumbnail = capture.toDataURL('image/jpeg', 0.82)
+  } catch (error) {
+    console.warn('Firework screenshot capture failed:', error)
+    sessionThumbnail = ''
+  }
+}
+
+function finishFireworkSession() {
+  if (!fireworkSession || sessionFinished) return
+  sessionFinished = true
+  const panel = document.querySelector<HTMLElement>('#firework-result')!
+  const preview = document.querySelector<HTMLImageElement>('#result-preview')!
+  const status = document.querySelector<HTMLElement>('#result-status')!
+  preview.hidden = !sessionThumbnail
+  if (sessionThumbnail) preview.src = sessionThumbnail
+  document.querySelector<HTMLInputElement>('#result-title')!.value =
+    fireworkSession.kind === 'custom' ? '我的手绘烟花' : fireworkSession.kind === 'show' ? '我的组合烟花' : '我的烟花作品'
+  document.querySelector<HTMLButtonElement>('#result-save')!.disabled = !sessionThumbnail
+  status.textContent = sessionThumbnail
+    ? '演出已结束。保存后可在作品库查看，并使用原始图案和参数重新发射。'
+    : '演出已结束，但截图捕获失败；本次作品无法保存。'
+  panel.hidden = false
+}
+
+function resetFireworkSession() {
+  fireworkSession = null
+  sessionCapturePending = false
+  sessionThumbnail = ''
+  sessionFinished = false
+  document.querySelector<HTMLElement>('#firework-result')!.hidden = true
+  document.querySelector<HTMLElement>('#gallery-panel')!.hidden = true
+}
+
+async function saveCurrentFirework() {
+  if (!fireworkSession || !sessionThumbnail) return
+  const status = document.querySelector<HTMLElement>('#result-status')!
+  const button = document.querySelector<HTMLButtonElement>('#result-save')!
+  const title = document.querySelector<HTMLInputElement>('#result-title')!.value.trim() || '未命名烟花'
+  button.disabled = true
+  status.textContent = '正在保存到本机作品库…'
+  const work: GalleryWork = {
+    schemaVersion: 1,
+    id: 'firework-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    kind: fireworkSession.kind,
+    ...(fireworkSession.showPlanId ? { showPlanId: fireworkSession.showPlanId } : {}),
+    title, createdAt: Date.now(), thumbnail: sessionThumbnail,
+    strokes: cloneDrawing(fireworkSession.strokes),
+    presetId: fireworkSession.presetId, color: fireworkSession.color,
+    power: fireworkSession.power, quality: fireworkSession.quality,
+  }
+  try {
+    await saveGalleryWork(work)
+    status.textContent = '已保存到当前浏览器的本机作品库。'
+    button.textContent = '已保存'
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : '保存失败，请稍后重试。'
+    button.disabled = false
+  }
+}
+
+async function openGallery() {
+  const panel = document.querySelector<HTMLElement>('#gallery-panel')!
+  const list = document.querySelector<HTMLElement>('#gallery-list')!
+  const status = document.querySelector<HTMLElement>('#gallery-status')!
+  panel.hidden = false
+  list.replaceChildren()
+  status.textContent = '正在读取本机作品库…'
+  try {
+    const works = await listGalleryWorks()
+    status.textContent = works.length ? '共保存 ' + works.length + ' 件作品。作品仅存放在此浏览器中。' : '作品库还是空的。完成一场烟花演出后，可以在结果页保存作品。'
+    for (const work of works) {
+      const card = document.createElement('article')
+      card.className = 'gallery-card'
+      const image = document.createElement('img')
+      image.src = work.thumbnail
+      image.alt = work.title
+      const details = document.createElement('div')
+      details.className = 'gallery-card-details'
+      const title = document.createElement('strong')
+      title.textContent = work.title
+      const date = document.createElement('small')
+      date.textContent = new Date(work.createdAt).toLocaleString()
+      const actions = document.createElement('div')
+      actions.className = 'gallery-card-actions'
+      const replay = document.createElement('button')
+      replay.type = 'button'
+      replay.textContent = '重新发射'
+      replay.addEventListener('click', () => replayGalleryWork(work))
+      const remove = document.createElement('button')
+      remove.type = 'button'
+      remove.textContent = '删除'
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('确定删除“' + work.title + '”吗？此操作无法撤销。')) return
+        try {
+          await deleteGalleryWork(work.id)
+          await openGallery()
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : '删除失败。'
+        }
+      })
+      actions.append(replay, remove)
+      details.append(title, date, actions)
+      card.append(image, details)
+      list.append(card)
+    }
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : '读取作品库失败。'
+  }
+}
+
+function replayGalleryWork(work: GalleryWork) {
+  resetFireworkSession()
+  selectedColor = work.color
+  selectedPresetId = work.presetId
+  power = work.power
+  quality = work.quality
+  document.querySelector<HTMLSelectElement>('#firework-preset')!.value = work.presetId
+  document.querySelector<HTMLInputElement>('#power')!.value = String(work.power)
+  document.querySelector('#power-value')!.textContent = ['小型', '中等', '大型'][work.power]
+  document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(button => {
+    button.classList.toggle('active', button.dataset.quality === work.quality)
+  })
+  document.querySelectorAll<HTMLButtonElement>('.color').forEach(button => {
+    button.classList.toggle('active', button.dataset.color === work.color)
+  })
+  if (work.kind === 'custom') {
+    drawnStrokes = cloneDrawing(work.strokes)
+    paintDrawnShape()
+    launchCustomDrawing()
+    return
+  }
+  if (work.kind === 'show' && work.showPlanId) {
+    document.querySelector<HTMLSelectElement>('#show-plan')!.value = work.showPlanId
+    enterViewingMode()
+    launchShow()
+    return
+  }
+  enterViewingMode()
+  launchSelected()
+  if (hasActiveFireworkObjects()) beginFireworkSession('single')
+}
+
+document.querySelector('#result-save')!.addEventListener('click', () => { void saveCurrentFirework() })
+document.querySelector('#result-replay')!.addEventListener('click', () => {
+  if (!fireworkSession) return
+  const current = fireworkSession
+  const work: GalleryWork = {
+    schemaVersion: 1, id: 'replay-current', kind: current.kind,
+    ...(current.showPlanId ? { showPlanId: current.showPlanId } : {}),
+    title: '重新发射', createdAt: Date.now(),
+    thumbnail: sessionThumbnail || 'data:image/jpeg;base64,AA==',
+    strokes: cloneDrawing(current.strokes), presetId: current.presetId,
+    color: current.color, power: current.power, quality: current.quality,
+  }
+  replayGalleryWork(work)
+})
+document.querySelector('#result-create')!.addEventListener('click', () => {
+  resetFireworkSession()
+  exitViewingMode()
+})
+document.querySelector('#result-gallery')!.addEventListener('click', () => { void openGallery() })
+document.querySelector('#gallery-open')!.addEventListener('click', () => { void openGallery() })
+document.querySelector('#gallery-close')!.addEventListener('click', () => {
+  document.querySelector<HTMLElement>('#gallery-panel')!.hidden = true
+})
+
 function paintDrawnShape() {
   const rect = stage.getBoundingClientRect()
   drawContext.clearRect(0, 0, rect.width, rect.height)
@@ -1426,7 +1648,7 @@ for (const plan of SHOW_PLANS) {
 showSelect.addEventListener('change', () => {
   showDescription.textContent = getShowPlan(showSelect.value).description
 })
-document.querySelector('#launch-show')!.addEventListener('click', () => { unlockAudio(); launchShow() })
+document.querySelector('#launch-show')!.addEventListener('click', () => { unlockAudio(); enterViewingMode(); launchShow() })
 document.querySelector('#export-show')!.addEventListener('click', () => {
   const plan = getShowPlan(showSelect.value || 'fan')
   const project = createShowProjectFromPlan(plan, selectedColor)
