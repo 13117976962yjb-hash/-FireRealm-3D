@@ -3,7 +3,7 @@ import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, getFireworkTrailSide, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -388,6 +388,11 @@ const groupParticleCounts = new Map<THREE.Group, number>()
 const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
 const TRAIL_POINT_COUNT = 10
 const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
+// Reuse scratch vectors in the 120 Hz trail update; per-segment allocations caused avoidable GC pressure.
+const trailTangentScratch = new THREE.Vector3()
+const trailViewScratch = new THREE.Vector3()
+const trailSideScratch = new THREE.Vector3()
+const TRAIL_VERTEX_TINTS = new Float32Array([0.22, 1, 0.22, 0.22, 1, 1, 1, 0.22, 1, 1, 0.22, 0.22])
 let selectedColor = '#ffbd65'
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
@@ -937,28 +942,41 @@ function animate() {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
-        const valid = Boolean(a && b)
+        const valid = Boolean(a && b) && a!.distanceToSquared(b!) > 1e-10
         const trailFade = valid ? fade * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
         if (valid) {
-          const tangent = new THREE.Vector3().subVectors(a!, b!)
-          const viewDirection = new THREE.Vector3().subVectors(camera.position, a!.clone().add(b!).multiplyScalar(0.5))
-          const sideValues = getFireworkTrailSide([tangent.x, tangent.y, tangent.z], [viewDirection.x, viewDirection.y, viewDirection.z])
-          const side = new THREE.Vector3(...sideValues)
+          // No per-segment Vector3/array allocations: this loop runs for every particle at 120 Hz.
+          trailTangentScratch.subVectors(a!, b!)
+          trailViewScratch.copy(camera.position).sub(a!).sub(b!).multiplyScalar(0.5)
+          trailSideScratch.crossVectors(trailTangentScratch, trailViewScratch)
+          if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.crossVectors(trailTangentScratch, new THREE.Vector3(0, 1, 0))
+          if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.crossVectors(trailTangentScratch, new THREE.Vector3(0, 0, 1))
+          if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.set(1, 0, 0)
+          else trailSideScratch.normalize()
+          const sideX = trailSideScratch.x, sideY = trailSideScratch.y, sideZ = trailSideScratch.z
           const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale)
           const halfWidth = width * 0.5
-          const ax = a!.x + side.x * halfWidth, ay = a!.y + side.y * halfWidth, az = a!.z + side.z * halfWidth
-          const bx = a!.x - side.x * halfWidth, by = a!.y - side.y * halfWidth, bz = a!.z - side.z * halfWidth
-          const cx = b!.x + side.x * halfWidth * 0.58, cy = b!.y + side.y * halfWidth * 0.58, cz = b!.z + side.z * halfWidth * 0.58
-          const dx = b!.x - side.x * halfWidth * 0.58, dy = b!.y - side.y * halfWidth * 0.58, dz = b!.z - side.z * halfWidth * 0.58
+          const ax = a!.x + sideX * halfWidth, ay = a!.y + sideY * halfWidth, az = a!.z + sideZ * halfWidth
+          const bx = a!.x - sideX * halfWidth, by = a!.y - sideY * halfWidth, bz = a!.z - sideZ * halfWidth
+          const cx = b!.x + sideX * halfWidth * 0.58, cy = b!.y + sideY * halfWidth * 0.58, cz = b!.z + sideZ * halfWidth * 0.58
+          const dx = b!.x - sideX * halfWidth * 0.58, dy = b!.y - sideY * halfWidth * 0.58, dz = b!.z - sideZ * halfWidth * 0.58
           const mx = a!.x, my = a!.y, mz = a!.z
           const nx = b!.x, ny = b!.y, nz = b!.z
-          const leftA = [ax, ay, az], centerA = [mx, my, mz], rightA = [bx, by, bz]
-          const leftB = [cx, cy, cz], centerB = [nx, ny, nz], rightB = [dx, dy, dz]
-          const vertices = [leftA, centerA, leftB, leftB, centerA, centerB, centerA, rightA, centerB, centerB, rightA, rightB]
-          const tints = [0.22, 1, 0.22, 0.22, 1, 1, 1, 0.22, 1, 1, 0.22, 0.22]
+          trailPositionAttr.setXYZ(vertex, ax, ay, az)
+          trailPositionAttr.setXYZ(vertex + 1, mx, my, mz)
+          trailPositionAttr.setXYZ(vertex + 2, cx, cy, cz)
+          trailPositionAttr.setXYZ(vertex + 3, cx, cy, cz)
+          trailPositionAttr.setXYZ(vertex + 4, mx, my, mz)
+          trailPositionAttr.setXYZ(vertex + 5, nx, ny, nz)
+          trailPositionAttr.setXYZ(vertex + 6, mx, my, mz)
+          trailPositionAttr.setXYZ(vertex + 7, bx, by, bz)
+          trailPositionAttr.setXYZ(vertex + 8, nx, ny, nz)
+          trailPositionAttr.setXYZ(vertex + 9, nx, ny, nz)
+          trailPositionAttr.setXYZ(vertex + 10, bx, by, bz)
+          trailPositionAttr.setXYZ(vertex + 11, dx, dy, dz)
           for (let k = 0; k < 12; k++) {
-            trailPositionAttr.setXYZ(vertex + k, vertices[k][0], vertices[k][1], vertices[k][2])
-            trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade * tints[k], p.color.g * trailFade * tints[k], p.color.b * trailFade * tints[k])
+            const tint = TRAIL_VERTEX_TINTS[k] * trailFade
+            trailColorAttr.setXYZ(vertex + k, p.color.r * tint, p.color.g * tint, p.color.b * tint)
           }
         } else {
           for (let k = 0; k < 12; k++) {
