@@ -530,12 +530,15 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   }
   const smokeTint = new THREE.Color(0x8993a1).lerp(burstColor, 0.12)
   const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 2.8, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  let smokeShader: THREE.Shader | undefined
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
     shader.vertexShader = injected.vertexShader
     shader.fragmentShader = injected.fragmentShader
+    shader.uniforms.uSmokeTime = { value: simulationElapsed }
+    smokeShader = shader
   }
-  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v3'
+  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v4'
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
@@ -886,6 +889,7 @@ function animate() {
     for (let i = smokeClouds.length - 1; i >= 0; i--) {
       const cloud = smokeClouds[i]
       let aliveCount = 0
+      if (cloud.shader) cloud.shader.uniforms.uSmokeTime.value = simulationElapsed
       const positionAttr = cloud.points.geometry.attributes.position as THREE.BufferAttribute
       const sizeAttr = cloud.points.geometry.attributes.aSmokeSize as THREE.BufferAttribute
       const opacityAttr = cloud.points.geometry.attributes.aSmokeOpacity as THREE.BufferAttribute
