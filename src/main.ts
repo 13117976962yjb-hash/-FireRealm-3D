@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, getFireworkTrailSide, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -961,8 +961,8 @@ function animate() {
         if (valid) {
           const tangent = new THREE.Vector3().subVectors(a!, b!)
           const viewDirection = new THREE.Vector3().subVectors(camera.position, a!.clone().add(b!).multiplyScalar(0.5))
-          const side = tangent.lengthSq() > 1e-8 ? tangent.cross(viewDirection).normalize() : new THREE.Vector3()
-          if (side.lengthSq() < 1e-8) side.set(1, 0, 0)
+          const sideValues = getFireworkTrailSide([tangent.x, tangent.y, tangent.z], [viewDirection.x, viewDirection.y, viewDirection.z])
+          const side = new THREE.Vector3(...sideValues)
           const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale)
           const halfWidth = width * 0.5
           const ax = a!.x + side.x * halfWidth, ay = a!.y + side.y * halfWidth, az = a!.z + side.z * halfWidth
