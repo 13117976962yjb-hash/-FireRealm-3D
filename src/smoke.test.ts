@@ -114,9 +114,13 @@ describe('烟雾体积层次与着色', () => {
     expect(result.vertexShader).toContain('attribute float aSmokeSize;')
     expect(result.vertexShader).toContain('gl_PointSize = size * aSmokeSize;')
     expect(result.fragmentShader).toContain('diffuseColor.a *= vSmokeOpacity;')
+    expect(result.fragmentShader).toContain('uniform float uSmokeTime;')
+    expect(result.fragmentShader).toContain('texture2D(map, clamp(smokeUv, 0.001, 0.999))')
+    expect(result.fragmentShader).not.toContain('#include <map_particle_fragment>')
   })
 
   it('缺失关键着色器片段时明确失败', () => {
     expect(() => injectSmokeAttributes('void main() {}', 'void main() {}')).toThrow()
+    expect(() => injectSmokeAttributes('#include <common>\\ngl_PointSize = size;', '#include <common>\\n#include <color_fragment>')).toThrow()
   })
 })
