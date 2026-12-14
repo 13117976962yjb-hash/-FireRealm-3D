@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createSmokePuffs, stepSmokePuff } from './smoke'
+import { createSmokePuffs, getSmokePuffVisual, injectSmokeAttributes, stepSmokePuff } from './smoke'
 
 describe('烟花烟雾扩散', () => {
   it('生成数量受限且从爆点附近开始', () => {
@@ -30,5 +30,37 @@ describe('烟花烟雾扩散', () => {
     stepSmokePuff(puff, Number.NaN)
     expect(puff.position.equals(before)).toBe(true)
     expect(puff.age).toBe(0)
+  })
+})
+
+
+describe('烟雾体积层次与着色', () => {
+  it('烟雾随生命周期膨胀，并在消散时降低透明度', () => {
+    const early = getSmokePuffVisual(0.2, 3, 1)
+    const late = getSmokePuffVisual(2.8, 3, 1)
+    expect(late.sizeScale).toBeGreaterThan(early.sizeScale)
+    expect(late.opacity).toBeLessThan(early.opacity)
+  })
+
+  it('不同烟团保留独立大小，且透明度不会超出范围', () => {
+    const small = getSmokePuffVisual(0.7, 3, 0.7)
+    const large = getSmokePuffVisual(0.7, 3, 1.4)
+    expect(large.sizeScale).toBeGreaterThan(small.sizeScale)
+    expect(small.opacity).toBeGreaterThanOrEqual(0)
+    expect(small.opacity).toBeLessThanOrEqual(0.62)
+  })
+
+  it('为烟雾顶点注入独立尺寸和片元透明度', () => {
+    const result = injectSmokeAttributes(
+      '#include <common>\\ngl_PointSize = size;',
+      '#include <common>\\n#include <color_fragment>',
+    )
+    expect(result.vertexShader).toContain('attribute float aSmokeSize;')
+    expect(result.vertexShader).toContain('gl_PointSize = size * aSmokeSize;')
+    expect(result.fragmentShader).toContain('diffuseColor.a *= vSmokeOpacity;')
+  })
+
+  it('缺失关键着色器片段时明确失败', () => {
+    expect(() => injectSmokeAttributes('void main() {}', 'void main() {}')).toThrow()
   })
 })
