@@ -36,6 +36,16 @@ describe('烟花烟雾扩散', () => {
 
 
 describe('烟雾体积层次与着色', () => {
+  it('烟雾更新可复用输出对象，避免逐帧分配', () => {
+    const layerOut = { offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.72 }
+    const puffOut = { sizeScale: 1, opacity: 0 }
+    expect(getSmokeLayerVisual(0.5, 0.8, 2, layerOut)).toBe(layerOut)
+    expect(getSmokePuffVisual(0.5, 3, 1, 1, puffOut)).toBe(puffOut)
+    const firstOffset = layerOut.offsetX
+    getSmokeLayerVisual(1.5, 1.1, 1, layerOut)
+    expect(layerOut.offsetX).not.toBe(firstOffset)
+  })
+
   it('每团烟雾由三个不同尺度和偏移的柔和层构成', () => {
     const core = getSmokeLayerVisual(0.8, 1.2, 0)
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
