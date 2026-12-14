@@ -960,7 +960,8 @@ function animate() {
       }
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
-      const starBrightness = getFireworkStarBrightness(p.pattern, p.age, p.maxLife)\n      colorAttr.setXYZ(p.index, displayColor.r * fade * starBrightness, displayColor.g * fade * starBrightness, displayColor.b * fade * starBrightness)
+      const starBrightness = getFireworkStarBrightness(p.pattern, p.age, p.maxLife)
+      colorAttr.setXYZ(p.index, displayColor.r * fade * starBrightness, displayColor.g * fade * starBrightness, displayColor.b * fade * starBrightness)
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
