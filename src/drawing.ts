@@ -490,3 +490,26 @@ export function scaleDrawingStroke(stroke: DrawingStroke, requestedScale: number
   const scale = Math.min(3, Math.max(0.1, requestedScale), limitX, limitY)
   return stroke.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale])
 }
+
+
+/** Converts hand-drawn paths into centered, aspect-correct points for a custom burst. */
+export function createCustomFireworkPoints(
+  strokes: DrawingStroke[],
+  sampleCount: number,
+  aspectRatio = 1,
+): DrawingPoint[] {
+  if (!Number.isFinite(aspectRatio) || aspectRatio <= 0) return []
+  const samples = resampleStrokes(strokes, sampleCount)
+  if (!samples.length) return []
+  const safeAspect = Math.max(0.35, Math.min(3, aspectRatio))
+  const minX = Math.min(...samples.map(point => point[0]))
+  const maxX = Math.max(...samples.map(point => point[0]))
+  const minY = Math.min(...samples.map(point => point[1]))
+  const maxY = Math.max(...samples.map(point => point[1]))
+  const centerX = (minX + maxX) * 0.5
+  const centerY = (minY + maxY) * 0.5
+  const centered = samples.map(([x, y]) => [(x - centerX) * safeAspect, y - centerY] as DrawingPoint)
+  const extent = Math.max(...centered.map(([x, y]) => Math.hypot(x, y)))
+  if (!Number.isFinite(extent) || extent < 1e-6) return centered.map(() => [0, 0])
+  return centered.map(([x, y]) => [x / extent, y / extent])
+}

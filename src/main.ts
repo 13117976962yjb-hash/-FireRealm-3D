@@ -5,7 +5,7 @@ import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fir
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
-import { createDrawingStamp, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
+import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
@@ -55,7 +55,7 @@ root.innerHTML = `
           <span>粒子 <b id="particle-value">0</b></span>
           <span>画质 <b id="quality-value">均衡</b></span>
         </div>
-        <div class="crosshair">✦</div>
+        
         <div class="loading" id="loading">正在点亮三维夜空…</div>
       </div>
       <aside class="panel">
@@ -346,7 +346,9 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return false
   const color = new THREE.Color(selectedColor)
-  const customSamples = customShape?.length ? resampleStrokes(customShape, count) : undefined
+  const stageRect = stage.getBoundingClientRect()
+  const customSamples = customShape?.length ? createCustomFireworkPoints(customShape, count, stageRect.width / Math.max(1, stageRect.height)) : undefined
+  const isCustomBurst = Boolean(customSamples?.length)
   const group = new THREE.Group()
   scene.add(group)
   const positions = new Float32Array(count * 3)
@@ -399,7 +401,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     // 手绘/文字坐标本身就是轮廓位置；不能 normalize，否则会抹掉
     // 每个采样点到中心的距离，把文字和图案压成近似圆形。
     const d = drawn
-      ? new THREE.Vector3(drawn[0], drawn[1], (random() - 0.5) * 0.12).multiplyScalar(0.92 + random() * 0.16)
+      ? new THREE.Vector3(drawn[0], drawn[1], 0)
       : new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
     const c = preset.pattern === 'rainbow-cloud'
@@ -412,18 +414,21 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const speed = (5.5 + power * 3.8) * preset.speedScale
   for (let i = 0; i < count; i++) {
     const d = directions[i]
-    const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * (0.78 + random() * 0.42))
-    const maxLife = getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
+    const velocityVariation = isCustomBurst ? 0.985 + random() * 0.03 : 0.78 + random() * 0.42
+    const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
+    const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
     particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
   }
   groupParticleCounts.set(group, count)
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
   if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin)
   // 中心闪光
-  const flash = new THREE.PointLight(color, 34, 14)
-  flash.position.copy(origin)
-  group.add(flash)
-  window.setTimeout(() => { flash.intensity = 0 }, 160)
+  if (!isCustomBurst) {
+    const flash = new THREE.PointLight(color, 34, 14)
+    flash.position.copy(origin)
+    group.add(flash)
+    window.setTimeout(() => { flash.intensity = 0 }, 160)
+  }
   return true
 }
 

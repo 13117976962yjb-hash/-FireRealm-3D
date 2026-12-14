@@ -329,3 +329,28 @@ describe('independent stroke selection and transforms', () => {
     expect(stroke).toEqual([[-0.2,0.1],[0.4,0.6]])
   })
 })
+
+
+describe('custom firework point preparation', () => {
+  it('centers the drawing and preserves its outline proportions', async () => {
+    const { createCustomFireworkPoints } = await import('./drawing')
+    const shape: DrawingStroke[] = [[[-0.8,-0.2],[0.2,-0.2],[0.2,0.4],[-0.8,0.4]]]
+    const points = createCustomFireworkPoints(shape, 32, 1)
+    expect(points).toHaveLength(32)
+    const meanX = points.reduce((sum, point) => sum + point[0], 0) / points.length
+    const meanY = points.reduce((sum, point) => sum + point[1], 0) / points.length
+    expect(meanX).toBeCloseTo(0, 5)
+    expect(meanY).toBeCloseTo(0, 5)
+    expect(Math.max(...points.map(point => Math.hypot(...point)))).toBeCloseTo(1, 8)
+  })
+
+  it('accounts for the stage aspect ratio and rejects invalid input', async () => {
+    const { createCustomFireworkPoints } = await import('./drawing')
+    const shape: DrawingStroke[] = [[[-0.5,0],[0.5,0]]]
+    const square = createCustomFireworkPoints(shape, 8, 1)
+    const wide = createCustomFireworkPoints(shape, 8, 2)
+    expect(wide[0][0]).toBeCloseTo(square[0][0], 8)
+    expect(createCustomFireworkPoints(shape, 8, Number.NaN)).toEqual([])
+    expect(createCustomFireworkPoints([], 8)).toEqual([])
+  })
+})
