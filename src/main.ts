@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
-import { createSmokePuffs, stepSmokePuff, type SmokePuff } from './smoke'
+import { createSmokePuffs, getSmokePuffVisual, injectSmokeAttributes, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
@@ -499,15 +499,30 @@ function disposeParticleGroup(group: THREE.Group) {
 function createSmokeCloud(origin: THREE.Vector3) {
   const puffs = createSmokePuffs(origin, quality === '省电' ? 6 : 9)
   const positions = new Float32Array(puffs.length * 3)
+  const smokeSizes = new Float32Array(puffs.length)
+  const smokeOpacities = new Float32Array(puffs.length)
   puffs.forEach((puff, index) => {
     positions[index * 3] = puff.position.x
     positions[index * 3 + 1] = puff.position.y
     positions[index * 3 + 2] = puff.position.z
+    const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale)
+    smokeSizes[index] = visual.sizeScale
+    smokeOpacities[index] = visual.opacity
   })
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: 0x9da6b5, size: 2.7, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  geometry.setAttribute('aSmokeSize', new THREE.BufferAttribute(smokeSizes, 1))
+  geometry.setAttribute('aSmokeOpacity', new THREE.BufferAttribute(smokeOpacities, 1))
+  for (const attribute of Object.values(geometry.attributes)) {
+    ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
+  }
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: 0x8993a1, size: 3.1, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  material.onBeforeCompile = shader => {
+    const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
+    shader.vertexShader = injected.vertexShader
+    shader.fragmentShader = injected.fragmentShader
+  }
+  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v2'
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
@@ -860,16 +875,21 @@ function animate() {
       let opacityTotal = 0
       let aliveCount = 0
       const positionAttr = cloud.points.geometry.attributes.position as THREE.BufferAttribute
+      const sizeAttr = cloud.points.geometry.attributes.aSmokeSize as THREE.BufferAttribute
+      const opacityAttr = cloud.points.geometry.attributes.aSmokeOpacity as THREE.BufferAttribute
       for (let j = 0; j < cloud.puffs.length; j++) {
         const puff = cloud.puffs[j]
         const alive = stepSmokePuff(puff, dt)
-        const fadeIn = THREE.MathUtils.clamp(puff.age / 0.22, 0, 1)
-        const fadeOut = THREE.MathUtils.clamp(1 - puff.age / puff.life, 0, 1)
-        if (alive) { aliveCount++; opacityTotal += fadeIn * fadeOut }
+        const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale)
+        if (alive) { aliveCount++; opacityTotal += visual.opacity }
         positionAttr.setXYZ(j, puff.position.x, puff.position.y, puff.position.z)
+        sizeAttr.setX(j, visual.sizeScale)
+        opacityAttr.setX(j, visual.opacity)
       }
       positionAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.13 * opacityTotal / cloud.puffs.length : 0
+      sizeAttr.needsUpdate = true
+      opacityAttr.needsUpdate = true
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.34 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
