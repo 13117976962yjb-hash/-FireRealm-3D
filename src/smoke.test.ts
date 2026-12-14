@@ -62,10 +62,18 @@ describe('烟雾体积层次与着色', () => {
   it('烟雾纹理边缘不规则、柔和且结果确定', () => {
     const center = getSmokeTextureAlpha(0.5, 0.5)
     const edgeA = getSmokeTextureAlpha(0.98, 0.5)
-    const edgeB = getSmokeTextureAlpha(0.88, 0.5)
+    const edgeB = getSmokeTextureAlpha(0.82, 0.5)
     expect(center).toBeGreaterThan(edgeA)
     expect(edgeA).toBeLessThan(edgeB)
     expect(getSmokeTextureAlpha(0.72, 0.31)).toBe(getSmokeTextureAlpha(0.72, 0.31))
+    expect(getSmokeTextureAlpha(0.72, 0.31)).not.toBe(getSmokeTextureAlpha(0.31, 0.31))
+    for (let y = 0; y <= 10; y++) {
+      for (let x = 0; x <= 10; x++) {
+        const alpha = getSmokeTextureAlpha(x / 10, y / 10)
+        expect(alpha).toBeGreaterThanOrEqual(0)
+        expect(alpha).toBeLessThanOrEqual(1)
+      }
+    }
     expect(getSmokeTextureAlpha(Number.NaN, 0.5)).toBe(0)
   })
 
