@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
@@ -482,27 +483,7 @@ updateCamera()
 
 function disposeParticleGroup(group: THREE.Group) {
   scene.remove(group)
-  const disposedGeometries = new Set<THREE.BufferGeometry>()
-  const disposedMaterials = new Set<THREE.Material>()
-  const disposedTextures = new Set<THREE.Texture>()
-  group.traverse(object => {
-    if (object instanceof THREE.Points || object instanceof THREE.LineSegments || object instanceof THREE.Mesh) {
-      if (!disposedGeometries.has(object.geometry)) {
-        disposedGeometries.add(object.geometry)
-        object.geometry.dispose()
-      }
-      const materials = Array.isArray(object.material) ? object.material : [object.material]
-      for (const material of materials) {
-        if (disposedMaterials.has(material)) continue
-        disposedMaterials.add(material)
-        if (material instanceof THREE.PointsMaterial && material.map && !disposedTextures.has(material.map)) {
-          disposedTextures.add(material.map)
-          material.map.dispose()
-        }
-        material.dispose()
-      }
-    }
-  })
+  disposeFireworkGroupResources(group)
   groupParticleCounts.delete(group)
 }
 
