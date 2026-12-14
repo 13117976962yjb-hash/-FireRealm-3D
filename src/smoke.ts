@@ -6,6 +6,9 @@ export type SmokePuff = {
   age: number
   life: number
   sizeScale: number
+  opacityScale: number
+  liftScale: number
+  turbulenceScale: number
   turbulencePhase: number
 }
 
@@ -21,6 +24,9 @@ export function createSmokePuffs(origin: Vector3, count = 9, random: () => numbe
       age: 0,
       life: 2.4 + random() * 1.2,
       sizeScale: 0.72 + random() * 0.62,
+      opacityScale: 0.48 + random() * 0.52,
+      liftScale: 0.72 + random() * 0.58,
+      turbulenceScale: 0.65 + random() * 0.9,
       turbulencePhase: random() * Math.PI * 2,
     }
   })
@@ -31,9 +37,9 @@ export function stepSmokePuff(puff: SmokePuff, deltaSeconds: number): boolean {
   if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return puff.age < puff.life
   const dt = Math.min(deltaSeconds, 0.04)
   puff.age += dt
-  puff.velocity.y += 0.24 * dt
-  puff.velocity.x += Math.sin(puff.age * 1.7 + puff.turbulencePhase) * 0.035 * dt
-  puff.velocity.z += Math.cos(puff.age * 1.35 + puff.turbulencePhase * 1.3) * 0.035 * dt
+  puff.velocity.y += 0.24 * puff.liftScale * dt
+  puff.velocity.x += Math.sin(puff.age * 1.7 + puff.turbulencePhase) * 0.035 * puff.turbulenceScale * dt
+  puff.velocity.z += Math.cos(puff.age * 1.35 + puff.turbulencePhase * 1.3) * 0.035 * puff.turbulenceScale * dt
   puff.velocity.multiplyScalar(Math.exp(-0.22 * dt))
   puff.position.addScaledVector(puff.velocity, dt)
   return puff.age < puff.life
@@ -43,17 +49,20 @@ export function stepSmokePuff(puff: SmokePuff, deltaSeconds: number): boolean {
 export type SmokePuffVisual = { sizeScale: number; opacity: number }
 
 /** Expanding, independently fading smoke lobes; values are normalized for GPU attributes. */
-export function getSmokePuffVisual(age: number, life: number, baseSize: number): SmokePuffVisual {
+export function getSmokePuffVisual(age: number, life: number, baseSize: number, opacityScale = 1): SmokePuffVisual {
   const safeLife = Number.isFinite(life) && life > 0 ? life : 1
   const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
   const size = Number.isFinite(baseSize) ? Math.min(2, Math.max(0.4, baseSize)) : 1
   const progress = Math.min(1, safeAge / safeLife)
   const fadeIn = Math.min(1, safeAge / 0.18)
   const fadeOut = Math.min(1, Math.max(0, (1 - progress) / 0.42))
+  const safeOpacityScale = Number.isFinite(opacityScale) ? Math.min(1.2, Math.max(0, opacityScale)) : 1
   const envelope = fadeIn * fadeOut
+  // 爆炸后的短暂环境光会照亮新生烟团，随后迅速回落到自然烟雾亮度。
+  const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
   return {
     sizeScale: size * (1 + 1.45 * progress),
-    opacity: 0.62 * envelope,
+    opacity: Math.min(0.78, 0.62 * safeOpacityScale * envelope * burstIllumination),
   }
 }
 
