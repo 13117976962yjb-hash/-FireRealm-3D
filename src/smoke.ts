@@ -152,7 +152,7 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
   const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.27))
   const softEdge = edge * edge * (3 - 2 * edge)
   const density = 0.52 + broadNoise * 0.30 + fineNoise * 0.18
-  const centerFade = 0.82 + 0.18 * Math.min(1, radius * 1.5)
+  const centerFade = 0.62 + 0.38 * Math.min(1, radius * 1.7)
   return Math.max(0, Math.min(1, softEdge * density * centerFade))
 }
 
@@ -174,7 +174,7 @@ export function injectSmokeAttributes(vertexShader: string, fragmentShader: stri
   vec2 smokeUv = gl_PointCoord;
   float smokeWarp = sin(smokeUv.y * 13.0 + uSmokeTime * 0.72) * 0.012
     + sin(smokeUv.x * 9.0 - uSmokeTime * 0.51) * 0.009;
-  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 11.0 + uSmokeTime * 0.43) * 0.014);
+  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 11.0 + uSmokeTime * 0.43) * 0.026);
   diffuseColor *= texture2D(map, clamp(smokeUv, 0.001, 0.999));
 #endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmokeOpacity;'),
