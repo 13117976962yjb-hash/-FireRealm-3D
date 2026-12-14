@@ -224,3 +224,29 @@ export function getFireworkBurnFlicker(pattern: FireworkPattern, age: number, in
   }
   return 1
 }
+
+
+/** Pattern-aware tail envelope: bright near the star, softer toward old trail samples. */
+export function getFireworkTrailProfile(
+  pattern: FireworkPattern,
+  segmentIndex: number,
+  segmentCount: number,
+  remainingLife: number,
+): number {
+  const count = Number.isFinite(segmentCount) ? Math.max(1, Math.floor(segmentCount)) : 1
+  const index = Number.isFinite(segmentIndex) ? Math.min(count - 1, Math.max(0, Math.floor(segmentIndex))) : 0
+  const life = Number.isFinite(remainingLife) ? Math.min(1, Math.max(0, remainingLife)) : 0
+  const distance = index / count
+  const exponent = pattern === 'willow' || pattern === 'kamuro' || pattern === 'horsetail' || pattern === 'brocade'
+    ? 1.18
+    : pattern === 'bees' || pattern === 'darting-stars' || pattern === 'crackle'
+      ? 2.15
+      : pattern === 'chrysanthemum'
+        ? 1.55
+        : 1.72
+  const tail = Math.pow(1 - distance, exponent)
+  const burn = pattern === 'willow' || pattern === 'kamuro' || pattern === 'horsetail' || pattern === 'brocade'
+    ? 0.58 + 0.42 * Math.sqrt(life)
+    : 0.28 + 0.72 * life
+  return tail * burn
+}
