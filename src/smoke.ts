@@ -62,7 +62,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 1; out.opacityScale = 0.56
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 1; out.opacityScale = 0.82
     return out
   }
   if (safeLayer === 1) {
@@ -70,14 +70,14 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
     out.offsetY = 0.16 + safeAge * 0.055
     out.offsetZ = Math.cos(drift * 0.83) * 0.22
     out.sizeScale = 1.28
-    out.opacityScale = 0.22
+    out.opacityScale = 0.44
     return out
   }
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.34
   out.offsetY = -0.10 + safeAge * 0.035
   out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.34
   out.sizeScale = 0.8
-  out.opacityScale = 0.15
+  out.opacityScale = 0.28
   return out
 }
 
@@ -93,12 +93,12 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const envelope = fadeIn * fadeOut
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
   out.sizeScale = size * (1 + 1.45 * progress)
-  out.opacity = Math.min(0.5, 0.42 * safeOpacityScale * envelope * burstIllumination)
+  out.opacity = Math.min(0.78, 0.76 * safeOpacityScale * envelope * burstIllumination)
   return out
 }
 
 /** Canvas alpha byte scale: keep smoke visible after material and per-puff alpha multiplication. */
-export const SMOKE_TEXTURE_ALPHA_SCALE = 210
+export const SMOKE_TEXTURE_ALPHA_SCALE = 230
 
 /** Stable lattice hash used to build deterministic, non-repeating smoke noise. */
 function hashNoise2D(x: number, y: number): number {
@@ -152,7 +152,7 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
   const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.27))
   const softEdge = edge * edge * (3 - 2 * edge)
   const density = 0.52 + broadNoise * 0.30 + fineNoise * 0.18
-  const centerFade = 0.62 + 0.38 * Math.min(1, radius * 1.7)
+  const centerFade = 0.38 + 0.62 * Math.min(1, radius * 1.7)
   return Math.max(0, Math.min(1, softEdge * density * centerFade))
 }
 
