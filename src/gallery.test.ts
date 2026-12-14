@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { cloneGalleryStrokes, validateGalleryWork, type GalleryWork } from './gallery'
+
+const validWork: GalleryWork = {
+  schemaVersion: 1,
+  id: 'work-1',
+  title: '测试烟花',
+  createdAt: 1,
+  thumbnail: 'data:image/jpeg;base64,AA==',
+  strokes: [[[0, 0], [1, 1]]],
+  presetId: 'peony',
+  color: '#ffbd65',
+  power: 1,
+  quality: '均衡',
+}
+
+describe('gallery work validation', () => {
+  it('accepts a complete replayable work record', () => {
+    expect(validateGalleryWork(validWork)).toBe(true)
+  })
+
+  it('rejects invalid thumbnail and non-finite drawing points', () => {
+    expect(validateGalleryWork({ ...validWork, thumbnail: 'https://example.com/image.jpg' })).toBe(false)
+    expect(validateGalleryWork({ ...validWork, strokes: [[[0, Number.NaN]]] })).toBe(false)
+  })
+
+  it('rejects unsupported schema versions and invalid settings', () => {
+    expect(validateGalleryWork({ ...validWork, schemaVersion: 2 })).toBe(false)
+    expect(validateGalleryWork({ ...validWork, power: 9 })).toBe(false)
+  })
+
+  it('deep-clones strokes so later edits cannot mutate a saved snapshot', () => {
+    const copy = cloneGalleryStrokes(validWork.strokes)
+    copy[0][0][0] = 0.5
+    expect(validWork.strokes[0][0][0]).toBe(0)
+  })
+})
