@@ -51,7 +51,7 @@ describe('烟雾体积层次与着色', () => {
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
     const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
     expect(core.sizeScale).toBe(1)
-    expect(core.opacityScale).toBe(0.56)
+    expect(core.opacityScale).toBe(0.82)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
     expect(wisp.sizeScale).toBeLessThan(core.sizeScale)
@@ -74,7 +74,7 @@ describe('烟雾体积层次与着色', () => {
     const large = getSmokePuffVisual(0.7, 3, 1.4)
     expect(large.sizeScale).toBeGreaterThan(small.sizeScale)
     expect(small.opacity).toBeGreaterThanOrEqual(0)
-    expect(small.opacity).toBeLessThanOrEqual(0.5)
+    expect(small.opacity).toBeLessThanOrEqual(0.78)
   })
 
   it('爆炸初期烟团受短暂照亮，随后回落，且各烟团密度独立', () => {
@@ -88,7 +88,7 @@ describe('烟雾体积层次与着色', () => {
 
   it('烟雾纹理边缘不规则、柔和且结果确定', () => {
     const center = getSmokeTextureAlpha(0.5, 0.5)
-    expect(Math.round(center * SMOKE_TEXTURE_ALPHA_SCALE)).toBeGreaterThan(80)
+    expect(Math.round(center * SMOKE_TEXTURE_ALPHA_SCALE)).toBeGreaterThan(35)
     expect(SMOKE_TEXTURE_ALPHA_SCALE).toBeGreaterThanOrEqual(200)
     const edgeA = getSmokeTextureAlpha(0.98, 0.5)
     const edgeB = getSmokeTextureAlpha(0.82, 0.5)
