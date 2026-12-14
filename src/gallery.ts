@@ -2,6 +2,8 @@ import type { DrawingStroke } from './drawing'
 
 export type GalleryWork = {
   schemaVersion: 1
+  kind: 'single' | 'custom' | 'show'
+  showPlanId?: string
   id: string
   title: string
   createdAt: number
@@ -25,6 +27,8 @@ export function validateGalleryWork(value: unknown): value is GalleryWork {
   if (!value || typeof value !== 'object') return false
   const work = value as Partial<GalleryWork>
   if (work.schemaVersion !== 1 || typeof work.id !== 'string' || !work.id) return false
+  if (!['single', 'custom', 'show'].includes(work.kind ?? '')) return false
+  if (work.kind === 'show' && typeof work.showPlanId !== 'string') return false
   if (typeof work.title !== 'string' || typeof work.createdAt !== 'number') return false
   if (typeof work.thumbnail !== 'string' || !work.thumbnail.startsWith('data:image/')) return false
   if (!Array.isArray(work.strokes) || typeof work.presetId !== 'string') return false
