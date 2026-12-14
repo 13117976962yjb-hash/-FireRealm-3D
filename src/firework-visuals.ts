@@ -157,6 +157,18 @@ export function getRainbowCloudColor(index: number, count: number): string {
 
 
 /** Per-star scale breaks the uniform "same-sized dots" look without changing particle count. */
+/** Keep burning stars visibly hot while still fading smoothly toward extinction. */
+export function getFireworkStarBrightness(pattern: FireworkPattern, age: number, maxLife: number): number {
+  const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
+  const safeLife = Number.isFinite(maxLife) && maxLife > 0 ? maxLife : 1
+  const remaining = Math.min(1, Math.max(0, 1 - safeAge / safeLife))
+  const fastBurn = pattern === 'bees' || pattern === 'darting-stars' || pattern === 'crackle' || pattern === 'strobe'
+  const brightness = fastBurn
+    ? 1.18 + 0.3 * Math.sqrt(remaining)
+    : 1.28 + 0.32 * Math.sqrt(remaining)
+  return Math.min(1.62, Math.max(1.15, brightness))
+}
+
 export function getFireworkStarSizeScale(random: number): number {
   const value = Number.isFinite(random) ? Math.min(1, Math.max(0, random)) : 0.5
   return 0.72 + value * 0.62
@@ -168,7 +180,7 @@ export function getFireworkTrailIntensity(trailScale: number, segmentIndex: numb
   const count = Number.isFinite(segmentCount) ? Math.max(1, Math.floor(segmentCount)) : 1
   const index = Number.isFinite(segmentIndex) ? Math.min(count - 1, Math.max(0, Math.floor(segmentIndex))) : 0
   const taper = 1 - index / count
-  return taper * 0.34 * scale
+  return taper * 0.52 * scale
 }
 
 /** Per-effect gravity tuning keeps slow drifting leaves distinct from fast darting stars. */
