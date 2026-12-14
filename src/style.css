@@ -86,3 +86,39 @@ select option{background:#111a2d;color:#e8edf9}
 .firework-viewing .return-create{display:block}
 .firework-viewing .perf-monitor{top:16px;right:16px;opacity:.62}
 @media(max-width:680px){.firework-viewing .stage{height:100svh}.firework-viewing .return-create{top:12px;left:12px;min-height:38px}.firework-viewing .stage-hint{bottom:12px}}
+
+/* 演出结果与本机作品库 */
+.overlay-panel{position:absolute;z-index:12;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));max-height:min(86vh,820px);overflow:auto;padding:24px;border:1px solid #d8b47b55;border-radius:18px;background:linear-gradient(155deg,rgba(17,26,45,.97),rgba(6,11,23,.98));box-shadow:0 24px 90px #000b;backdrop-filter:blur(18px);color:#f2f4fa}
+.overlay-panel[hidden]{display:none}
+.overlay-eyebrow{color:#d6a968;font-size:9px;letter-spacing:2px}
+.overlay-panel h2{margin:8px 0 16px;font-size:22px;letter-spacing:1px}
+.result-panel>img{display:block;width:100%;max-height:300px;object-fit:contain;border:1px solid #ffffff1a;border-radius:10px;background:#030712}
+.result-panel>img[hidden]{display:none}
+.result-panel>label{display:block;margin-top:14px;color:#aeb9d0;font-size:11px}
+.result-panel>input{width:100%;height:40px;margin-top:7px;padding:0 11px;border:1px solid #ffffff24;border-radius:8px;background:#080f20;color:#f4f4fb;font:inherit;font-size:12px}
+.overlay-status{color:#91a0bb;font-size:11px;line-height:1.7}
+.overlay-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.overlay-actions button,.gallery-heading>button,.gallery-card-actions button{min-height:38px;padding:7px 12px;border:1px solid #ffffff22;border-radius:8px;background:#ffffff09;color:#d5deef;font-size:11px}
+.overlay-actions .overlay-primary{border-color:#e2b578;background:linear-gradient(110deg,#f2c17b,#d99552);color:#20170e;font-weight:700}
+.overlay-actions button:disabled{opacity:.45;cursor:not-allowed}
+.gallery-panel{width:min(680px,calc(100% - 24px));max-height:min(88vh,900px)}
+.gallery-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gallery-heading h2{margin-bottom:0}
+.gallery-list{display:grid;gap:10px;margin-top:14px}
+.gallery-card{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr);gap:12px;padding:10px;border:1px solid #ffffff16;border-radius:10px;background:#ffffff06}
+.gallery-card>img{width:100%;height:104px;object-fit:cover;border-radius:7px;background:#030712}
+.gallery-card-details{display:flex;min-width:0;flex-direction:column;gap:6px}
+.gallery-card-details strong{overflow-wrap:anywhere;color:#f0d5ae;font-size:12px}
+.gallery-card-details small{color:#7786a3;font-size:9px}
+.gallery-card-actions{display:flex;gap:7px;margin-top:auto}
+.gallery-card-actions button{min-height:32px;padding:5px 10px;font-size:10px}
+@media(max-width:680px){
+  .overlay-panel{padding:17px;border-radius:14px}
+  .overlay-panel h2{font-size:19px}
+  .result-panel>img{max-height:32vh}
+  .overlay-actions{gap:7px}
+  .overlay-actions button{min-height:42px;font-size:10px;padding:6px}
+  .gallery-card{grid-template-columns:104px minmax(0,1fr);gap:9px;padding:8px}
+  .gallery-card>img{height:92px}
+  .gallery-card-actions button{min-height:36px}
+}
