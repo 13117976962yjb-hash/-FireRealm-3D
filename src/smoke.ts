@@ -70,14 +70,14 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
     out.offsetY = 0.16 + safeAge * 0.055
     out.offsetZ = Math.cos(drift * 0.83) * 0.22
     out.sizeScale = 1.28
-    out.opacityScale = 0.16
+    out.opacityScale = 0.28
     return out
   }
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.34
   out.offsetY = -0.10 + safeAge * 0.035
   out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.34
   out.sizeScale = 0.8
-  out.opacityScale = 0.28
+  out.opacityScale = 0.16
   return out
 }
 
@@ -93,7 +93,7 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const envelope = fadeIn * fadeOut
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
   out.sizeScale = size * (1 + 1.45 * progress)
-  out.opacity = Math.min(0.34, 0.34 * safeOpacityScale * envelope * burstIllumination)
+  out.opacity = Math.min(0.34, 0.30 * safeOpacityScale * envelope * burstIllumination)
   return out
 }
 
