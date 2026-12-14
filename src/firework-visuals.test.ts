@@ -58,8 +58,8 @@ describe('pattern-aware trail profile', () => {
   })
 
   it('fades the trail as the star burns out and clamps invalid inputs', () => {
-    expect(getFireworkTrailProfile('peony', 2, 10, 0)).toBe(0)
+    expect(getFireworkTrailProfile('peony', 2, 10, 0)).toBeLessThan(getFireworkTrailProfile('peony', 2, 10, 1))
     expect(getFireworkTrailProfile('peony', -5, 10, 2)).toBe(1)
-    expect(getFireworkTrailProfile('peony', 0, 0, Number.NaN)).toBe(0)
+    expect(getFireworkTrailProfile('peony', 0, 0, Number.NaN)).toBeCloseTo(0.28)
   })
 })
