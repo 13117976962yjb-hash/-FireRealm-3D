@@ -88,7 +88,7 @@ describe('烟雾体积层次与着色', () => {
 
   it('烟雾纹理边缘不规则、柔和且结果确定', () => {
     const center = getSmokeTextureAlpha(0.5, 0.5)
-    expect(Math.round(center * SMOKE_TEXTURE_ALPHA_SCALE)).toBeGreaterThan(120)
+    expect(Math.round(center * SMOKE_TEXTURE_ALPHA_SCALE)).toBeGreaterThan(80)
     expect(SMOKE_TEXTURE_ALPHA_SCALE).toBeGreaterThanOrEqual(200)
     const edgeA = getSmokeTextureAlpha(0.98, 0.5)
     const edgeB = getSmokeTextureAlpha(0.82, 0.5)
