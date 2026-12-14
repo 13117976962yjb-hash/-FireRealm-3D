@@ -36,7 +36,7 @@ export function validateGalleryWork(value: unknown): value is GalleryWork {
   if (typeof work.title !== 'string' || !work.title.trim() || work.title.length > 40) return false
   if (typeof work.createdAt !== 'number' || !Number.isFinite(work.createdAt) || work.createdAt < 0) return false
   if (typeof work.thumbnail !== 'string' || work.thumbnail.length > MAX_THUMBNAIL_CHARS ||
-      !/^data:image\\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(work.thumbnail)) return false
+      !/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i.test(work.thumbnail)) return false
   if (!Array.isArray(work.strokes) || work.strokes.length > MAX_STROKES || typeof work.presetId !== 'string' || !work.presetId.trim() || work.presetId.length > 80) return false
   const pointCount = work.strokes.reduce((total, stroke) => total + (Array.isArray(stroke) ? stroke.length : 0), 0)
   if (pointCount > MAX_DRAWING_POINTS) return false
