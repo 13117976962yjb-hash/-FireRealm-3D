@@ -17,9 +17,9 @@ export function createSmokePuffs(origin: Vector3, count = 9, random: () => numbe
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(16, Math.floor(count))) : 0
   return Array.from({ length: safeCount }, () => {
     const angle = random() * Math.PI * 2
-    const spread = 0.15 + random() * 0.55
+    const spread = 0.35 + random() * 0.9
     return {
-      position: origin.clone().add(new Vector3(Math.cos(angle) * spread, (random() - 0.5) * 0.45, Math.sin(angle) * spread)),
+      position: origin.clone().add(new Vector3(Math.cos(angle) * spread, (random() - 0.5) * 0.9, Math.sin(angle) * spread)),
       velocity: new Vector3(Math.cos(angle) * (0.12 + random() * 0.22), 0.18 + random() * 0.3, Math.sin(angle) * (0.12 + random() * 0.22)),
       age: 0,
       life: 3.2 + random() * 1.6,
@@ -62,7 +62,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 1; out.opacityScale = 0.82
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 1; out.opacityScale = 0.52
     return out
   }
   if (safeLayer === 1) {
@@ -70,7 +70,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
     out.offsetY = 0.16 + safeAge * 0.055
     out.offsetZ = Math.cos(drift * 0.83) * 0.22
     out.sizeScale = 1.28
-    out.opacityScale = 0.44
+    out.opacityScale = 0.16
     return out
   }
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.34
@@ -93,7 +93,7 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const envelope = fadeIn * fadeOut
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
   out.sizeScale = size * (1 + 1.45 * progress)
-  out.opacity = Math.min(0.78, 0.76 * safeOpacityScale * envelope * burstIllumination)
+  out.opacity = Math.min(0.34, 0.34 * safeOpacityScale * envelope * burstIllumination)
   return out
 }
 
