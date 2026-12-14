@@ -568,7 +568,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const colors = new Float32Array(count * 3)
   // 每个粒子保留 10 个轨迹点，长尾烟花降低采样频率以保留更长的运动轨迹。
   const trailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 12 * 3)
-  const trailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 6 * 3)
+  const trailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 12 * 3)
   for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 12; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
