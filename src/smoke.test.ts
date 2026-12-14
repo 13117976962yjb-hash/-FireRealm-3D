@@ -51,12 +51,14 @@ describe('烟雾体积层次与着色', () => {
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
     const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
     expect(core.sizeScale).toBe(1)
+    expect(core.opacityScale).toBe(0.56)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
+    expect(upper.opacityScale).toBeLessThan(core.opacityScale)
     expect(wisp.sizeScale).toBeLessThan(core.sizeScale)
     expect(upper.opacityScale).toBeGreaterThan(wisp.opacityScale)
     expect([core, upper, wisp].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
     expect(getSmokeLayerVisual(Number.NaN, Number.NaN, Number.NaN)).toEqual({
-      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.72,
+      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.56,
     })
   })
 
@@ -72,7 +74,7 @@ describe('烟雾体积层次与着色', () => {
     const large = getSmokePuffVisual(0.7, 3, 1.4)
     expect(large.sizeScale).toBeGreaterThan(small.sizeScale)
     expect(small.opacity).toBeGreaterThanOrEqual(0)
-    expect(small.opacity).toBeLessThanOrEqual(0.78)
+    expect(small.opacity).toBeLessThanOrEqual(0.5)
   })
 
   it('爆炸初期烟团受短暂照亮，随后回落，且各烟团密度独立', () => {
