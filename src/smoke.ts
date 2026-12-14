@@ -47,6 +47,37 @@ export function stepSmokePuff(puff: SmokePuff, deltaSeconds: number): boolean {
 
 export type SmokePuffVisual = { sizeScale: number; opacity: number }
 
+export type SmokeLayerVisual = {
+  offsetX: number
+  offsetY: number
+  offsetZ: number
+  sizeScale: number
+  opacityScale: number
+}
+
+/** Three overlapping lobes turn each smoke puff into a soft volume instead of one flat sprite. */
+export function getSmokeLayerVisual(age: number, phase: number, layer: number): SmokeLayerVisual {
+  const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
+  const safePhase = Number.isFinite(phase) ? phase : 0
+  const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
+  const drift = safeAge * 0.7 + safePhase
+  if (safeLayer === 0) return { offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.72 }
+  if (safeLayer === 1) return {
+    offsetX: Math.sin(drift) * 0.22,
+    offsetY: 0.16 + safeAge * 0.055,
+    offsetZ: Math.cos(drift * 0.83) * 0.22,
+    sizeScale: 1.42,
+    opacityScale: 0.34,
+  }
+  return {
+    offsetX: Math.cos(drift * 0.91 + 1.2) * 0.34,
+    offsetY: -0.10 + safeAge * 0.035,
+    offsetZ: Math.sin(drift * 1.07 + 0.7) * 0.34,
+    sizeScale: 0.88,
+    opacityScale: 0.26,
+  }
+}
+
 /** Expanding, independently fading smoke lobes; values are normalized for GPU attributes. */
 export function getSmokePuffVisual(age: number, life: number, baseSize: number, opacityScale = 1): SmokePuffVisual {
   const safeLife = Number.isFinite(life) && life > 0 ? life : 1
