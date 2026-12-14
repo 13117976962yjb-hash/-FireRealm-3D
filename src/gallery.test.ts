@@ -25,6 +25,11 @@ describe('gallery work validation', () => {
     expect(validateGalleryWork({ ...validWork, strokes: [[[0, Number.NaN]]] })).toBe(false)
   })
 
+  it('requires a plan identifier for show replays', () => {
+    expect(validateGalleryWork({ ...validWork, kind: 'show' })).toBe(false)
+    expect(validateGalleryWork({ ...validWork, kind: 'show', showPlanId: 'fan' })).toBe(true)
+  })
+
   it('rejects unsupported schema versions and invalid settings', () => {
     expect(validateGalleryWork({ ...validWork, schemaVersion: 2 })).toBe(false)
     expect(validateGalleryWork({ ...validWork, power: 9 })).toBe(false)
