@@ -567,9 +567,9 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
   // 每个粒子保留 10 个轨迹点，长尾烟花降低采样频率以保留更长的运动轨迹。
-  const trailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 6 * 3)
+  const trailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 12 * 3)
   const trailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 6 * 3)
-  for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 6; i++) trailPositions[i * 3 + 1] = -10000
+  for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 12; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -955,7 +955,7 @@ function animate() {
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
-        const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 6
+        const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
         const valid = Boolean(a && b)
         const trailFade = valid ? fade * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
         if (valid) {
@@ -969,14 +969,18 @@ function animate() {
           const bx = a!.x - side.x * halfWidth, by = a!.y - side.y * halfWidth, bz = a!.z - side.z * halfWidth
           const cx = b!.x + side.x * halfWidth * 0.58, cy = b!.y + side.y * halfWidth * 0.58, cz = b!.z + side.z * halfWidth * 0.58
           const dx = b!.x - side.x * halfWidth * 0.58, dy = b!.y - side.y * halfWidth * 0.58, dz = b!.z - side.z * halfWidth * 0.58
-          const vertices = [[ax, ay, az], [bx, by, bz], [cx, cy, cz], [cx, cy, cz], [bx, by, bz], [dx, dy, dz]]
-          for (let k = 0; k < 6; k++) {
+          const mx = a!.x, my = a!.y, mz = a!.z
+          const nx = b!.x, ny = b!.y, nz = b!.z
+          const leftA = [ax, ay, az], centerA = [mx, my, mz], rightA = [bx, by, bz]
+          const leftB = [cx, cy, cz], centerB = [nx, ny, nz], rightB = [dx, dy, dz]
+          const vertices = [leftA, centerA, leftB, leftB, centerA, centerB, centerA, rightA, centerB, centerB, rightA, rightB]
+          const tints = [0.22, 1, 0.22, 0.22, 1, 1, 1, 0.22, 1, 1, 0.22, 0.22]
+          for (let k = 0; k < 12; k++) {
             trailPositionAttr.setXYZ(vertex + k, vertices[k][0], vertices[k][1], vertices[k][2])
-            const tint = k === 0 || k === 2 || k === 3 ? 1 : 0.72
-            trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade * tint, p.color.g * trailFade * tint, p.color.b * trailFade * tint)
+            trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade * tints[k], p.color.g * trailFade * tints[k], p.color.b * trailFade * tints[k])
           }
         } else {
-          for (let k = 0; k < 6; k++) {
+          for (let k = 0; k < 12; k++) {
             trailPositionAttr.setXYZ(vertex + k, 0, -10000, 0)
             trailColorAttr.setXYZ(vertex + k, 0, 0, 0)
           }
@@ -986,8 +990,8 @@ function animate() {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
         colorAttr.setXYZ(p.index, 0, 0, 0)
-        for (let j = 0; j < TRAIL_SEGMENT_COUNT * 6; j++) {
-          const trailIndex = p.index * TRAIL_SEGMENT_COUNT * 6 + j
+        for (let j = 0; j < TRAIL_SEGMENT_COUNT * 12; j++) {
+          const trailIndex = p.index * TRAIL_SEGMENT_COUNT * 12 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
