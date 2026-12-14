@@ -210,12 +210,16 @@ scene.add(viewingBackdrop)
 let viewingMode = false
 function enterViewingMode() {
   viewingMode = true
+  waterSurface.visible = true
+  floor.visible = false
   document.documentElement.classList.add('firework-viewing')
   document.querySelector<HTMLElement>('#stage-hint')!.textContent = '夜空观赏模式 · 点击夜空可继续发射'
   resize()
 }
 function exitViewingMode() {
   viewingMode = false
+  waterSurface.visible = false
+  floor.visible = true
   document.documentElement.classList.remove('firework-viewing')
   document.querySelector<HTMLElement>('#stage-hint')!.textContent = '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
   resize()
@@ -265,6 +269,64 @@ floor.position.y = -15
 ;(floor.material as THREE.Material).transparent = true
 ;(floor.material as THREE.Material).opacity = 0.18
 scene.add(floor)
+
+// 观赏模式水面：低成本程序化波纹与爆炸事件驱动的扩散反光。
+// 它不是完整屏幕空间反射，但会随烟花爆点产生可见的水面光环。
+const waterUniforms = {
+  uTime: { value: 0 },
+  uPulseAge: { value: 99 },
+  uPulsePosition: { value: new THREE.Vector2(0, 0) },
+  uPulseColor: { value: new THREE.Color('#ffbd65') },
+}
+const waterMaterial = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec3 vWorldPosition;
+    void main() {
+      vUv = uv;
+      vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vWorldPosition = worldPosition.xyz;
+      gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uPulseAge;
+    uniform vec2 uPulsePosition;
+    uniform vec3 uPulseColor;
+    varying vec2 vUv;
+    varying vec3 vWorldPosition;
+    void main() {
+      vec2 world = vWorldPosition.xz;
+      float broadWave = sin(world.x * 0.19 + uTime * 0.42 + sin(world.y * 0.11 - uTime * 0.24));
+      float fineWave = sin(world.x * 0.63 - world.y * 0.31 + uTime * 0.72);
+      float horizonFade = smoothstep(0.0, 0.42, vUv.y);
+      float pulseRadius = max(0.0, uPulseAge) * 13.0;
+      float distanceToPulse = distance(world, uPulsePosition);
+      float ring = exp(-pow((distanceToPulse - pulseRadius) / 1.15, 2.0)) * exp(-max(0.0, uPulseAge) * 0.82);
+      float shimmer = pow(max(0.0, broadWave * 0.55 + fineWave * 0.22 + 0.23), 5.0);
+      float reflection = shimmer * horizonFade * 0.20 + ring * 0.48;
+      vec3 deep = vec3(0.012, 0.027, 0.052);
+      vec3 blue = vec3(0.045, 0.105, 0.16);
+      vec3 color = mix(deep, blue, horizonFade * (0.35 + 0.18 * broadWave));
+      color += vec3(0.20, 0.31, 0.39) * shimmer * horizonFade * 0.16;
+      color += uPulseColor * reflection;
+      gl_FragColor = vec4(color, 0.96);
+    }
+  `,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  toneMapped: false,
+})
+const waterSurface = new THREE.Mesh(new THREE.PlaneGeometry(180, 130), waterMaterial)
+waterSurface.rotation.x = -Math.PI / 2
+waterSurface.position.set(0, -14.72, -24)
+waterSurface.visible = false
+waterSurface.renderOrder = -4
+scene.add(waterSurface)
+let waterPulseAge = 99
 
 const particles: Particle[] = []
 const smokeClouds: SmokeCloud[] = []
@@ -414,6 +476,11 @@ function createSmokeCloud(origin: THREE.Vector3) {
 
 function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
   if (playSound) playBurstSound(presetId)
+  if (viewingMode && depth === 0) {
+    waterPulseAge = 0
+    waterUniforms.uPulsePosition.value.set(origin.x, origin.z)
+    waterUniforms.uPulseColor.value.set(selectedColor)
+  }
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
@@ -759,6 +826,9 @@ function animate() {
     }
     }
   }
+  waterUniforms.uTime.value = simulationElapsed
+  if (!paused) waterPulseAge = Math.min(99, waterPulseAge + frameDelta)
+  waterUniforms.uPulseAge.value = waterPulseAge
   renderer.render(scene, camera)
   fpsFrames++
   const now = performance.now()
