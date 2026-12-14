@@ -58,7 +58,9 @@ try {
 
   await page.locator('#launch').click()
   await page.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
-  await page.waitForTimeout(1_500)
+  await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
+  // A non-zero particle count proves the launch reached its aerial burst, creating the smoke shader.
+  await page.waitForTimeout(800)
 
   const glState = await canvas.evaluate(element => {
     const gl = element.getContext('webgl2')
