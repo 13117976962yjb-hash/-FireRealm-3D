@@ -496,7 +496,7 @@ function disposeParticleGroup(group: THREE.Group) {
   groupParticleCounts.delete(group)
 }
 
-function createSmokeCloud(origin: THREE.Vector3) {
+function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   const puffs = createSmokePuffs(origin, quality === '省电' ? 6 : 9)
   const positions = new Float32Array(puffs.length * 3)
   const smokeSizes = new Float32Array(puffs.length)
@@ -505,7 +505,7 @@ function createSmokeCloud(origin: THREE.Vector3) {
     positions[index * 3] = puff.position.x
     positions[index * 3 + 1] = puff.position.y
     positions[index * 3 + 2] = puff.position.z
-    const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale)
+    const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale)
     smokeSizes[index] = visual.sizeScale
     smokeOpacities[index] = visual.opacity
   })
@@ -516,7 +516,8 @@ function createSmokeCloud(origin: THREE.Vector3) {
   for (const attribute of Object.values(geometry.attributes)) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: 0x8993a1, size: 3.1, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const smokeTint = new THREE.Color(0x8993a1).lerp(burstColor, 0.12)
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 3.1, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
     shader.vertexShader = injected.vertexShader
@@ -707,7 +708,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     }
   }
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
-  if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin)
+  if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin, color)
   // 中心闪光
   if (!isCustomBurst) {
     const flash = new THREE.PointLight(color, 34, 14)
@@ -879,7 +880,7 @@ function animate() {
       for (let j = 0; j < cloud.puffs.length; j++) {
         const puff = cloud.puffs[j]
         const alive = stepSmokePuff(puff, dt)
-        const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale)
+        const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale)
         if (alive) aliveCount++
         positionAttr.setXYZ(j, puff.position.x, puff.position.y, puff.position.z)
         sizeAttr.setX(j, visual.sizeScale)
