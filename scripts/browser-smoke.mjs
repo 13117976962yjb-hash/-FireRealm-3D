@@ -4,7 +4,8 @@ import { chromium } from 'playwright'
 
 const port = 4173
 const baseUrl = `http://127.0.0.1:${port}`
-const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+// Launch Vite directly rather than through npm/sh so cleanup cannot leave orphan child processes.
+const server = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
   stdio: ['ignore', 'pipe', 'pipe'],
   env: { ...process.env, CI: '1' },
 })
