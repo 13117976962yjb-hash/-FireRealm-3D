@@ -63,3 +63,17 @@ describe('pattern-aware trail profile', () => {
     expect(getFireworkTrailProfile('peony', 0, 0, Number.NaN)).toBeCloseTo(0.28)
   })
 })
+
+
+describe('camera-facing firework ribbon width', () => {
+  it('keeps long-burning tails broader than fast crackling stars', async () => {
+    const { getFireworkTrailWidth } = await import('./firework-visuals')
+    expect(getFireworkTrailWidth('willow', 0, 9, 1)).toBeGreaterThan(getFireworkTrailWidth('crackle', 0, 9, 1))
+  })
+  it('tapers toward the old end and clamps invalid values', async () => {
+    const { getFireworkTrailWidth } = await import('./firework-visuals')
+    expect(getFireworkTrailWidth('peony', 0, 9, 1)).toBeGreaterThan(getFireworkTrailWidth('peony', 8, 9, 1))
+    expect(getFireworkTrailWidth('peony', -1, 0, Number.NaN)).toBeGreaterThan(0)
+    expect(getFireworkTrailWidth('peony', 0, 1, 99)).toBeLessThanOrEqual(0.22)
+  })
+})
