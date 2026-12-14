@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
-import { createSmokePuffs, getSmokePuffVisual, injectSmokeAttributes, stepSmokePuff, type SmokePuff } from './smoke'
+import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
@@ -274,16 +274,26 @@ starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3))
 const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x9aa9d9, size: 0.13, transparent: true, opacity: 0.7 }))
 scene.add(stars)
 
-// 低透明度、柔边灰白烟雾纹理；使用普通混合，避免火星式强发光。
+// 多尺度不规则烟雾遮罩：柔化边缘并打破明显的圆形粒子贴片感。
 const smokeCanvas = document.createElement('canvas')
-smokeCanvas.width = 64; smokeCanvas.height = 64
+smokeCanvas.width = 96; smokeCanvas.height = 96
 const smokeContext = smokeCanvas.getContext('2d')!
-const smokeGradient = smokeContext.createRadialGradient(32, 32, 2, 32, 32, 32)
-smokeGradient.addColorStop(0, 'rgba(255,255,255,0.32)')
-smokeGradient.addColorStop(0.45, 'rgba(255,255,255,0.13)')
-smokeGradient.addColorStop(1, 'rgba(255,255,255,0)')
-smokeContext.fillStyle = smokeGradient; smokeContext.fillRect(0, 0, 64, 64)
+const smokeImage = smokeContext.createImageData(96, 96)
+for (let y = 0; y < 96; y++) {
+  for (let x = 0; x < 96; x++) {
+    const index = (y * 96 + x) * 4
+    const alpha = getSmokeTextureAlpha(x / 95, y / 95)
+    smokeImage.data[index] = 255
+    smokeImage.data[index + 1] = 255
+    smokeImage.data[index + 2] = 255
+    smokeImage.data[index + 3] = Math.round(alpha * 92)
+  }
+}
+smokeContext.putImageData(smokeImage, 0, 0)
 const smokeTexture = new THREE.CanvasTexture(smokeCanvas)
+smokeTexture.generateMipmaps = true
+smokeTexture.minFilter = THREE.LinearMipmapLinearFilter
+smokeTexture.magFilter = THREE.LinearFilter
 
 const floor = new THREE.GridHelper(160, 40, 0x172343, 0x101a32)
 floor.position.y = -15
