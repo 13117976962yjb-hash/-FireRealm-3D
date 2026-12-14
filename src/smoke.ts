@@ -5,6 +5,8 @@ export type SmokePuff = {
   velocity: Vector3
   age: number
   life: number
+  sizeScale: number
+  turbulencePhase: number
 }
 
 /** Create a small, low-energy smoke cloud around an aerial burst. */
@@ -18,6 +20,8 @@ export function createSmokePuffs(origin: Vector3, count = 9, random: () => numbe
       velocity: new Vector3(Math.cos(angle) * (0.12 + random() * 0.22), 0.18 + random() * 0.3, Math.sin(angle) * (0.12 + random() * 0.22)),
       age: 0,
       life: 2.4 + random() * 1.2,
+      sizeScale: 0.72 + random() * 0.62,
+      turbulencePhase: random() * Math.PI * 2,
     }
   })
 }
@@ -28,7 +32,45 @@ export function stepSmokePuff(puff: SmokePuff, deltaSeconds: number): boolean {
   const dt = Math.min(deltaSeconds, 0.04)
   puff.age += dt
   puff.velocity.y += 0.24 * dt
+  puff.velocity.x += Math.sin(puff.age * 1.7 + puff.turbulencePhase) * 0.035 * dt
+  puff.velocity.z += Math.cos(puff.age * 1.35 + puff.turbulencePhase * 1.3) * 0.035 * dt
   puff.velocity.multiplyScalar(Math.exp(-0.22 * dt))
   puff.position.addScaledVector(puff.velocity, dt)
   return puff.age < puff.life
+}
+
+
+export type SmokePuffVisual = { sizeScale: number; opacity: number }
+
+/** Expanding, independently fading smoke lobes; values are normalized for GPU attributes. */
+export function getSmokePuffVisual(age: number, life: number, baseSize: number): SmokePuffVisual {
+  const safeLife = Number.isFinite(life) && life > 0 ? life : 1
+  const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
+  const size = Number.isFinite(baseSize) ? Math.min(2, Math.max(0.4, baseSize)) : 1
+  const progress = Math.min(1, safeAge / safeLife)
+  const fadeIn = Math.min(1, safeAge / 0.18)
+  const fadeOut = Math.min(1, Math.max(0, (1 - progress) / 0.42))
+  const envelope = fadeIn * fadeOut
+  return {
+    sizeScale: size * (1 + 1.45 * progress),
+    opacity: 0.62 * envelope,
+  }
+}
+
+/** Add per-puff point size and alpha attributes to Three.js PointsMaterial shaders. */
+export function injectSmokeAttributes(vertexShader: string, fragmentShader: string): { vertexShader: string; fragmentShader: string } {
+  if (!vertexShader.includes('#include <common>') || !vertexShader.includes('gl_PointSize = size;')) {
+    throw new Error('Three.js smoke vertex shader is missing required point chunks.')
+  }
+  if (!fragmentShader.includes('#include <common>') || !fragmentShader.includes('#include <color_fragment>')) {
+    throw new Error('Three.js smoke fragment shader is missing required color chunks.')
+  }
+  return {
+    vertexShader: vertexShader
+      .replace('#include <common>', '#include <common>\\nattribute float aSmokeSize;\\nattribute float aSmokeOpacity;\\nvarying float vSmokeOpacity;')
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSmokeSize;\\n vSmokeOpacity = aSmokeOpacity;'),
+    fragmentShader: fragmentShader
+      .replace('#include <common>', '#include <common>\\nvarying float vSmokeOpacity;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\\ndiffuseColor.a *= vSmokeOpacity;'),
+  }
 }
