@@ -18,7 +18,7 @@ type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vec
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
-type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[] }
+type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; shader?: THREE.Shader }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
 type Particle = {
   position: THREE.Vector3
@@ -539,7 +539,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
-  smokeClouds.push({ points, puffs })
+  smokeClouds.push({ points, puffs, shader: smokeShader })
   while (smokeClouds.length > MAX_SMOKE_CLOUDS) {
     const oldest = smokeClouds.shift()!
     scene.remove(oldest.points)
