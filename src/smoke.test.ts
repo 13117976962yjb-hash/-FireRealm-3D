@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff } from './smoke'
+import { createSmokePuffs, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff } from './smoke'
 
 describe('烟花烟雾扩散', () => {
   it('生成数量受限且从爆点附近开始', () => {
@@ -36,6 +36,20 @@ describe('烟花烟雾扩散', () => {
 
 
 describe('烟雾体积层次与着色', () => {
+  it('每团烟雾由三个不同尺度和偏移的柔和层构成', () => {
+    const core = getSmokeLayerVisual(0.8, 1.2, 0)
+    const upper = getSmokeLayerVisual(0.8, 1.2, 1)
+    const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
+    expect(core.sizeScale).toBe(1)
+    expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
+    expect(wisp.sizeScale).toBeLessThan(core.sizeScale)
+    expect(upper.opacityScale).toBeGreaterThan(wisp.opacityScale)
+    expect([core, upper, wisp].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
+    expect(getSmokeLayerVisual(Number.NaN, Number.NaN, Number.NaN)).toEqual({
+      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.72,
+    })
+  })
+
   it('烟雾随生命周期膨胀，并在消散时降低透明度', () => {
     const early = getSmokePuffVisual(0.2, 3, 1)
     const late = getSmokePuffVisual(2.8, 3, 1)
