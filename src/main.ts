@@ -1001,7 +1001,7 @@ function animate() {
     for (const group of dirtyGroups) {
       if (!groupParticleCounts.has(group)) continue
       const cloud = group.children[0] as THREE.Points
-      const trailCloud = group.children[1] as THREE.LineSegments
+      const trailCloud = group.children[1] as THREE.Mesh
       ;(cloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
       ;(cloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
       ;(trailCloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
