@@ -472,12 +472,25 @@ updateCamera()
 
 function disposeParticleGroup(group: THREE.Group) {
   scene.remove(group)
+  const disposedGeometries = new Set<THREE.BufferGeometry>()
+  const disposedMaterials = new Set<THREE.Material>()
+  const disposedTextures = new Set<THREE.Texture>()
   group.traverse(object => {
     if (object instanceof THREE.Points || object instanceof THREE.LineSegments) {
-      object.geometry.dispose()
-      const material = object.material
-      if (Array.isArray(material)) material.forEach(item => { if (item instanceof THREE.PointsMaterial) item.map?.dispose(); item.dispose() })
-      else { if (material instanceof THREE.PointsMaterial) material.map?.dispose(); material.dispose() }
+      if (!disposedGeometries.has(object.geometry)) {
+        disposedGeometries.add(object.geometry)
+        object.geometry.dispose()
+      }
+      const materials = Array.isArray(object.material) ? object.material : [object.material]
+      for (const material of materials) {
+        if (disposedMaterials.has(material)) continue
+        disposedMaterials.add(material)
+        if (material instanceof THREE.PointsMaterial && material.map && !disposedTextures.has(material.map)) {
+          disposedTextures.add(material.map)
+          material.map.dispose()
+        }
+        material.dispose()
+      }
     }
   })
   groupParticleCounts.delete(group)
@@ -547,12 +560,46 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   sparkGradient.addColorStop(0, 'rgba(255,255,255,1)'); sparkGradient.addColorStop(0.16, 'rgba(255,255,255,0.72)'); sparkGradient.addColorStop(0.48, 'rgba(255,255,255,0.16)'); sparkGradient.addColorStop(1, 'rgba(255,255,255,0)')
   sparkContext.fillStyle = sparkGradient; sparkContext.fillRect(0, 0, 64, 64)
   const sparkTexture = new THREE.CanvasTexture(sparkCanvas)
-  const material = new THREE.PointsMaterial({ map: sparkTexture, alphaTest: 0.015, size: quality === '极致' ? 0.17 : 0.14, vertexColors: true, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true })
+  // 双层星点：外围光晕负责柔和扩散，内层燃烧核心保持清晰亮度。
+  // 两层共享动态几何数据，避免每帧重复写入两份 position/color buffer。
+  const haloMaterial = new THREE.PointsMaterial({
+    map: sparkTexture,
+    alphaTest: 0.003,
+    size: quality === '极致' ? 0.42 : 0.34,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.19,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+    toneMapped: false,
+  })
+  haloMaterial.onBeforeCompile = shader => {
+    shader.vertexShader = injectSparkSizeAttribute(shader.vertexShader)
+  }
+  const halo = new THREE.Points(geometry, haloMaterial)
+  halo.frustumCulled = false
+  halo.renderOrder = -1
+  group.add(halo)
+
+  const material = new THREE.PointsMaterial({
+    map: sparkTexture,
+    alphaTest: 0.02,
+    size: quality === '极致' ? 0.105 : 0.09,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.96,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+    toneMapped: false,
+  })
   material.onBeforeCompile = shader => {
     shader.vertexShader = injectSparkSizeAttribute(shader.vertexShader)
   }
   const cloud = new THREE.Points(geometry, material)
   cloud.frustumCulled = false
+  cloud.renderOrder = 1
   group.add(cloud)
 
   const trailGeometry = new THREE.BufferGeometry()
