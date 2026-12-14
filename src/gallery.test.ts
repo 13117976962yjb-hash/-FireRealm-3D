@@ -3,6 +3,7 @@ import { cloneGalleryStrokes, validateGalleryWork, type GalleryWork } from './ga
 
 const validWork: GalleryWork = {
   schemaVersion: 1,
+  kind: 'custom',
   id: 'work-1',
   title: '测试烟花',
   createdAt: 1,
