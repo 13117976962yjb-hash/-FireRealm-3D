@@ -395,6 +395,8 @@ const trailSideScratch = new THREE.Vector3()
 const trailWorldUp = new THREE.Vector3(0, 1, 0)
 const trailWorldForward = new THREE.Vector3(0, 0, 1)
 const TRAIL_VERTEX_TINTS = new Float32Array([0.22, 1, 0.22, 0.22, 1, 1, 1, 0.22, 1, 1, 0.22, 0.22])
+const smokeVisualScratch = { sizeScale: 1, opacity: 0 }
+const smokeLayerScratch = { offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 1, opacityScale: 0.72 }
 let selectedColor = '#ffbd65'
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
@@ -890,11 +892,11 @@ function animate() {
       for (let j = 0; j < cloud.puffs.length; j++) {
         const puff = cloud.puffs[j]
         const alive = stepSmokePuff(puff, dt)
-        const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale)
+        const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale, smokeVisualScratch)
         if (alive) aliveCount++
         for (let layer = 0; layer < 3; layer++) {
           const index = j * 3 + layer
-          const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer)
+          const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer, smokeLayerScratch)
           positionAttr.setXYZ(index,
             puff.position.x + layerVisual.offsetX,
             puff.position.y + layerVisual.offsetY,
