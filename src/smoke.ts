@@ -64,6 +64,9 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   }
 }
 
+/** Canvas alpha byte scale: keep smoke visible after material and per-puff alpha multiplication. */
+export const SMOKE_TEXTURE_ALPHA_SCALE = 210
+
 /** Stable lattice hash used to build deterministic, non-repeating smoke noise. */
 function hashNoise2D(x: number, y: number): number {
   const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123
