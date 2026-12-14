@@ -122,3 +122,39 @@ select option{background:#111a2d;color:#e8edf9}
   .gallery-card>img{height:92px}
   .gallery-card-actions button{min-height:36px}
 }
+
+
+/* 布局修复：控制台可折叠，主舞台始终限制在视口内，长控制项由页面/侧栏滚动承载。 */
+html,body,#app{width:100%;max-width:100%;min-height:100%;overflow-x:hidden}
+body{min-width:320px}
+.shell{width:100%;min-width:0}
+.stage-wrap{align-items:start;min-width:0}
+.stage{width:100%;height:clamp(460px,calc(100svh - 170px),820px);min-height:460px;max-height:none}
+.panel{min-width:0;max-height:calc(100svh - 112px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#53617d66 transparent}
+.panel-heading-actions{display:flex;align-items:center;gap:10px}
+.panel-collapse{min-height:32px;padding:0 10px;border:1px solid #ffffff24;border-radius:8px;background:#ffffff09;color:#c4cee2;font-size:10px;white-space:nowrap}
+.panel-reopen{border-color:#d9aa6d66;color:#f0c58b}
+.panel-collapsed .stage-wrap{grid-template-columns:minmax(0,1fr)}
+.panel-collapsed #control-panel{display:none}
+@media(max-width:900px) and (min-width:681px){
+  .stage-wrap{grid-template-columns:minmax(0,1fr) minmax(250px,290px)}
+  .panel{max-height:calc(100svh - 100px);padding:15px 13px}
+  .stage{height:clamp(430px,calc(100svh - 150px),760px);min-height:430px}
+}
+@media(max-width:680px){
+  .shell{padding:0 12px}
+  .stage-wrap{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:12px 0 18px;min-height:0}
+  .stage{width:100%;height:clamp(300px,48svh,520px);min-height:300px;max-height:none;flex:none}
+  .panel{width:100%;max-height:none;overflow:visible;padding:16px}
+  .panel-collapse{min-height:38px;padding:0 12px;font-size:11px}
+  .panel-collapsed .stage-wrap{display:block}
+  .panel-collapsed #control-panel{display:none}
+  .panel-reopen{min-height:36px}
+  footer{min-height:45px;height:auto;padding:10px 0;flex-wrap:wrap}
+}
+@media(max-width:380px){
+  .top-actions{gap:5px}
+  .top-actions .status{display:none}
+  .sound-toggle{padding:6px 7px;font-size:9px}
+  .stage{height:42svh;min-height:280px}
+}
