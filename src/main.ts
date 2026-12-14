@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -567,9 +567,9 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const positions = new Float32Array(count * 3)
   const colors = new Float32Array(count * 3)
   // 每个粒子保留 10 个轨迹点，长尾烟花降低采样频率以保留更长的运动轨迹。
-  const trailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 2 * 3)
-  const trailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 2 * 3)
-  for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 2; i++) trailPositions[i * 3 + 1] = -10000
+  const trailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 6 * 3)
+  const trailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 6 * 3)
+  for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 6; i++) trailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -632,8 +632,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
-  const trailCloud = new THREE.LineSegments(trailGeometry, trailMaterial)
+  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  const trailCloud = new THREE.Mesh(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   group.add(trailCloud)
   // 保持 children[0]/children[1] 分别为核心星点和尾迹，供固定步长更新逻辑使用。
@@ -928,7 +928,7 @@ function animate() {
       }
 
       const cloud = p.group.children[0] as THREE.Points
-      const trailCloud = p.group.children[1] as THREE.LineSegments
+      const trailCloud = p.group.children[1] as THREE.Mesh
       const positionAttr = cloud.geometry.attributes.position as THREE.BufferAttribute
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
@@ -955,24 +955,39 @@ function animate() {
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
-        const vertex = p.index * TRAIL_SEGMENT_COUNT * 2 + j * 2
+        const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 6
         const valid = Boolean(a && b)
-        if (valid) {
-          trailPositionAttr.setXYZ(vertex, a!.x, a!.y, a!.z)
-          trailPositionAttr.setXYZ(vertex + 1, b!.x, b!.y, b!.z)
-        } else {
-          trailPositionAttr.setXYZ(vertex, 0, -10000, 0)
-          trailPositionAttr.setXYZ(vertex + 1, 0, -10000, 0)
-        }
         const trailFade = valid ? fade * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
-        for (let k = 0; k < 2; k++) trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade, p.color.g * trailFade, p.color.b * trailFade)
+        if (valid) {
+          const tangent = new THREE.Vector3().subVectors(a!, b!)
+          const viewDirection = new THREE.Vector3().subVectors(camera.position, a!.clone().add(b!).multiplyScalar(0.5))
+          const side = tangent.lengthSq() > 1e-8 ? tangent.cross(viewDirection).normalize() : new THREE.Vector3()
+          if (side.lengthSq() < 1e-8) side.set(1, 0, 0)
+          const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale)
+          const halfWidth = width * 0.5
+          const ax = a!.x + side.x * halfWidth, ay = a!.y + side.y * halfWidth, az = a!.z + side.z * halfWidth
+          const bx = a!.x - side.x * halfWidth, by = a!.y - side.y * halfWidth, bz = a!.z - side.z * halfWidth
+          const cx = b!.x + side.x * halfWidth * 0.58, cy = b!.y + side.y * halfWidth * 0.58, cz = b!.z + side.z * halfWidth * 0.58
+          const dx = b!.x - side.x * halfWidth * 0.58, dy = b!.y - side.y * halfWidth * 0.58, dz = b!.z - side.z * halfWidth * 0.58
+          const vertices = [[ax, ay, az], [bx, by, bz], [cx, cy, cz], [cx, cy, cz], [bx, by, bz], [dx, dy, dz]]
+          for (let k = 0; k < 6; k++) {
+            trailPositionAttr.setXYZ(vertex + k, vertices[k][0], vertices[k][1], vertices[k][2])
+            const tint = k === 0 || k === 2 || k === 3 ? 1 : 0.72
+            trailColorAttr.setXYZ(vertex + k, p.color.r * trailFade * tint, p.color.g * trailFade * tint, p.color.b * trailFade * tint)
+          }
+        } else {
+          for (let k = 0; k < 6; k++) {
+            trailPositionAttr.setXYZ(vertex + k, 0, -10000, 0)
+            trailColorAttr.setXYZ(vertex + k, 0, 0, 0)
+          }
+        }
       }
       if (p.life <= 0) {
         const group = p.group
         positionAttr.setXYZ(p.index, 0, -10000, 0)
         colorAttr.setXYZ(p.index, 0, 0, 0)
-        for (let j = 0; j < TRAIL_SEGMENT_COUNT * 2; j++) {
-          const trailIndex = p.index * TRAIL_SEGMENT_COUNT * 2 + j
+        for (let j = 0; j < TRAIL_SEGMENT_COUNT * 6; j++) {
+          const trailIndex = p.index * TRAIL_SEGMENT_COUNT * 6 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
         }
