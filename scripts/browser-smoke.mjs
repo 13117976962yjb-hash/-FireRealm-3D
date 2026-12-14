@@ -85,6 +85,46 @@ try {
   }
 
   console.log(JSON.stringify({ dimensions, glState, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
+
+  // Emulate a touch-first Android-sized viewport as a responsive/input regression check.
+  const mobileContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    const mobilePage = await mobileContext.newPage()
+    const mobileErrors = []
+    mobilePage.on('pageerror', error => mobileErrors.push(error.message))
+    await mobilePage.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
+    await mobilePage.waitForSelector('#stage canvas', { timeout: 15_000 })
+    await mobilePage.locator('#launch').tap()
+    await mobilePage.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+    await mobilePage.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
+    const mobileState = await mobilePage.locator('#stage canvas').first().evaluate(element => {
+      const gl = element.getContext('webgl2')
+      return {
+        width: element.width,
+        height: element.height,
+        viewportWidth: window.innerWidth,
+        contextAvailable: Boolean(gl),
+        contextLost: gl ? gl.isContextLost() : true,
+        glError: gl ? gl.getError() : -1,
+      }
+    })
+    if (mobileState.width < 320 || mobileState.height < 240 || !mobileState.contextAvailable || mobileState.contextLost || mobileState.glError !== 0) {
+      throw new Error(`Mobile WebGL check failed: ${JSON.stringify(mobileState)}`)
+    }
+    if (mobileErrors.length) throw new Error(`Mobile browser errors: ${mobileErrors.join('\\n')}`)
+    await mkdir('artifacts', { recursive: true })
+    await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-smoke.png', fullPage: true })
+    await mobilePage.locator('#return-create').tap()
+    await mobilePage.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+    console.log(JSON.stringify({ mobileState, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
+  } finally {
+    await mobileContext.close()
+  }
 } catch (error) {
   console.error(error)
   process.exitCode = 1
