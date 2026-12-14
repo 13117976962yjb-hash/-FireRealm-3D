@@ -392,6 +392,8 @@ const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
 const trailTangentScratch = new THREE.Vector3()
 const trailViewScratch = new THREE.Vector3()
 const trailSideScratch = new THREE.Vector3()
+const trailWorldUp = new THREE.Vector3(0, 1, 0)
+const trailWorldForward = new THREE.Vector3(0, 0, 1)
 const TRAIL_VERTEX_TINTS = new Float32Array([0.22, 1, 0.22, 0.22, 1, 1, 1, 0.22, 1, 1, 0.22, 0.22])
 let selectedColor = '#ffbd65'
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
@@ -949,8 +951,8 @@ function animate() {
           trailTangentScratch.subVectors(a!, b!)
           trailViewScratch.copy(camera.position).sub(a!).sub(b!).multiplyScalar(0.5)
           trailSideScratch.crossVectors(trailTangentScratch, trailViewScratch)
-          if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.crossVectors(trailTangentScratch, new THREE.Vector3(0, 1, 0))
-          if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.crossVectors(trailTangentScratch, new THREE.Vector3(0, 0, 1))
+          if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.crossVectors(trailTangentScratch, trailWorldUp)
+          if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.crossVectors(trailTangentScratch, trailWorldForward)
           if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.set(1, 0, 0)
           else trailSideScratch.normalize()
           const sideX = trailSideScratch.x, sideY = trailSideScratch.y, sideZ = trailSideScratch.z
