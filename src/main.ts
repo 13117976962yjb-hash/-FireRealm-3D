@@ -364,6 +364,7 @@ const fountainEmitters: FountainEmitter[] = []
 const showQueue: ScheduledShowLaunch[] = []
 let fireworkSession: FireworkSession | null = null
 let sessionCapturePending = false
+let sessionPeakParticleCount = 0
 let sessionThumbnail = ''
 let sessionFinished = false
 let showElapsed = 0
@@ -930,7 +931,7 @@ function animate() {
   waterUniforms.uPulseAge.value = waterPulseAge
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   renderer.render(scene, camera)
-  if (sessionCapturePending && particles.length > 0) captureFireworkSessionFrame()
+  if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
   if (fireworkSession && !sessionFinished && !sessionCapturePending && !hasActiveFireworkObjects()) finishFireworkSession()
   fpsFrames++
   const now = performance.now()
@@ -998,6 +999,7 @@ function beginFireworkSession(kind: FireworkSession['kind'], strokes: DrawingStr
     color: selectedColor, power, quality, ...(showPlanId ? { showPlanId } : {}),
   }
   sessionCapturePending = true
+  sessionPeakParticleCount = 0
   sessionThumbnail = ''
   sessionFinished = false
   document.querySelector<HTMLElement>('#firework-result')!.hidden = true
@@ -1005,6 +1007,7 @@ function beginFireworkSession(kind: FireworkSession['kind'], strokes: DrawingStr
 
 function captureFireworkSessionFrame() {
   sessionCapturePending = false
+  sessionPeakParticleCount = Math.max(sessionPeakParticleCount, particles.length)
   try {
     const source = renderer.domElement
     const width = Math.min(960, source.width)
@@ -1738,8 +1741,12 @@ renderer.domElement.addEventListener('pointerup', e => {
   const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y
   activePointers.delete(e.pointerId)
   if (wasSinglePointer && drag && !gestureWasPinch && Math.hypot(dx, dy) < 7) {
-    if (!viewingMode) enterViewingMode()
-    launchAt(e.clientX, e.clientY)
+    const resultOpen = !document.querySelector<HTMLElement>('#firework-result')!.hidden
+    const galleryOpen = !document.querySelector<HTMLElement>('#gallery-panel')!.hidden
+    if (!resultOpen && !galleryOpen) {
+      if (!viewingMode) enterViewingMode()
+      launchAt(e.clientX, e.clientY)
+    }
   }
   drag = false
   pinchStartDistance = 0
