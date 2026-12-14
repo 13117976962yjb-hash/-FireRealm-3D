@@ -336,18 +336,18 @@ const waterMaterial = new THREE.ShaderMaterial({
       float broadWave = sin(world.x * 0.19 + uTime * 0.42 + sin(world.y * 0.11 - uTime * 0.24));
       float fineWave = sin(world.x * 0.63 - world.y * 0.31 + uTime * 0.72);
       float horizonFade = smoothstep(0.0, 0.42, vUv.y);
-      float pulseRadius = max(0.0, uPulseAge) * 13.0;
+      float pulseRadius = max(0.0, uPulseAge) * 8.0;
       float distanceToPulse = distance(world, uPulsePosition);
-      float ring = exp(-pow((distanceToPulse - pulseRadius) / 1.15, 2.0)) * exp(-max(0.0, uPulseAge) * 0.82);
+      float ring = exp(-pow((distanceToPulse - pulseRadius) / 2.2, 2.0)) * exp(-max(0.0, uPulseAge) * 1.15);
       float shimmer = pow(max(0.0, broadWave * 0.55 + fineWave * 0.22 + 0.23), 5.0);
-      float reflection = shimmer * horizonFade * 0.20 + ring * 0.48;
+      float reflection = shimmer * horizonFade * 0.18 + ring * 0.075;
       vec3 deep = vec3(0.012, 0.027, 0.052);
       vec3 blue = vec3(0.045, 0.105, 0.16);
       vec3 color = mix(deep, blue, horizonFade * (0.35 + 0.18 * broadWave));
       color += vec3(0.20, 0.31, 0.39) * shimmer * horizonFade * 0.16;
       color += uPulseColor * reflection;
       // 爆炸瞬间的宽幅柔光会短暂铺在水面，随后比波纹更快消退。
-      color += mix(vec3(0.20, 0.29, 0.39), uPulseColor, 0.42) * uFlashStrength * horizonFade * 0.13;
+      color += mix(vec3(0.20, 0.29, 0.39), uPulseColor, 0.32) * uFlashStrength * horizonFade * 0.035;
       gl_FragColor = vec4(color, 0.96);
     }
   `,
@@ -528,8 +528,8 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   for (const attribute of Object.values(geometry.attributes)) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
-  const smokeTint = new THREE.Color(0x8993a1).lerp(burstColor, 0.12)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 6.5, vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const smokeTint = new THREE.Color(0x697482).lerp(burstColor, 0.08)
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 6.2, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -600,7 +600,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     vertexColors: true,
     transparent: true,
     opacity: 0.38,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
     depthWrite: false,
     sizeAttenuation: true,
     toneMapped: false,
@@ -680,12 +680,12 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     const lineColors: number[] = []
     for (let i = 0; i < reflected.length; i += stride) {
       const particle = reflected[i]
-      const dx = particle.velocity.x * 0.16
-      const dz = particle.velocity.z * 0.16
+      const dx = particle.velocity.x * 0.055
+      const dz = particle.velocity.z * 0.055
       const x = origin.x + dx
-      const startZ = origin.z + 0.9 + Math.abs(particle.velocity.y) * 0.035
-      const length = Math.min(13, 2.2 + Math.max(0, origin.y + 14) * 0.24 + random() * 2.8)
-      const bend = (random() - 0.5) * 0.34
+      const startZ = origin.z + 0.45 + Math.abs(particle.velocity.y) * 0.012
+      const length = Math.min(5.2, 1.0 + Math.max(0, origin.y + 14) * 0.085 + random() * 0.9)
+      const bend = (random() - 0.5) * 0.10
       const color = particle.displayColor
       const points = [
         [x, 0, startZ],
@@ -703,7 +703,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     const reflectionMaterial = new THREE.LineBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.085,
       blending: THREE.AdditiveBlending,
       depthTest: false,
       depthWrite: false,
@@ -714,7 +714,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     reflectionObject.renderOrder = -3
     reflectionObject.frustumCulled = false
     scene.add(reflectionObject)
-    waterReflections.push({ object: reflectionObject, age: 0, life: 1.65 })
+    waterReflections.push({ object: reflectionObject, age: 0, life: 1.25 })
     while (waterReflections.length > MAX_WATER_REFLECTIONS) {
       const oldest = waterReflections.shift()!
       scene.remove(oldest.object)
@@ -912,7 +912,7 @@ function animate() {
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.4 : 0
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.34 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
@@ -1047,7 +1047,7 @@ function animate() {
       const reflection = waterReflections[i]
       reflection.age += frameDelta
       const fade = Math.max(0, 1 - reflection.age / reflection.life)
-      ;(reflection.object.material as THREE.LineBasicMaterial).opacity = 0.24 * fade * fade
+      ;(reflection.object.material as THREE.LineBasicMaterial).opacity = 0.085 * fade * fade
       if (reflection.age >= reflection.life) {
         scene.remove(reflection.object)
         reflection.object.geometry.dispose()
