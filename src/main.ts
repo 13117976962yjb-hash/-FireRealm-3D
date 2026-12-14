@@ -35,6 +35,7 @@ type Particle = {
   maxLife: number
   trailScale: number
   displayColor: THREE.Color
+  custom: boolean
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!
@@ -342,7 +343,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   if (playSound) playBurstSound(presetId)
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
-  const requestedCount = countOverride ?? getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth)
+  const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return false
   const color = new THREE.Color(selectedColor)
@@ -417,7 +418,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     const velocityVariation = isCustomBurst ? 0.985 + random() * 0.03 : 0.78 + random() * 0.42
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
     const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
-    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone() })
+    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst })
   }
   groupParticleCounts.set(group, count)
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
@@ -609,7 +610,7 @@ function animate() {
       const p = particles[i]
       p.life -= dt
       p.age += dt
-      stepParticle(p.position, p.velocity, dt, getFireworkGravityScale(p.pattern))
+      stepParticle(p.position, p.velocity, dt, p.custom ? 0.08 : getFireworkGravityScale(p.pattern))
       p.trailAccumulator += dt
       const trailInterval = getFireworkTrailSampleInterval(p.pattern)
       if (p.trailAccumulator >= trailInterval) {
