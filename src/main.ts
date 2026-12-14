@@ -18,7 +18,7 @@ type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vec
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
-type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; shader?: THREE.Shader }
+type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
 type Particle = {
   position: THREE.Vector3
@@ -530,13 +530,13 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   }
   const smokeTint = new THREE.Color(0x8993a1).lerp(burstColor, 0.12)
   const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 2.8, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
-  let smokeShader: THREE.Shader | undefined
+  let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
     shader.vertexShader = injected.vertexShader
     shader.fragmentShader = injected.fragmentShader
     shader.uniforms.uSmokeTime = { value: simulationElapsed }
-    smokeShader = shader
+    smokeShader = shader as unknown as NonNullable<SmokeCloud['shader']>
   }
   material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v4'
   const points = new THREE.Points(geometry, material)
