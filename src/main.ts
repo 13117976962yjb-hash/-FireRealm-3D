@@ -16,6 +16,7 @@ type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
 type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[] }
+type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -327,6 +328,8 @@ waterSurface.visible = false
 waterSurface.renderOrder = -4
 scene.add(waterSurface)
 let waterPulseAge = 99
+const waterReflections: WaterReflection[] = []
+const MAX_WATER_REFLECTIONS = 5
 
 const particles: Particle[] = []
 const smokeClouds: SmokeCloud[] = []
@@ -561,6 +564,57 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst })
   }
   groupParticleCounts.set(group, count)
+  // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
+  // 倒影与真实粒子分离管理，限制数量，避免长期演出造成显存累积。
+  if (viewingMode && depth === 0) {
+    const reflected = particles.slice(-count)
+    const stride = Math.max(1, Math.ceil(reflected.length / 150))
+    const linePositions: number[] = []
+    const lineColors: number[] = []
+    for (let i = 0; i < reflected.length; i += stride) {
+      const particle = reflected[i]
+      const dx = particle.velocity.x * 0.16
+      const dz = particle.velocity.z * 0.16
+      const x = origin.x + dx
+      const startZ = origin.z + 0.9 + Math.abs(particle.velocity.y) * 0.035
+      const length = Math.min(13, 2.2 + Math.max(0, origin.y + 14) * 0.24 + random() * 2.8)
+      const bend = (random() - 0.5) * 0.34
+      const color = particle.displayColor
+      const points = [
+        [x, 0, startZ],
+        [x + bend, 0, startZ + length * 0.46],
+        [x + bend * 0.55 + dx * 0.12, 0, startZ + length],
+      ]
+      for (let p = 0; p < points.length - 1; p++) {
+        linePositions.push(...points[p], ...points[p + 1])
+        lineColors.push(color.r, color.g, color.b, color.r, color.g, color.b)
+      }
+    }
+    const reflectionGeometry = new THREE.BufferGeometry()
+    reflectionGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3))
+    reflectionGeometry.setAttribute('color', new THREE.Float32BufferAttribute(lineColors, 3))
+    const reflectionMaterial = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const reflectionObject = new THREE.LineSegments(reflectionGeometry, reflectionMaterial)
+    reflectionObject.position.y = -14.66
+    reflectionObject.renderOrder = -3
+    reflectionObject.frustumCulled = false
+    scene.add(reflectionObject)
+    waterReflections.push({ object: reflectionObject, age: 0, life: 1.65 })
+    while (waterReflections.length > MAX_WATER_REFLECTIONS) {
+      const oldest = waterReflections.shift()!
+      scene.remove(oldest.object)
+      oldest.object.geometry.dispose()
+      ;(oldest.object.material as THREE.Material).dispose()
+    }
+  }
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
   if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin)
   // 中心闪光
@@ -827,7 +881,21 @@ function animate() {
     }
   }
   waterUniforms.uTime.value = simulationElapsed
-  if (!paused) waterPulseAge = Math.min(99, waterPulseAge + frameDelta)
+  if (!paused) {
+    waterPulseAge = Math.min(99, waterPulseAge + frameDelta)
+    for (let i = waterReflections.length - 1; i >= 0; i--) {
+      const reflection = waterReflections[i]
+      reflection.age += frameDelta
+      const fade = Math.max(0, 1 - reflection.age / reflection.life)
+      ;(reflection.object.material as THREE.LineBasicMaterial).opacity = 0.24 * fade * fade
+      if (reflection.age >= reflection.life) {
+        scene.remove(reflection.object)
+        reflection.object.geometry.dispose()
+        ;(reflection.object.material as THREE.Material).dispose()
+        waterReflections.splice(i, 1)
+      }
+    }
+  }
   waterUniforms.uPulseAge.value = waterPulseAge
   renderer.render(scene, camera)
   fpsFrames++
