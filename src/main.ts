@@ -3,7 +3,7 @@ import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -634,7 +634,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
   const trailCloud = new THREE.Mesh(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   group.add(trailCloud)
@@ -942,7 +942,7 @@ function animate() {
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
-      let fade = Math.pow(THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1), 1.35)
+      let fade = Math.pow(THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1), 1.05)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
       fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)
@@ -960,7 +960,7 @@ function animate() {
       }
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
-      colorAttr.setXYZ(p.index, displayColor.r * fade, displayColor.g * fade, displayColor.b * fade)
+      const starBrightness = getFireworkStarBrightness(p.pattern, p.age, p.maxLife)\n      colorAttr.setXYZ(p.index, displayColor.r * fade * starBrightness, displayColor.g * fade * starBrightness, displayColor.b * fade * starBrightness)
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
