@@ -286,7 +286,7 @@ for (let y = 0; y < 96; y++) {
     smokeImage.data[index] = 255
     smokeImage.data[index + 1] = 255
     smokeImage.data[index + 2] = 255
-    smokeImage.data[index + 3] = Math.round(alpha * 92)
+    smokeImage.data[index + 3] = Math.round(alpha * SMOKE_TEXTURE_ALPHA_SCALE)
   }
 }
 smokeContext.putImageData(smokeImage, 0, 0)
@@ -527,7 +527,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
   const smokeTint = new THREE.Color(0x8993a1).lerp(burstColor, 0.12)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 3.1, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 3.1, transparent: true, opacity: 0.58, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
     shader.vertexShader = injected.vertexShader
@@ -591,10 +591,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const haloMaterial = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.003,
-    size: quality === '极致' ? 0.42 : 0.34,
+    size: quality === '极致' ? 0.82 : 0.68,
     vertexColors: true,
     transparent: true,
-    opacity: 0.19,
+    opacity: 0.38,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -610,7 +610,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const material = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.02,
-    size: quality === '极致' ? 0.105 : 0.09,
+    size: quality === '极致' ? 0.19 : 0.16,
     vertexColors: true,
     transparent: true,
     opacity: 0.96,
@@ -899,7 +899,7 @@ function animate() {
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.34 : 0
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.58 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
