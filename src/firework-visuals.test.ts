@@ -16,9 +16,19 @@ describe('spark size shader injection', () => {
 })
 
 
-import { getFireworkBurnFlicker, getFireworkLateralAcceleration } from './firework-visuals'
+import { getFireworkBurnFlicker, getFireworkLateralAcceleration, getFireworkStarBrightness } from './firework-visuals'
 
 describe('pattern-specific firework motion and burn', () => {
+  it('keeps the burning core bright and bounds its intensity over the full lifetime', () => {
+    const fresh = getFireworkStarBrightness('peony', 0, 3)
+    const late = getFireworkStarBrightness('peony', 2.8, 3)
+    expect(fresh).toBeGreaterThan(late)
+    expect(fresh).toBeLessThanOrEqual(1.62)
+    expect(late).toBeGreaterThanOrEqual(1.15)
+    expect(getFireworkStarBrightness('bees', 0, 3)).toBeLessThan(fresh)
+    expect(getFireworkStarBrightness('peony', Number.NaN, 0)).toBe(1.6)
+  })
+
   it('adds deterministic leaf drift and keeps ordinary shells radial', () => {
     const first = getFireworkLateralAcceleration('falling-leaves', 0.7, 12)
     expect(first).toEqual(getFireworkLateralAcceleration('falling-leaves', 0.7, 12))
