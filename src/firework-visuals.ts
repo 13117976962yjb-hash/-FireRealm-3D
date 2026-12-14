@@ -263,3 +263,27 @@ export function getFireworkTrailWidth(pattern: FireworkPattern, segmentIndex: nu
   const taper = 1 - 0.78 * (index / count)
   return Math.min(0.22, Math.max(0.012, base * scale * taper))
 }
+
+
+/** Build a stable ribbon side vector; camera-parallel trails must not collapse to zero area. */
+export function getFireworkTrailSide(
+  tangent: [number, number, number],
+  viewDirection: [number, number, number],
+): [number, number, number] {
+  const finite = (value: number) => Number.isFinite(value) ? value : 0
+  const tx = finite(tangent[0]), ty = finite(tangent[1]), tz = finite(tangent[2])
+  const vx = finite(viewDirection[0]), vy = finite(viewDirection[1]), vz = finite(viewDirection[2])
+  const cross = (ax: number, ay: number, az: number, bx: number, by: number, bz: number): [number, number, number] => [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
+  let side = cross(tx, ty, tz, vx, vy, vz)
+  let length = Math.hypot(...side)
+  if (length < 1e-7) {
+    side = cross(tx, ty, tz, 0, 1, 0)
+    length = Math.hypot(...side)
+  }
+  if (length < 1e-7) {
+    side = cross(tx, ty, tz, 0, 0, 1)
+    length = Math.hypot(...side)
+  }
+  if (length < 1e-7) return [1, 0, 0]
+  return [side[0] / length, side[1] / length, side[2] / length]
+}
