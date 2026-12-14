@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createSmokePuffs, getSmokePuffVisual, injectSmokeAttributes, stepSmokePuff } from './smoke'
+import { createSmokePuffs, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, stepSmokePuff } from './smoke'
 
 describe('烟花烟雾扩散', () => {
   it('生成数量受限且从爆点附近开始', () => {
@@ -57,6 +57,16 @@ describe('烟雾体积层次与着色', () => {
     expect(fresh.opacity).toBeGreaterThan(settled.opacity)
     expect(dim.opacity).toBeLessThan(fresh.opacity)
     expect(getSmokePuffVisual(0.2, 3, 1, Number.NaN).opacity).toBe(fresh.opacity)
+  })
+
+  it('烟雾纹理边缘不规则、柔和且结果确定', () => {
+    const center = getSmokeTextureAlpha(0.5, 0.5)
+    const edgeA = getSmokeTextureAlpha(0.98, 0.5)
+    const edgeB = getSmokeTextureAlpha(0.88, 0.5)
+    expect(center).toBeGreaterThan(edgeA)
+    expect(edgeA).toBeLessThan(edgeB)
+    expect(getSmokeTextureAlpha(0.72, 0.31)).toBe(getSmokeTextureAlpha(0.72, 0.31))
+    expect(getSmokeTextureAlpha(Number.NaN, 0.5)).toBe(0)
   })
 
   it('为烟雾顶点注入独立尺寸和片元透明度', () => {
