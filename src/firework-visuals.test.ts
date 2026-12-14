@@ -6,7 +6,7 @@ describe('spark size shader injection', () => {
     const source = '#include <common>\nvoid main() { gl_PointSize = size; }'
     const result = injectSparkSizeAttribute(source)
     expect(result).toContain('#include <common>\nattribute float aSparkSize;')
-    expect(result).not.toContain('\\\\nattribute float aSparkSize;')
+    expect(result).not.toContain('\\nattribute float aSparkSize;')
     expect(result).toContain('gl_PointSize = size * aSparkSize;')
   })
 
