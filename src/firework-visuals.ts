@@ -179,3 +179,13 @@ export function getFireworkGravityScale(pattern: FireworkPattern): number {
   if (pattern === 'darting-stars') return 0.68
   return 1
 }
+
+/** Inject the per-particle size attribute using a real GLSL newline. */
+export function injectSparkSizeAttribute(vertexShader: string): string {
+  if (!vertexShader.includes('#include <common>')) {
+    throw new Error('Three.js vertex shader is missing the common include.')
+  }
+  return vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float aSparkSize;')
+    .replace('gl_PointSize = size;', 'gl_PointSize = size * aSparkSize;')
+}
