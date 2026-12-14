@@ -93,6 +93,11 @@ describe('烟雾体积层次与着色', () => {
     const edgeA = getSmokeTextureAlpha(0.98, 0.5)
     const edgeB = getSmokeTextureAlpha(0.82, 0.5)
     expect(center).toBeGreaterThan(edgeA)
+    const ringAlpha = Math.max(...Array.from({ length: 16 }, (_, index) => {
+      const angle = index * Math.PI / 8
+      return getSmokeTextureAlpha(0.5 + Math.cos(angle) * 0.22, 0.5 + Math.sin(angle) * 0.22)
+    }))
+    expect(ringAlpha).toBeGreaterThan(center * 0.88)
     expect(edgeA).toBeLessThan(edgeB)
     expect(getSmokeTextureAlpha(0.72, 0.31)).toBe(getSmokeTextureAlpha(0.72, 0.31))
     expect(getSmokeTextureAlpha(0.72, 0.31)).not.toBe(getSmokeTextureAlpha(0.31, 0.31))
