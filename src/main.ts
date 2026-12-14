@@ -529,7 +529,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
   const smokeTint = new THREE.Color(0x8993a1).lerp(burstColor, 0.12)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 5.2, vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 7.2, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -726,10 +726,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin, color)
   // 中心闪光
   if (!isCustomBurst) {
-    const flash = new THREE.PointLight(color, 34, 14)
+    const flash = new THREE.PointLight(color, 18, 10)
     flash.position.copy(origin)
     group.add(flash)
-    window.setTimeout(() => { flash.intensity = 0 }, 160)
+    window.setTimeout(() => { flash.intensity = 0 }, 110)
   }
   return true
 }
@@ -912,7 +912,7 @@ function animate() {
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.38 : 0
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.55 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
