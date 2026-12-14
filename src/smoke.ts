@@ -67,10 +67,10 @@ export function injectSmokeAttributes(vertexShader: string, fragmentShader: stri
   }
   return {
     vertexShader: vertexShader
-      .replace('#include <common>', '#include <common>\\nattribute float aSmokeSize;\\nattribute float aSmokeOpacity;\\nvarying float vSmokeOpacity;')
-      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSmokeSize;\\n vSmokeOpacity = aSmokeOpacity;'),
+      .replace('#include <common>', '#include <common>\nattribute float aSmokeSize;\nattribute float aSmokeOpacity;\nvarying float vSmokeOpacity;')
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSmokeSize;\n vSmokeOpacity = aSmokeOpacity;'),
     fragmentShader: fragmentShader
-      .replace('#include <common>', '#include <common>\\nvarying float vSmokeOpacity;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\\ndiffuseColor.a *= vSmokeOpacity;'),
+      .replace('#include <common>', '#include <common>\nvarying float vSmokeOpacity;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmokeOpacity;'),
   }
 }
