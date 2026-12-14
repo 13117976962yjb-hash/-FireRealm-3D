@@ -51,6 +51,7 @@ root.innerHTML = `
     <section class="stage-wrap">
       <div id="stage" class="stage">
         <div class="stage-hint" id="stage-hint">拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射</div>
+        <button id="return-create" class="return-create" type="button">返回创作</button>
         <div class="perf-monitor" aria-live="polite" aria-label="实时渲染性能">
           <span>FPS <b id="fps-value">--</b></span>
           <span>粒子 <b id="particle-value">0</b></span>
@@ -146,8 +147,79 @@ root.innerHTML = `
 
 const stage = document.querySelector<HTMLDivElement>('#stage')!
 const scene = new THREE.Scene()
-scene.background = new THREE.Color('#080b18')
+scene.background = new THREE.Color('#050914')
 scene.fog = new THREE.FogExp2('#080b18', 0.012)
+
+// 专用观赏背景：夜空渐变、远岸城市灯火与水面倒影纹理。
+const viewingBackdropCanvas = document.createElement('canvas')
+viewingBackdropCanvas.width = 1536
+viewingBackdropCanvas.height = 1024
+const viewingBackdropContext = viewingBackdropCanvas.getContext('2d')!
+const skyGradient = viewingBackdropContext.createLinearGradient(0, 0, 0, 1024)
+skyGradient.addColorStop(0, '#030713')
+skyGradient.addColorStop(0.42, '#09152a')
+skyGradient.addColorStop(0.57, '#14253a')
+skyGradient.addColorStop(0.62, '#101b2a')
+skyGradient.addColorStop(1, '#050a13')
+viewingBackdropContext.fillStyle = skyGradient
+viewingBackdropContext.fillRect(0, 0, 1536, 1024)
+const horizonGlow = viewingBackdropContext.createRadialGradient(770, 590, 10, 770, 590, 680)
+horizonGlow.addColorStop(0, 'rgba(102,137,166,0.22)')
+horizonGlow.addColorStop(1, 'rgba(25,43,65,0)')
+viewingBackdropContext.fillStyle = horizonGlow
+viewingBackdropContext.fillRect(0, 360, 1536, 300)
+viewingBackdropContext.fillStyle = '#07101d'
+let skylineX = 0
+let skylineIndex = 0
+while (skylineX < 1536) {
+  const width = 36 + ((skylineIndex * 37) % 74)
+  const height = 42 + ((skylineIndex * 53) % 118)
+  const top = 610 - height
+  viewingBackdropContext.fillRect(skylineX, top, width, height + 38)
+  for (let wx = skylineX + 8; wx < skylineX + width - 5; wx += 13) {
+    for (let wy = top + 12; wy < 606; wy += 17) {
+      if (((wx * 3 + wy * 7 + skylineIndex) % 11) < 3) {
+        viewingBackdropContext.fillStyle = 'rgba(220,177,112,0.42)'
+        viewingBackdropContext.fillRect(wx, wy, 3, 5)
+        viewingBackdropContext.fillStyle = '#07101d'
+      }
+    }
+  }
+  skylineX += width + 5
+  skylineIndex++
+}
+viewingBackdropContext.fillStyle = 'rgba(5,12,22,0.88)'
+viewingBackdropContext.fillRect(0, 650, 1536, 374)
+for (let i = 0; i < 110; i++) {
+  const y = 664 + ((i * 29) % 340)
+  const x = (i * 97) % 1536
+  const width = 12 + ((i * 31) % 105)
+  viewingBackdropContext.strokeStyle = i % 5 === 0 ? 'rgba(197,157,104,0.20)' : 'rgba(103,143,174,0.11)'
+  viewingBackdropContext.lineWidth = i % 7 === 0 ? 2 : 1
+  viewingBackdropContext.beginPath()
+  viewingBackdropContext.moveTo(x, y)
+  viewingBackdropContext.lineTo(Math.min(1536, x + width), y + ((i % 3) - 1) * 1.5)
+  viewingBackdropContext.stroke()
+}
+const viewingBackdropTexture = new THREE.CanvasTexture(viewingBackdropCanvas)
+viewingBackdropTexture.colorSpace = THREE.SRGBColorSpace
+const viewingBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(150, 100), new THREE.MeshBasicMaterial({ map: viewingBackdropTexture, depthWrite: false, toneMapped: false }))
+viewingBackdrop.position.set(0, 12, -72)
+viewingBackdrop.renderOrder = -20
+scene.add(viewingBackdrop)
+let viewingMode = false
+function enterViewingMode() {
+  viewingMode = true
+  document.documentElement.classList.add('firework-viewing')
+  document.querySelector<HTMLElement>('#stage-hint')!.textContent = '夜空观赏模式 · 点击夜空可继续发射'
+  resize()
+}
+function exitViewingMode() {
+  viewingMode = false
+  document.documentElement.classList.remove('firework-viewing')
+  document.querySelector<HTMLElement>('#stage-hint')!.textContent = '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
+  resize()
+}
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
 camera.position.set(0, 8, 34)
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
@@ -254,6 +326,7 @@ function launchCustomDrawing() {
       if (textStatus) textStatus.textContent = status.textContent
       return false
     }
+    enterViewingMode()
     // spawnRocket 已克隆图案并交给火箭；发射后清除编辑层，避免旧轮廓
     // 一直覆盖夜空，让用户能直接看到火箭升空与后续爆炸。
     setDrawingMode(false)
@@ -711,7 +784,12 @@ document.querySelector('#launch')!.addEventListener('click', () => {
     launchCustomDrawing()
     return
   }
+  enterViewingMode()
   launchSelected()
+})
+document.querySelector('#return-create')!.addEventListener('click', event => {
+  event.stopPropagation()
+  exitViewingMode()
 })
 
 const drawCanvas = document.createElement('canvas')
@@ -1288,7 +1366,10 @@ renderer.domElement.addEventListener('pointerup', e => {
   const wasSinglePointer = activePointers.size === 1
   const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y
   activePointers.delete(e.pointerId)
-  if (wasSinglePointer && drag && !gestureWasPinch && Math.hypot(dx, dy) < 7) launchAt(e.clientX, e.clientY)
+  if (wasSinglePointer && drag && !gestureWasPinch && Math.hypot(dx, dy) < 7) {
+    if (!viewingMode) enterViewingMode()
+    launchAt(e.clientX, e.clientY)
+  }
   drag = false
   pinchStartDistance = 0
   if (activePointers.size === 0) gestureWasPinch = false

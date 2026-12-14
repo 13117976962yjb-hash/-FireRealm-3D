@@ -73,3 +73,16 @@ select option{background:#111a2d;color:#e8edf9}
 
 .draw-tools select{margin:0;min-height:34px;padding:0 7px;font-size:10px}
 @media(max-width:680px){.draw-tools select{min-height:40px}}
+
+
+/* 专注观赏模式：隐藏编辑侧栏与页面装饰，让烟花成为画面主体。 */
+.return-create{display:none;position:absolute;z-index:8;top:18px;left:18px;min-height:40px;padding:0 16px;border:1px solid rgba(219,190,145,.36);border-radius:10px;background:rgba(7,13,25,.72);backdrop-filter:blur(12px);color:#ead4b2;font-size:12px;letter-spacing:.04em}
+.firework-viewing body{overflow:hidden}
+.firework-viewing .shell{max-width:none;padding:0}
+.firework-viewing .topbar,.firework-viewing footer,.firework-viewing .panel{display:none}
+.firework-viewing .stage-wrap{display:block;min-height:100vh;min-height:100dvh;padding:0}
+.firework-viewing .stage{width:100%;height:100vh;height:100dvh;min-height:0;max-height:none;border:0;border-radius:0;background:#050914;box-shadow:none}
+.firework-viewing .stage-hint{top:auto;bottom:18px;left:50%;transform:translateX(-50%);padding:8px 13px;border:1px solid #ffffff18;border-radius:20px;background:#07101dbb;color:#aab7cb;white-space:nowrap;font-size:10px}
+.firework-viewing .return-create{display:block}
+.firework-viewing .perf-monitor{top:16px;right:16px;opacity:.62}
+@media(max-width:680px){.firework-viewing .stage{height:100svh}.firework-viewing .return-create{top:12px;left:12px;min-height:38px}.firework-viewing .stage-hint{bottom:12px}}
