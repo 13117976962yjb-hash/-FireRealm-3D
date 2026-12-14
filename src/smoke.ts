@@ -22,7 +22,7 @@ export function createSmokePuffs(origin: Vector3, count = 9, random: () => numbe
       position: origin.clone().add(new Vector3(Math.cos(angle) * spread, (random() - 0.5) * 0.45, Math.sin(angle) * spread)),
       velocity: new Vector3(Math.cos(angle) * (0.12 + random() * 0.22), 0.18 + random() * 0.3, Math.sin(angle) * (0.12 + random() * 0.22)),
       age: 0,
-      life: 2.4 + random() * 1.2,
+      life: 3.2 + random() * 1.6,
       sizeScale: 0.72 + random() * 0.62,
       opacityScale: 0.48 + random() * 0.52,
       liftScale: 0.72 + random() * 0.58,
