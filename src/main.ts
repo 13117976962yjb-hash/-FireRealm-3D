@@ -872,7 +872,6 @@ function animate() {
     }
     for (let i = smokeClouds.length - 1; i >= 0; i--) {
       const cloud = smokeClouds[i]
-      let opacityTotal = 0
       let aliveCount = 0
       const positionAttr = cloud.points.geometry.attributes.position as THREE.BufferAttribute
       const sizeAttr = cloud.points.geometry.attributes.aSmokeSize as THREE.BufferAttribute
@@ -881,7 +880,7 @@ function animate() {
         const puff = cloud.puffs[j]
         const alive = stepSmokePuff(puff, dt)
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale)
-        if (alive) { aliveCount++; opacityTotal += visual.opacity }
+        if (alive) aliveCount++
         positionAttr.setXYZ(j, puff.position.x, puff.position.y, puff.position.z)
         sizeAttr.setX(j, visual.sizeScale)
         opacityAttr.setX(j, visual.opacity)
