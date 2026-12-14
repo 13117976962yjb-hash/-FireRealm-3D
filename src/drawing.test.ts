@@ -337,10 +337,12 @@ describe('custom firework point preparation', () => {
     const shape: DrawingStroke[] = [[[-0.8,-0.2],[0.2,-0.2],[0.2,0.4],[-0.8,0.4]]]
     const points = createCustomFireworkPoints(shape, 32, 1)
     expect(points).toHaveLength(32)
-    const meanX = points.reduce((sum, point) => sum + point[0], 0) / points.length
-    const meanY = points.reduce((sum, point) => sum + point[1], 0) / points.length
-    expect(meanX).toBeCloseTo(0, 5)
-    expect(meanY).toBeCloseTo(0, 5)
+    const minX = Math.min(...points.map(point => point[0]))
+    const maxX = Math.max(...points.map(point => point[0]))
+    const minY = Math.min(...points.map(point => point[1]))
+    const maxY = Math.max(...points.map(point => point[1]))
+    expect((minX + maxX) * 0.5).toBeCloseTo(0, 5)
+    expect((minY + maxY) * 0.5).toBeCloseTo(0, 5)
     expect(Math.max(...points.map(point => Math.hypot(...point)))).toBeCloseTo(1, 8)
   })
 
