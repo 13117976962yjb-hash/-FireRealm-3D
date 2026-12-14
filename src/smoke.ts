@@ -161,15 +161,22 @@ export function injectSmokeAttributes(vertexShader: string, fragmentShader: stri
   if (!vertexShader.includes('#include <common>') || !vertexShader.includes('gl_PointSize = size;')) {
     throw new Error('Three.js smoke vertex shader is missing required point chunks.')
   }
-  if (!fragmentShader.includes('#include <common>') || !fragmentShader.includes('#include <color_fragment>')) {
-    throw new Error('Three.js smoke fragment shader is missing required color chunks.')
+  if (!fragmentShader.includes('#include <common>') || !fragmentShader.includes('#include <color_fragment>') || !fragmentShader.includes('#include <map_particle_fragment>')) {
+    throw new Error('Three.js smoke fragment shader is missing required map or color chunks.')
   }
   return {
     vertexShader: vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSmokeSize;\nattribute float aSmokeOpacity;\nvarying float vSmokeOpacity;')
       .replace('gl_PointSize = size;', 'gl_PointSize = size * aSmokeSize;\n vSmokeOpacity = aSmokeOpacity;'),
     fragmentShader: fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSmokeOpacity;')
+      .replace('#include <common>', '#include <common>\nvarying float vSmokeOpacity;\nuniform float uSmokeTime;')
+      .replace('#include <map_particle_fragment>', `#ifdef USE_MAP
+  vec2 smokeUv = gl_PointCoord;
+  float smokeWarp = sin(smokeUv.y * 13.0 + uSmokeTime * 0.72) * 0.012
+    + sin(smokeUv.x * 9.0 - uSmokeTime * 0.51) * 0.009;
+  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 11.0 + uSmokeTime * 0.43) * 0.014);
+  diffuseColor *= texture2D(map, clamp(smokeUv, 0.001, 0.999));
+#endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmokeOpacity;'),
   }
 }
