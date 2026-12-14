@@ -250,3 +250,16 @@ export function getFireworkTrailProfile(
     : 0.28 + 0.72 * life
   return tail * burn
 }
+
+
+/** World-space ribbon width: broad burning tails for long effects, tight sparks for fast effects. */
+export function getFireworkTrailWidth(pattern: FireworkPattern, segmentIndex: number, segmentCount: number, trailScale: number): number {
+  const count = Number.isFinite(segmentCount) ? Math.max(1, Math.floor(segmentCount)) : 1
+  const index = Number.isFinite(segmentIndex) ? Math.min(count - 1, Math.max(0, Math.floor(segmentIndex))) : 0
+  const scale = Number.isFinite(trailScale) ? Math.min(2.6, Math.max(0, trailScale)) : 1
+  const longBurn = pattern === 'willow' || pattern === 'kamuro' || pattern === 'horsetail' || pattern === 'brocade'
+  const fast = pattern === 'bees' || pattern === 'darting-stars' || pattern === 'crackle'
+  const base = longBurn ? 0.105 : fast ? 0.043 : 0.068
+  const taper = 1 - 0.78 * (index / count)
+  return Math.min(0.22, Math.max(0.012, base * scale * taper))
+}
