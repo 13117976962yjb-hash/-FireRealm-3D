@@ -1,0 +1,48 @@
+name: 焰界浏览器渲染验收
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'scripts/browser-smoke.mjs'
+      - '.github/workflows/browser-smoke.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'scripts/browser-smoke.mjs'
+      - '.github/workflows/browser-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安装项目依赖
+        run: npm install --no-audit --no-fund
+      - name: 安装 Playwright（不修改项目依赖清单）
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright
+      - name: 安装 Chromium 与系统依赖
+        run: npx playwright install --with-deps chromium
+      - name: 启动真实浏览器并检查 WebGL
+        run: node scripts/browser-smoke.mjs
+      - name: 保存浏览器截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fire-realm-browser-smoke
+          path: artifacts/
+          if-no-files-found: ignore
