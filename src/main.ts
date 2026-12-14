@@ -1134,6 +1134,7 @@ function replayGalleryWork(work: GalleryWork) {
   selectedPresetId = work.presetId
   power = work.power
   quality = work.quality
+  resize()
   document.querySelector<HTMLSelectElement>('#firework-preset')!.value = work.presetId
   document.querySelector<HTMLInputElement>('#power')!.value = String(work.power)
   document.querySelector('#power-value')!.textContent = ['小型', '中等', '大型'][work.power]
