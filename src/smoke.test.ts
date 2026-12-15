@@ -51,14 +51,14 @@ describe('烟雾体积层次与着色', () => {
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
     const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
     expect(core.sizeScale).toBe(0.88)
-    expect(core.opacityScale).toBe(0.30)
+    expect(core.opacityScale).toBe(0.40)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
     expect(wisp.sizeScale).toBeLessThan(core.sizeScale)
     expect(upper.opacityScale).toBeGreaterThan(wisp.opacityScale)
     expect([core, upper, wisp].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
     expect(getSmokeLayerVisual(Number.NaN, Number.NaN, Number.NaN)).toEqual({
-      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.88, opacityScale: 0.30,
+      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.88, opacityScale: 0.40,
     })
   })
 
