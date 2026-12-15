@@ -497,7 +497,7 @@ function disposeParticleGroup(group: THREE.Group) {
 }
 
 function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
-  const puffs = createSmokePuffs(origin, quality === '省电' ? 12 : quality === '均衡' ? 18 : 24)
+  const puffs = createSmokePuffs(origin, quality === '省电' ? 10 : quality === '均衡' ? 14 : 20)
   const layerCount = 3
   const vertexCount = puffs.length * layerCount
   const positions = new Float32Array(vertexCount * 3)
@@ -514,7 +514,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
       positions[index * 3 + 2] = puff.position.z + layerVisual.offsetZ
       smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale
       smokeOpacities[index] = visual.opacity * layerVisual.opacityScale
-      const shade = THREE.MathUtils.clamp(0.70 + puff.opacityScale * 0.08 + puff.sizeScale * 0.035 - layer * 0.035, 0.62, 0.9)
+      const shade = THREE.MathUtils.clamp(0.64 + puff.opacityScale * 0.08 + puff.sizeScale * 0.035 - layer * 0.03, 0.56, 0.82)
       smokeColors[index * 3] = shade
       smokeColors[index * 3 + 1] = shade
       smokeColors[index * 3 + 2] = shade
@@ -529,7 +529,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
   const smokeTint = new THREE.Color(0xa4aeb9).lerp(burstColor, 0.012)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.8, vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.2, vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -538,7 +538,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     shader.uniforms.uSmokeTime = { value: simulationElapsed }
     smokeShader = shader as unknown as NonNullable<SmokeCloud['shader']>
   }
-  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v5'
+  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v6'
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
