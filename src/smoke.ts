@@ -90,7 +90,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.82
   out.offsetY = 0.12 + Math.sin(drift * 1.07 + 0.7) * 0.46 + safeAge * 0.08
   out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.24
-  out.sizeScale = 0.76
+  out.sizeScale = 0.64
   out.opacityScale = 0.19
   return out
 }
