@@ -334,20 +334,20 @@ const waterMaterial = new THREE.ShaderMaterial({
     void main() {
       vec2 world = vWorldPosition.xz;
       float broadWave = sin(world.x * 0.19 + uTime * 0.42 + sin(world.y * 0.11 - uTime * 0.24));
-      float fineWave = sin(world.x * 0.63 - world.y * 0.31 + uTime * 0.72);
+      float fineWave = (sin(world.x * 0.63 + uTime * 0.72) + sin(world.y * 0.47 - uTime * 0.58)) * 0.5;
       float horizonFade = smoothstep(0.0, 0.42, vUv.y);
       float pulseRadius = max(0.0, uPulseAge) * 8.0;
       float distanceToPulse = distance(world, uPulsePosition);
       float ring = exp(-pow((distanceToPulse - pulseRadius) / 2.2, 2.0)) * exp(-max(0.0, uPulseAge) * 1.15);
-      float shimmer = pow(max(0.0, broadWave * 0.55 + fineWave * 0.22 + 0.23), 5.0);
-      float reflection = shimmer * horizonFade * 0.18 + ring * 0.075;
+      float shimmer = pow(max(0.0, broadWave * 0.24 + fineWave * 0.16 + 0.20), 8.0);
+      float reflection = shimmer * horizonFade * 0.055 + ring * 0.045;
       vec3 deep = vec3(0.012, 0.027, 0.052);
       vec3 blue = vec3(0.045, 0.105, 0.16);
       vec3 color = mix(deep, blue, horizonFade * (0.35 + 0.18 * broadWave));
-      color += vec3(0.20, 0.31, 0.39) * shimmer * horizonFade * 0.16;
+      color += vec3(0.20, 0.31, 0.39) * shimmer * horizonFade * 0.055;
       color += uPulseColor * reflection;
       // 爆炸瞬间的宽幅柔光会短暂铺在水面，随后比波纹更快消退。
-      color += mix(vec3(0.20, 0.29, 0.39), uPulseColor, 0.32) * uFlashStrength * horizonFade * 0.035;
+      color += mix(vec3(0.20, 0.29, 0.39), uPulseColor, 0.32) * uFlashStrength * horizonFade * 0.018;
       gl_FragColor = vec4(color, 0.96);
     }
   `,
