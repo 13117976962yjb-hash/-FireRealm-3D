@@ -17,7 +17,7 @@ export function createSmokePuffs(origin: Vector3, count = 9, random: () => numbe
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(16, Math.floor(count))) : 0
   return Array.from({ length: safeCount }, () => {
     const angle = random() * Math.PI * 2
-    const spread = 2.2 + random() * 2.0
+    const spread = 1.6 + random() * 2.2
     return {
       position: origin.clone().add(new Vector3(Math.cos(angle) * spread, (random() - 0.5) * 1.6, Math.sin(angle) * spread)),
       velocity: new Vector3(Math.cos(angle) * (0.12 + random() * 0.22), 0.12 + random() * 0.22, Math.sin(angle) * (0.12 + random() * 0.22)),
@@ -62,22 +62,22 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.82; out.opacityScale = 0.58
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.72; out.opacityScale = 0.48
     return out
   }
   if (safeLayer === 1) {
-    out.offsetX = Math.sin(drift) * 0.42
+    out.offsetX = Math.sin(drift) * 0.72
     out.offsetY = 0.22 + safeAge * 0.11
-    out.offsetZ = Math.cos(drift * 0.83) * 0.42
-    out.sizeScale = 1.18
-    out.opacityScale = 0.40
+    out.offsetZ = Math.cos(drift * 0.83) * 0.72
+    out.sizeScale = 1.04
+    out.opacityScale = 0.34
     return out
   }
-  out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.58
+  out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.96
   out.offsetY = -0.12 + safeAge * 0.07
-  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.58
-  out.sizeScale = 0.76
-  out.opacityScale = 0.24
+  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.96
+  out.sizeScale = 0.68
+  out.opacityScale = 0.20
   return out
 }
 
