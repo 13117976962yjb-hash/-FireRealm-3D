@@ -130,9 +130,12 @@ describe('烟雾体积层次与着色', () => {
       '#include <common>\n#include <map_particle_fragment>\n#include <color_fragment>',
     )
     expect(result.vertexShader).toContain('attribute float aSmokeSize;')
+    expect(result.vertexShader).toContain('attribute float aSmokePhase;')
     expect(result.vertexShader).toContain('gl_PointSize = size * aSmokeSize;')
     expect(result.fragmentShader).toContain('diffuseColor.a *= vSmokeOpacity;')
     expect(result.fragmentShader).toContain('uniform float uSmokeTime;')
+    expect(result.fragmentShader).toContain('varying float vSmokePhase;')
+    expect(result.fragmentShader).toContain('vSmokePhase + uSmokeTime * 0.35')
     expect(result.fragmentShader).toContain('texture2D(map, clamp(smokeUv, 0.001, 0.999))')
     expect(result.fragmentShader).not.toContain('#include <map_particle_fragment>')
   })
