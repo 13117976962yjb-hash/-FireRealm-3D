@@ -159,7 +159,7 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
   if (!Number.isFinite(u) || !Number.isFinite(v)) return 0
   const x = (u - 0.5) * 2
   const y = (v - 0.5) * 2
-  const radius = Math.sqrt(x * x + y * y)
+  const radius = Math.sqrt((x + (smokeFbm(u * 4.7, v * 4.7) - 0.5) * 0.34) ** 2 + (y + (smokeFbm(u * 6.1 + 3.2, v * 6.1 - 2.4) - 0.5) * 0.28) ** 2)
   const broadNoise = smokeFbm(u * 3.4, v * 3.4)
   const fineNoise = smokeFbm(u * 10.7 + 4.1, v * 10.7 - 2.6)
   const edgeNoise = smokeFbm(u * 5.8 + 2.3, v * 5.8 - 1.7)
@@ -183,15 +183,16 @@ export function injectSmokeAttributes(vertexShader: string, fragmentShader: stri
   }
   return {
     vertexShader: vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aSmokeSize;\nattribute float aSmokeOpacity;\nvarying float vSmokeOpacity;')
-      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSmokeSize;\n vSmokeOpacity = aSmokeOpacity;'),
+      .replace('#include <common>', '#include <common>\nattribute float aSmokeSize;\nattribute float aSmokeOpacity;\nattribute float aSmokePhase;\nvarying float vSmokeOpacity;\nvarying float vSmokePhase;')
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * aSmokeSize;\n vSmokeOpacity = aSmokeOpacity;\n vSmokePhase = aSmokePhase;'),
     fragmentShader: fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSmokeOpacity;\nuniform float uSmokeTime;')
+      .replace('#include <common>', '#include <common>\nvarying float vSmokeOpacity;\nvarying float vSmokePhase;\nuniform float uSmokeTime;')
       .replace('#include <map_particle_fragment>', `#ifdef USE_MAP
   vec2 smokeUv = gl_PointCoord;
-  float smokeWarp = sin(smokeUv.y * 13.0 + uSmokeTime * 0.72) * 0.012
-    + sin(smokeUv.x * 9.0 - uSmokeTime * 0.51) * 0.009;
-  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 11.0 + uSmokeTime * 0.43) * 0.026);
+  float smokePhase = vSmokePhase + uSmokeTime * 0.35;
+  float smokeWarp = sin(smokeUv.y * 13.0 + smokePhase) * 0.028
+    + sin(smokeUv.x * 9.0 - smokePhase * 1.21) * 0.021;
+  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 11.0 + smokePhase * 0.83) * 0.038);
   diffuseColor *= texture2D(map, clamp(smokeUv, 0.001, 0.999));
 #endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmokeOpacity;'),
