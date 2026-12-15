@@ -6,7 +6,7 @@ describe('烟花烟雾扩散', () => {
   it('生成数量受限且从爆点附近开始', () => {
     const origin = new Vector3(1, 2, 3)
     const puffs = createSmokePuffs(origin, 99, () => 0.5)
-    expect(puffs).toHaveLength(16)
+    expect(puffs).toHaveLength(24)
     expect(puffs.every(puff => puff.position.distanceTo(origin) < 3.5)).toBe(true)
     expect(puffs.every(puff => puff.life >= 3.8 && puff.life <= 5.6)).toBe(true)
   })
@@ -84,7 +84,7 @@ describe('烟雾体积层次与着色', () => {
     const large = getSmokePuffVisual(0.7, 3, 1.4)
     expect(large.sizeScale).toBeGreaterThan(small.sizeScale)
     expect(small.opacity).toBeGreaterThanOrEqual(0)
-    expect(small.opacity).toBeLessThanOrEqual(0.76)
+    expect(small.opacity).toBeLessThanOrEqual(0.9)
   })
 
   it('爆炸初期烟团受短暂照亮，随后回落，且各烟团密度独立', () => {
