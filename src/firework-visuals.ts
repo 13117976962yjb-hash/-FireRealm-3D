@@ -215,6 +215,11 @@ export function getFireworkLateralAcceleration(
   if (pattern === 'falling-leaves') {
     return [Math.sin(t * 3.1 + phase) * 0.72, Math.cos(t * 2.4 + phase) * 0.28]
   }
+  if (pattern === 'peony' || pattern === 'chrysanthemum' || pattern === 'ring' || pattern === 'rainbow-cloud') {
+    // A restrained crosswind bends long radial paths without destroying the shell silhouette.
+    const strength = pattern === 'chrysanthemum' ? 0.24 : pattern === 'rainbow-cloud' ? 0.2 : 0.13
+    return [Math.sin(t * 2.7 + phase) * strength, Math.cos(t * 2.15 + phase * 1.31) * strength * 0.72]
+  }
   if (pattern === 'bees') {
     return [Math.sin(t * 17 + phase) * 1.9, Math.cos(t * 13 + phase * 1.7) * 1.4]
   }
