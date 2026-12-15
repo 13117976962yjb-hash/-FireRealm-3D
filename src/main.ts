@@ -340,11 +340,11 @@ const waterMaterial = new THREE.ShaderMaterial({
       float distanceToPulse = distance(world, uPulsePosition);
       float ring = exp(-pow((distanceToPulse - pulseRadius) / 2.2, 2.0)) * exp(-max(0.0, uPulseAge) * 1.15);
       float shimmer = pow(max(0.0, broadWave * 0.24 + fineWave * 0.16 + 0.20), 8.0);
-      float reflection = shimmer * horizonFade * 0.055 + ring * 0.045;
+      float reflection = shimmer * horizonFade * 0.072 + ring * 0.052;
       vec3 deep = vec3(0.012, 0.027, 0.052);
       vec3 blue = vec3(0.045, 0.105, 0.16);
       vec3 color = mix(deep, blue, horizonFade * (0.35 + 0.18 * broadWave));
-      color += vec3(0.20, 0.31, 0.39) * shimmer * horizonFade * 0.055;
+      color += vec3(0.20, 0.31, 0.39) * shimmer * horizonFade * 0.072;
       color += uPulseColor * reflection;
       // 爆炸瞬间的宽幅柔光会短暂铺在水面，随后比波纹更快消退。
       color += mix(vec3(0.20, 0.29, 0.39), uPulseColor, 0.32) * uFlashStrength * horizonFade * 0.018;
@@ -514,7 +514,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
       positions[index * 3 + 2] = puff.position.z + layerVisual.offsetZ
       smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale
       smokeOpacities[index] = visual.opacity * layerVisual.opacityScale
-      const shade = THREE.MathUtils.clamp(0.68 + puff.opacityScale * 0.18 + puff.sizeScale * 0.12 - layer * 0.055, 0.65, 1)
+      const shade = THREE.MathUtils.clamp(0.56 + puff.opacityScale * 0.14 + puff.sizeScale * 0.10 - layer * 0.045, 0.52, 0.84)
       smokeColors[index * 3] = shade
       smokeColors[index * 3 + 1] = shade
       smokeColors[index * 3 + 2] = shade
@@ -528,8 +528,8 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   for (const attribute of Object.values(geometry.attributes)) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
-  const smokeTint = new THREE.Color(0x697482).lerp(burstColor, 0.08)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 6.2, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const smokeTint = new THREE.Color(0x596575).lerp(burstColor, 0.045)
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 6.8, vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -912,7 +912,7 @@ function animate() {
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.34 : 0
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.28 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
