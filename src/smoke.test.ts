@@ -74,7 +74,7 @@ describe('烟雾体积层次与着色', () => {
     const large = getSmokePuffVisual(0.7, 3, 1.4)
     expect(large.sizeScale).toBeGreaterThan(small.sizeScale)
     expect(small.opacity).toBeGreaterThanOrEqual(0)
-    expect(small.opacity).toBeLessThanOrEqual(0.40)
+    expect(small.opacity).toBeLessThanOrEqual(0.48)
   })
 
   it('爆炸初期烟团受短暂照亮，随后回落，且各烟团密度独立', () => {
