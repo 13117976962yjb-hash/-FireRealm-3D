@@ -76,22 +76,25 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.78; out.opacityScale = 0.52
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.90; out.opacityScale = 0.46
     return out
   }
   if (safeLayer === 1) {
-    out.offsetX = Math.sin(drift) * 0.58
-    out.offsetY = 0.30 + Math.cos(drift * 0.83) * 0.38 + safeAge * 0.12
-    out.offsetZ = Math.cos(drift * 0.83) * 0.16
-    out.sizeScale = 1.08
-    out.opacityScale = 0.35
+    // Keep the secondary billow close to the core: widely separated sprites
+    // read as a smoke ring instead of a connected, rolling cloud.
+    out.offsetX = Math.sin(drift) * 0.34
+    out.offsetY = 0.18 + Math.cos(drift * 0.83) * 0.18 + safeAge * 0.10
+    out.offsetZ = Math.cos(drift * 0.83) * 0.10
+    out.sizeScale = 0.98
+    out.opacityScale = 0.31
     return out
   }
-  out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.82
-  out.offsetY = 0.12 + Math.sin(drift * 1.07 + 0.7) * 0.46 + safeAge * 0.08
-  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.24
-  out.sizeScale = 0.68
-  out.opacityScale = 0.20
+  // A smaller, drifting wisp breaks the silhouette without forming an outer halo.
+  out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.56
+  out.offsetY = 0.28 + Math.sin(drift * 1.07 + 0.7) * 0.24 + safeAge * 0.06
+  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.16
+  out.sizeScale = 0.62
+  out.opacityScale = 0.16
   return out
 }
 
@@ -159,7 +162,13 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
   if (!Number.isFinite(u) || !Number.isFinite(v)) return 0
   const x = (u - 0.5) * 2
   const y = (v - 0.5) * 2
-  const radius = Math.sqrt((x + (smokeFbm(u * 4.7, v * 4.7) - 0.5) * 0.34) ** 2 + (y + (smokeFbm(u * 6.1 + 3.2, v * 6.1 - 2.4) - 0.5) * 0.28) ** 2)
+  const broadWarpX = (smokeFbm(u * 3.1 + 7.4, v * 3.1 - 1.8) - 0.5) * 0.42
+  const broadWarpY = (smokeFbm(u * 3.7 - 2.6, v * 3.7 + 4.9) - 0.5) * 0.36
+  const fineWarpX = (smokeFbm(u * 8.3 + 1.1, v * 8.3 + 6.2) - 0.5) * 0.16
+  const fineWarpY = (smokeFbm(u * 9.1 - 5.3, v * 9.1 - 3.7) - 0.5) * 0.14
+  const warpedX = x + broadWarpX + fineWarpX
+  const warpedY = y + broadWarpY + fineWarpY
+  const radius = Math.sqrt((warpedX * 0.96) ** 2 + (warpedY * 1.04) ** 2)
   const broadNoise = smokeFbm(u * 3.4, v * 3.4)
   const fineNoise = smokeFbm(u * 10.7 + 4.1, v * 10.7 - 2.6)
   const edgeNoise = smokeFbm(u * 5.8 + 2.3, v * 5.8 - 1.7)
