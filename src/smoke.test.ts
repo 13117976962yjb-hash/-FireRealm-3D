@@ -50,8 +50,8 @@ describe('烟雾体积层次与着色', () => {
     const core = getSmokeLayerVisual(0.8, 1.2, 0)
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
     const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
-    expect(core.sizeScale).toBe(1)
-    expect(core.opacityScale).toBe(0.52)
+    expect(core.sizeScale).toBe(0.88)
+    expect(core.opacityScale).toBe(0.30)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
     expect(wisp.sizeScale).toBeLessThan(core.sizeScale)
@@ -88,7 +88,8 @@ describe('烟雾体积层次与着色', () => {
 
   it('烟雾纹理边缘不规则、柔和且结果确定', () => {
     const center = getSmokeTextureAlpha(0.5, 0.5)
-    expect(Math.round(center * SMOKE_TEXTURE_ALPHA_SCALE)).toBeGreaterThan(35)
+    expect(Math.round(center * SMOKE_TEXTURE_ALPHA_SCALE)).toBeGreaterThan(8)
+    expect(center).toBeLessThan(0.18)
     expect(SMOKE_TEXTURE_ALPHA_SCALE).toBeGreaterThanOrEqual(200)
     const edgeA = getSmokeTextureAlpha(0.98, 0.5)
     const edgeB = getSmokeTextureAlpha(0.82, 0.5)
@@ -97,7 +98,7 @@ describe('烟雾体积层次与着色', () => {
       const angle = index * Math.PI / 8
       return getSmokeTextureAlpha(0.5 + Math.cos(angle) * 0.22, 0.5 + Math.sin(angle) * 0.22)
     }))
-    expect(ringAlpha).toBeGreaterThan(center * 0.88)
+    expect(ringAlpha).toBeGreaterThan(center * 2.5)
     expect(edgeA).toBeLessThan(edgeB)
     expect(getSmokeTextureAlpha(0.72, 0.31)).toBe(getSmokeTextureAlpha(0.72, 0.31))
     expect(getSmokeTextureAlpha(0.72, 0.31)).not.toBe(getSmokeTextureAlpha(0.31, 0.31))
