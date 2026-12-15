@@ -60,6 +60,10 @@ describe('烟雾体积层次与着色', () => {
     expect(core.opacityScale).toBe(0.48)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
+    expect(Math.abs(upper.offsetY)).toBeGreaterThan(0.2)
+    expect(Math.abs(wisp.offsetY)).toBeGreaterThan(0.2)
+    expect(Math.abs(upper.offsetZ)).toBeLessThan(0.3)
+    expect(Math.abs(wisp.offsetZ)).toBeLessThan(0.3)
     expect(wisp.sizeScale).toBeLessThan(core.sizeScale)
     expect(upper.opacityScale).toBeGreaterThan(wisp.opacityScale)
     expect([core, upper, wisp].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
@@ -107,8 +111,9 @@ describe('烟雾体积层次与着色', () => {
     }))
     expect(ringAlpha).toBeGreaterThan(center * 0.72)
     expect(edgeA).toBeLessThan(edgeB)
-    expect(getSmokeTextureAlpha(0.72, 0.31)).toBe(getSmokeTextureAlpha(0.72, 0.31))
-    expect(getSmokeTextureAlpha(0.72, 0.31)).not.toBe(getSmokeTextureAlpha(0.31, 0.31))
+    const repeatSample = getSmokeTextureAlpha(0.72, 0.31)
+    expect(repeatSample).toBe(getSmokeTextureAlpha(0.72, 0.31))
+    expect(repeatSample).not.toBe(getSmokeTextureAlpha(0.31, 0.31))
     for (let y = 0; y <= 10; y++) {
       for (let x = 0; x <= 10; x++) {
         const alpha = getSmokeTextureAlpha(x / 10, y / 10)
