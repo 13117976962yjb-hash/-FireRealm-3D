@@ -14,17 +14,17 @@ export type SmokePuff = {
 
 /** Create a small, low-energy smoke cloud around an aerial burst. */
 export function createSmokePuffs(origin: Vector3, count = 9, random: () => number = Math.random): SmokePuff[] {
-  const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(24, Math.floor(count))) : 0
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(16, Math.floor(count))) : 0
   return Array.from({ length: safeCount }, () => {
     const angle = random() * Math.PI * 2
-    const spread = 0.22 + random() * 0.72
+    const spread = 0.55 + random() * 1.1
     return {
-      position: origin.clone().add(new Vector3(Math.cos(angle) * spread, (random() - 0.5) * 0.7, Math.sin(angle) * spread)),
+      position: origin.clone().add(new Vector3(Math.cos(angle) * spread, (random() - 0.5) * 1.0, Math.sin(angle) * spread)),
       velocity: new Vector3(Math.cos(angle) * (0.12 + random() * 0.22), 0.12 + random() * 0.22, Math.sin(angle) * (0.12 + random() * 0.22)),
       age: 0,
-      life: 4.2 + random() * 2.0,
-      sizeScale: 1.05 + random() * 0.75,
-      opacityScale: 0.72 + random() * 0.38,
+      life: 3.8 + random() * 1.8,
+      sizeScale: 0.9 + random() * 0.55,
+      opacityScale: 0.55 + random() * 0.35,
       liftScale: 0.72 + random() * 0.58,
       turbulenceScale: 0.65 + random() * 0.9,
       turbulencePhase: random() * Math.PI * 2,
@@ -62,22 +62,22 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.92; out.opacityScale = 0.72
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.92; out.opacityScale = 0.44
     return out
   }
   if (safeLayer === 1) {
     out.offsetX = Math.sin(drift) * 0.42
     out.offsetY = 0.18 + safeAge * 0.085
     out.offsetZ = Math.cos(drift * 0.83) * 0.42
-    out.sizeScale = 1.34
-    out.opacityScale = 0.54
+    out.sizeScale = 1.22
+    out.opacityScale = 0.30
     return out
   }
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.58
   out.offsetY = -0.16 + safeAge * 0.045
   out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.58
-  out.sizeScale = 0.82
-  out.opacityScale = 0.32
+  out.sizeScale = 0.76
+  out.opacityScale = 0.20
   return out
 }
 
@@ -92,8 +92,8 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const safeOpacityScale = Number.isFinite(opacityScale) ? Math.min(1.2, Math.max(0, opacityScale)) : 1
   const envelope = fadeIn * fadeOut
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
-  out.sizeScale = size * (1 + 0.92 * progress)
-  out.opacity = Math.min(0.62, 0.56 * safeOpacityScale * envelope * burstIllumination)
+  out.sizeScale = size * (1 + 0.72 * progress)
+  out.opacity = Math.min(0.40, 0.36 * safeOpacityScale * envelope * burstIllumination)
   return out
 }
 
@@ -151,8 +151,8 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
   const boundary = 0.78 + (broadNoise - 0.5) * 0.26 + (fineNoise - 0.5) * 0.12
   const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.34))
   const softEdge = edge * edge * (3 - 2 * edge)
-  const density = 0.62 + broadNoise * 0.25 + fineNoise * 0.13
-  const centerDensity = 0.58 + 0.42 * Math.min(1, radius * 1.8)
+  const density = 0.40 + broadNoise * 0.38 + fineNoise * 0.22
+  const centerDensity = 0.72 + 0.28 * Math.min(1, radius * 1.5)
   return Math.max(0, Math.min(1, softEdge * density * centerDensity))
 }
 
