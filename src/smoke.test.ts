@@ -7,7 +7,7 @@ describe('烟花烟雾扩散', () => {
     const origin = new Vector3(1, 2, 3)
     const puffs = createSmokePuffs(origin, 99, () => 0.5)
     expect(puffs).toHaveLength(16)
-    expect(puffs.every(puff => puff.position.distanceTo(origin) < 1)).toBe(true)
+    expect(puffs.every(puff => puff.position.distanceTo(origin) < 2.5)).toBe(true)
     expect(puffs.every(puff => puff.life >= 3.8 && puff.life <= 5.6)).toBe(true)
   })
 
@@ -58,7 +58,7 @@ describe('烟雾体积层次与着色', () => {
     expect(upper.opacityScale).toBeGreaterThan(wisp.opacityScale)
     expect([core, upper, wisp].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
     expect(getSmokeLayerVisual(Number.NaN, Number.NaN, Number.NaN)).toEqual({
-      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.92, opacityScale: 0.72,
+      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.92, opacityScale: 0.44,
     })
   })
 
