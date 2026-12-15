@@ -62,7 +62,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.92; out.opacityScale = 0.44
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.92; out.opacityScale = 0.50
     return out
   }
   if (safeLayer === 1) {
@@ -70,14 +70,14 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
     out.offsetY = 0.18 + safeAge * 0.085
     out.offsetZ = Math.cos(drift * 0.83) * 0.42
     out.sizeScale = 1.22
-    out.opacityScale = 0.30
+    out.opacityScale = 0.36
     return out
   }
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.58
   out.offsetY = -0.16 + safeAge * 0.045
   out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.58
   out.sizeScale = 0.76
-  out.opacityScale = 0.20
+  out.opacityScale = 0.24
   return out
 }
 
@@ -93,7 +93,7 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const envelope = fadeIn * fadeOut
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
   out.sizeScale = size * (1 + 0.72 * progress)
-  out.opacity = Math.min(0.40, 0.36 * safeOpacityScale * envelope * burstIllumination)
+  out.opacity = Math.min(0.48, 0.44 * safeOpacityScale * envelope * burstIllumination)
   return out
 }
 
