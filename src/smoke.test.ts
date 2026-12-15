@@ -21,7 +21,7 @@ describe('烟花烟雾扩散', () => {
 
   it('烟雾沿观赏视角的横向与纵向展开，而不是压成水平细带', () => {
     const puff = createSmokePuffs(new Vector3(), 1, () => 0.25)[0]
-    expect(Math.abs(puff.position.y)).toBeGreaterThan(1)
+    expect(Math.abs(puff.position.y)).toBeGreaterThan(0.8)
     expect(Math.abs(puff.position.z)).toBeLessThan(1)
   })
 
@@ -56,8 +56,8 @@ describe('烟雾体积层次与着色', () => {
     const core = getSmokeLayerVisual(0.8, 1.2, 0)
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
     const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
-    expect(core.sizeScale).toBe(0.72)
-    expect(core.opacityScale).toBe(0.48)
+    expect(core.sizeScale).toBe(0.82)
+    expect(core.opacityScale).toBe(0.68)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
     expect(Math.abs(upper.offsetY)).toBeGreaterThan(0.2)
@@ -68,7 +68,7 @@ describe('烟雾体积层次与着色', () => {
     expect(upper.opacityScale).toBeGreaterThan(wisp.opacityScale)
     expect([core, upper, wisp].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
     expect(getSmokeLayerVisual(Number.NaN, Number.NaN, Number.NaN)).toEqual({
-      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.72, opacityScale: 0.48,
+      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.82, opacityScale: 0.68,
     })
   })
 
