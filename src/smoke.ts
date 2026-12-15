@@ -47,9 +47,13 @@ export function stepSmokePuff(puff: SmokePuff, deltaSeconds: number): boolean {
   if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return puff.age < puff.life
   const dt = Math.min(deltaSeconds, 0.04)
   puff.age += dt
+  const phase = puff.age * 1.45 + puff.turbulencePhase
+  const swirl = Math.sin(phase) * 0.11 * puff.turbulenceScale
   puff.velocity.y += 0.24 * puff.liftScale * dt
-  puff.velocity.x += Math.sin(puff.age * 1.7 + puff.turbulencePhase) * 0.035 * puff.turbulenceScale * dt
-  puff.velocity.z += Math.cos(puff.age * 1.35 + puff.turbulencePhase * 1.3) * 0.035 * puff.turbulenceScale * dt
+  // Coupled horizontal/vertical drift creates a slow rolling billow rather than a straight plume.
+  puff.velocity.x += (Math.sin(phase * 1.13) * 0.045 + swirl * 0.32) * dt
+  puff.velocity.y += Math.cos(phase * 0.87) * 0.025 * puff.turbulenceScale * dt
+  puff.velocity.z += Math.cos(phase * 0.91) * 0.025 * puff.turbulenceScale * dt
   puff.velocity.multiplyScalar(Math.exp(-0.22 * dt))
   puff.position.addScaledVector(puff.velocity, dt)
   return puff.age < puff.life
@@ -76,18 +80,18 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
     return out
   }
   if (safeLayer === 1) {
-    out.offsetX = Math.sin(drift) * 0.72
-    out.offsetY = 0.22 + safeAge * 0.11
-    out.offsetZ = Math.cos(drift * 0.83) * 0.72
-    out.sizeScale = 1.04
-    out.opacityScale = 0.34
+    out.offsetX = Math.sin(drift) * 0.58
+    out.offsetY = 0.30 + Math.cos(drift * 0.83) * 0.38 + safeAge * 0.12
+    out.offsetZ = Math.cos(drift * 0.83) * 0.16
+    out.sizeScale = 1.08
+    out.opacityScale = 0.32
     return out
   }
-  out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.96
-  out.offsetY = -0.12 + safeAge * 0.07
-  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.96
-  out.sizeScale = 0.68
-  out.opacityScale = 0.20
+  out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.82
+  out.offsetY = -0.18 + Math.sin(drift * 1.07 + 0.7) * 0.46 + safeAge * 0.08
+  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.24
+  out.sizeScale = 0.76
+  out.opacityScale = 0.19
   return out
 }
 
@@ -158,12 +162,15 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
   const radius = Math.sqrt(x * x + y * y)
   const broadNoise = smokeFbm(u * 3.4, v * 3.4)
   const fineNoise = smokeFbm(u * 10.7 + 4.1, v * 10.7 - 2.6)
-  const boundary = 0.78 + (broadNoise - 0.5) * 0.26 + (fineNoise - 0.5) * 0.12
-  const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.34))
+  const edgeNoise = smokeFbm(u * 5.8 + 2.3, v * 5.8 - 1.7)
+  const boundary = 0.76 + (broadNoise - 0.5) * 0.34 + (fineNoise - 0.5) * 0.18 + (edgeNoise - 0.5) * 0.12
+  const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.40))
   const softEdge = edge * edge * (3 - 2 * edge)
-  const density = 0.40 + broadNoise * 0.38 + fineNoise * 0.22
-  const centerDensity = 0.76 + 0.24 * Math.min(1, radius * 1.2)
-  return Math.max(0, Math.min(1, softEdge * density * centerDensity))
+  const density = 0.30 + broadNoise * 0.42 + fineNoise * 0.28
+  // A subtle hollowing and noisy density variation break the flat cotton-ball silhouette.
+  const innerBillow = 0.82 + 0.18 * smokeFbm(u * 7.1 - 3.2, v * 7.1 + 5.4)
+  const centerDensity = 0.88 + 0.12 * Math.min(1, radius * 1.1)
+  return Math.max(0, Math.min(1, softEdge * density * innerBillow * centerDensity))
 }
 
 /** Add per-puff point size and alpha attributes to Three.js PointsMaterial shaders. */
