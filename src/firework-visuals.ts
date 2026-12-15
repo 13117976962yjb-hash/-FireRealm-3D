@@ -271,7 +271,7 @@ export function getFireworkTrailWidth(pattern: FireworkPattern, segmentIndex: nu
   const scale = Number.isFinite(trailScale) ? Math.min(2.6, Math.max(0, trailScale)) : 1
   const longBurn = pattern === 'willow' || pattern === 'kamuro' || pattern === 'horsetail' || pattern === 'brocade'
   const fast = pattern === 'bees' || pattern === 'darting-stars' || pattern === 'crackle'
-  const base = longBurn ? 0.105 : fast ? 0.043 : 0.068
+  const base = longBurn ? 0.13 : fast ? 0.055 : 0.09
   const taper = 1 - 0.78 * (index / count)
   return Math.min(0.22, Math.max(0.012, base * scale * taper))
 }
