@@ -199,9 +199,11 @@ export function injectSmokeAttributes(vertexShader: string, fragmentShader: stri
       .replace('#include <map_particle_fragment>', `#ifdef USE_MAP
   vec2 smokeUv = gl_PointCoord;
   float smokePhase = vSmokePhase + uSmokeTime * 0.35;
-  float smokeWarp = sin(smokeUv.y * 13.0 + smokePhase) * 0.028
-    + sin(smokeUv.x * 9.0 - smokePhase * 1.21) * 0.021;
-  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 11.0 + smokePhase * 0.83) * 0.038);
+  float smokeWarp = sin(smokeUv.y * 10.0 + smokePhase) * 0.044
+    + sin(smokeUv.x * 7.0 - smokePhase * 1.21) * 0.032
+    + sin((smokeUv.x + smokeUv.y) * 15.0 + smokePhase * 0.67) * 0.012;
+  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 8.0 + smokePhase * 0.83) * 0.052
+    + sin(smokeUv.x * 12.0 - smokePhase) * 0.018);
   diffuseColor *= texture2D(map, clamp(smokeUv, 0.001, 0.999));
 #endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmokeOpacity;'),
