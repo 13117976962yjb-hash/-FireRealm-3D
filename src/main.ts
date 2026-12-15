@@ -503,6 +503,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   const positions = new Float32Array(vertexCount * 3)
   const smokeSizes = new Float32Array(vertexCount)
   const smokeOpacities = new Float32Array(vertexCount)
+  const smokePhases = new Float32Array(vertexCount)
   const smokeColors = new Float32Array(vertexCount * 3)
   puffs.forEach((puff, puffIndex) => {
     const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale)
@@ -514,6 +515,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
       positions[index * 3 + 2] = puff.position.z + layerVisual.offsetZ
       smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale
       smokeOpacities[index] = visual.opacity * layerVisual.opacityScale
+      smokePhases[index] = puff.turbulencePhase + layer * 1.73
       const shade = THREE.MathUtils.clamp(0.64 + puff.opacityScale * 0.08 + puff.sizeScale * 0.035 - layer * 0.03, 0.56, 0.82)
       smokeColors[index * 3] = shade
       smokeColors[index * 3 + 1] = shade
@@ -524,6 +526,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('aSmokeSize', new THREE.BufferAttribute(smokeSizes, 1))
   geometry.setAttribute('aSmokeOpacity', new THREE.BufferAttribute(smokeOpacities, 1))
+  geometry.setAttribute('aSmokePhase', new THREE.BufferAttribute(smokePhases, 1))
   geometry.setAttribute('color', new THREE.BufferAttribute(smokeColors, 3))
   for (const attribute of Object.values(geometry.attributes)) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
@@ -538,7 +541,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     shader.uniforms.uSmokeTime = { value: simulationElapsed }
     smokeShader = shader as unknown as NonNullable<SmokeCloud['shader']>
   }
-  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v6'
+  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v7'
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
