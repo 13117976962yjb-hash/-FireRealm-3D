@@ -19,8 +19,18 @@ export function createSmokePuffs(origin: Vector3, count = 9, random: () => numbe
     const angle = random() * Math.PI * 2
     const spread = 1.6 + random() * 2.2
     return {
-      position: origin.clone().add(new Vector3(Math.cos(angle) * spread, (random() - 0.5) * 1.6, Math.sin(angle) * spread)),
-      velocity: new Vector3(Math.cos(angle) * (0.12 + random() * 0.22), 0.12 + random() * 0.22, Math.sin(angle) * (0.12 + random() * 0.22)),
+      // Smoke must spread across the camera-facing X/Y plane. Spreading on X/Z
+      // collapses the plume into a thin horizontal band when viewed from the front.
+      position: origin.clone().add(new Vector3(
+        Math.cos(angle) * spread,
+        Math.sin(angle) * spread * 0.68 + (random() - 0.5) * 0.35,
+        (random() - 0.5) * 1.0,
+      )),
+      velocity: new Vector3(
+        Math.cos(angle) * (0.10 + random() * 0.16),
+        0.14 + Math.sin(angle) * 0.07 + random() * 0.08,
+        (random() - 0.5) * 0.14,
+      ),
       age: 0,
       life: 3.8 + random() * 1.8,
       sizeScale: 0.9 + random() * 0.55,
