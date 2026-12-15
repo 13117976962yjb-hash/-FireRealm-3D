@@ -62,22 +62,22 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.86; out.opacityScale = 0.34
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.82; out.opacityScale = 0.62
     return out
   }
   if (safeLayer === 1) {
     out.offsetX = Math.sin(drift) * 0.42
-    out.offsetY = 0.18 + safeAge * 0.085
+    out.offsetY = 0.22 + safeAge * 0.11
     out.offsetZ = Math.cos(drift * 0.83) * 0.42
-    out.sizeScale = 1.08
-    out.opacityScale = 0.26
+    out.sizeScale = 1.18
+    out.opacityScale = 0.46
     return out
   }
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.58
-  out.offsetY = -0.16 + safeAge * 0.045
+  out.offsetY = -0.12 + safeAge * 0.07
   out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.58
-  out.sizeScale = 0.72
-  out.opacityScale = 0.18
+  out.sizeScale = 0.76
+  out.opacityScale = 0.30
   return out
 }
 
@@ -87,13 +87,13 @@ export function getSmokePuffVisual(age: number, life: number, baseSize: number, 
   const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
   const size = Number.isFinite(baseSize) ? Math.min(2, Math.max(0.4, baseSize)) : 1
   const progress = Math.min(1, safeAge / safeLife)
-  const fadeIn = Math.min(1, safeAge / 0.18)
+  const fadeIn = Math.min(1, safeAge / 0.12)
   const fadeOut = Math.min(1, Math.max(0, (1 - progress) / 0.42))
   const safeOpacityScale = Number.isFinite(opacityScale) ? Math.min(1.2, Math.max(0, opacityScale)) : 1
   const envelope = fadeIn * fadeOut
   const burstIllumination = 1 + 0.34 * Math.exp(-safeAge * 8)
-  out.sizeScale = size * (1 + 0.72 * progress)
-  out.opacity = Math.min(0.44, 0.40 * safeOpacityScale * envelope * burstIllumination)
+  out.sizeScale = size * (1 + 0.88 * progress)
+  out.opacity = Math.min(0.88, 0.82 * safeOpacityScale * envelope * burstIllumination)
   return out
 }
 
@@ -152,7 +152,7 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
   const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.34))
   const softEdge = edge * edge * (3 - 2 * edge)
   const density = 0.40 + broadNoise * 0.38 + fineNoise * 0.22
-  const centerDensity = 0.24 + 0.76 * Math.min(1, radius * 1.7)
+  const centerDensity = 0.76 + 0.24 * Math.min(1, radius * 1.2)
   return Math.max(0, Math.min(1, softEdge * density * centerDensity))
 }
 
