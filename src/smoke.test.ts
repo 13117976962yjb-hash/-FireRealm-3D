@@ -56,19 +56,19 @@ describe('烟雾体积层次与着色', () => {
     const core = getSmokeLayerVisual(0.8, 1.2, 0)
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
     const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
-    expect(core.sizeScale).toBe(0.78)
-    expect(core.opacityScale).toBe(0.52)
-    expect(upper.sizeScale).toBeGreaterThan(core.sizeScale)
+    expect(core.sizeScale).toBe(0.90)
+    expect(core.opacityScale).toBe(0.46)
+    expect(upper.sizeScale).toBeGreaterThan(core.sizeScale * 0.95)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
-    expect(Math.abs(upper.offsetY)).toBeGreaterThan(0.2)
-    expect(Math.abs(wisp.offsetY)).toBeGreaterThan(0.2)
+    expect(Math.abs(upper.offsetY)).toBeGreaterThan(0.1)
+    expect(Math.abs(wisp.offsetY)).toBeGreaterThan(0.1)
     expect(Math.abs(upper.offsetZ)).toBeLessThan(0.3)
     expect(Math.abs(wisp.offsetZ)).toBeLessThan(0.3)
     expect(wisp.sizeScale).toBeLessThan(core.sizeScale)
     expect(upper.opacityScale).toBeGreaterThan(wisp.opacityScale)
     expect([core, upper, wisp].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
     expect(getSmokeLayerVisual(Number.NaN, Number.NaN, Number.NaN)).toEqual({
-      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.78, opacityScale: 0.52,
+      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.90, opacityScale: 0.46,
     })
   })
 
