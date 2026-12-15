@@ -19,6 +19,12 @@ describe('烟花烟雾扩散', () => {
     expect(puff.age).toBeCloseTo(1 / 60)
   })
 
+  it('烟雾沿观赏视角的横向与纵向展开，而不是压成水平细带', () => {
+    const puff = createSmokePuffs(new Vector3(), 1, () => 0.25)[0]
+    expect(Math.abs(puff.position.y)).toBeGreaterThan(1)
+    expect(Math.abs(puff.position.z)).toBeLessThan(1)
+  })
+
   it('达到寿命后停止更新并标记为死亡', () => {
     const puff = createSmokePuffs(new Vector3(), 1, () => 0)[0]
     puff.life = 0.02
