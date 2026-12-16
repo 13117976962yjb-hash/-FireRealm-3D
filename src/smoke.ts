@@ -157,29 +157,42 @@ function smokeFbm(x: number, y: number): number {
   return weight > 0 ? total / weight : 0.5
 }
 
-/** Natural multi-scale smoke mask with soft, irregular edges and inner wisps. */
+/** Organic connected billow mask: overlapping lobes, warped boundaries and multi-scale density. */
 export function getSmokeTextureAlpha(u: number, v: number): number {
   if (!Number.isFinite(u) || !Number.isFinite(v)) return 0
   const x = (u - 0.5) * 2
   const y = (v - 0.5) * 2
-  const broadWarpX = (smokeFbm(u * 3.1 + 7.4, v * 3.1 - 1.8) - 0.5) * 0.42
-  const broadWarpY = (smokeFbm(u * 3.7 - 2.6, v * 3.7 + 4.9) - 0.5) * 0.36
-  const fineWarpX = (smokeFbm(u * 8.3 + 1.1, v * 8.3 + 6.2) - 0.5) * 0.16
-  const fineWarpY = (smokeFbm(u * 9.1 - 5.3, v * 9.1 - 3.7) - 0.5) * 0.14
-  const warpedX = x + broadWarpX + fineWarpX
-  const warpedY = y + broadWarpY + fineWarpY
-  const radius = Math.sqrt((warpedX * 0.96) ** 2 + (warpedY * 1.04) ** 2)
-  const broadNoise = smokeFbm(u * 3.4, v * 3.4)
+
+  // Domain warping bends the cloud silhouette before the billows are combined.
+  const warpX = (smokeFbm(u * 3.2 + 7.4, v * 3.2 - 1.8) - 0.5) * 0.72
+    + (smokeFbm(u * 8.1 + 1.1, v * 8.1 + 6.2) - 0.5) * 0.22
+  const warpY = (smokeFbm(u * 3.7 - 2.6, v * 3.7 + 4.9) - 0.5) * 0.62
+    + (smokeFbm(u * 9.1 - 5.3, v * 9.1 - 3.7) - 0.5) * 0.20
+  const wx = x + warpX
+  const wy = y + warpY
+
+  // Soft-union several offset ellipsoids. This avoids the single circular-disc
+  // silhouette that made previous puffs read as rings or flat cotton balls.
+  const ellipsoid = (cx: number, cy: number, rx: number, ry: number): number => {
+    const dx = (wx - cx) / rx
+    const dy = (wy - cy) / ry
+    return Math.exp(-1.75 * (dx * dx + dy * dy))
+  }
+  const lobes = Math.max(
+    ellipsoid(0.00, 0.02, 0.72, 0.66) * 0.94,
+    ellipsoid(-0.38, -0.12, 0.43, 0.48) * 0.78,
+    ellipsoid(0.34, 0.18, 0.48, 0.42) * 0.82,
+    ellipsoid(-0.08, 0.42, 0.48, 0.34) * 0.72,
+    ellipsoid(0.12, -0.43, 0.40, 0.32) * 0.66,
+  )
+  const broadNoise = smokeFbm(u * 3.4 + 2.7, v * 3.4 - 1.9)
   const fineNoise = smokeFbm(u * 10.7 + 4.1, v * 10.7 - 2.6)
-  const edgeNoise = smokeFbm(u * 5.8 + 2.3, v * 5.8 - 1.7)
-  const boundary = 0.76 + (broadNoise - 0.5) * 0.34 + (fineNoise - 0.5) * 0.18 + (edgeNoise - 0.5) * 0.12
-  const edge = Math.max(0, Math.min(1, (boundary - radius) / 0.40))
+  const wisps = smokeFbm(u * 18.3 - 3.4, v * 18.3 + 5.2)
+  const noisyBoundary = 0.48 + (broadNoise - 0.5) * 0.30 + (fineNoise - 0.5) * 0.24
+  const edge = Math.max(0, Math.min(1, (lobes - noisyBoundary * 0.42) / 0.30))
   const softEdge = edge * edge * (3 - 2 * edge)
-  const density = 0.30 + broadNoise * 0.42 + fineNoise * 0.28
-  // A subtle hollowing and noisy density variation break the flat cotton-ball silhouette.
-  const innerBillow = 0.82 + 0.18 * smokeFbm(u * 7.1 - 3.2, v * 7.1 + 5.4)
-  const centerDensity = 0.88 + 0.12 * Math.min(1, radius * 1.1)
-  return Math.max(0, Math.min(1, softEdge * density * innerBillow * centerDensity))
+  const interior = 0.48 + broadNoise * 0.28 + fineNoise * 0.17 + wisps * 0.07
+  return Math.max(0, Math.min(1, softEdge * interior))
 }
 
 /** Add per-puff point size and alpha attributes to Three.js PointsMaterial shaders. */
