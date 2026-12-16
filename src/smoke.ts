@@ -17,7 +17,8 @@ export function createSmokePuffs(origin: Vector3, count = 9, random: () => numbe
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(20, Math.floor(count))) : 0
   return Array.from({ length: safeCount }, () => {
     const angle = random() * Math.PI * 2
-    // Fill the burst volume from its center outward; a minimum radius created an artificial smoke ring.\n    const spread = 0.18 + Math.sqrt(Math.max(0, Math.min(1, random()))) * 1.9
+    // Fill the burst volume from its center outward; a minimum radius created an artificial smoke ring.
+    const spread = 0.18 + Math.sqrt(Math.max(0, Math.min(1, random()))) * 1.9
     return {
       // Smoke must spread across the camera-facing X/Y plane. Spreading on X/Z
       // collapses the plume into a thin horizontal band when viewed from the front.
