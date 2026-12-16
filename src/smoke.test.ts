@@ -11,6 +11,11 @@ describe('烟花烟雾扩散', () => {
     expect(puffs.every(puff => puff.life >= 3.8 && puff.life <= 5.6)).toBe(true)
   })
 
+  it('烟雾采样覆盖爆点中心，不能只在外围形成空心烟环', () => {
+    const puff = createSmokePuffs(new Vector3(), 1, () => 0)[0]
+    expect(puff.position.length()).toBeLessThan(0.5)
+  })
+
   it('烟雾缓慢上升并随时间扩散', () => {
     const puff = createSmokePuffs(new Vector3(), 1, () => 0.5)[0]
     const initialY = puff.position.y
