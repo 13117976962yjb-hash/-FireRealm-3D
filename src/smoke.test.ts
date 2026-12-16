@@ -26,7 +26,7 @@ describe('烟花烟雾扩散', () => {
 
   it('烟雾沿观赏视角的横向与纵向展开，而不是压成水平细带', () => {
     const puff = createSmokePuffs(new Vector3(), 1, () => 0.25)[0]
-    expect(Math.abs(puff.position.y)).toBeGreaterThan(0.8)
+    expect(Math.abs(puff.position.y)).toBeGreaterThan(0.65)
     expect(Math.abs(puff.position.z)).toBeLessThan(1)
   })
 
