@@ -277,13 +277,13 @@ scene.add(stars)
 
 // 多尺度不规则烟雾遮罩：柔化边缘并打破明显的圆形粒子贴片感。
 const smokeCanvas = document.createElement('canvas')
-smokeCanvas.width = 96; smokeCanvas.height = 96
+smokeCanvas.width = 256; smokeCanvas.height = 256
 const smokeContext = smokeCanvas.getContext('2d')!
-const smokeImage = smokeContext.createImageData(96, 96)
-for (let y = 0; y < 96; y++) {
-  for (let x = 0; x < 96; x++) {
-    const index = (y * 96 + x) * 4
-    const alpha = getSmokeTextureAlpha(x / 95, y / 95)
+const smokeImage = smokeContext.createImageData(256, 256)
+for (let y = 0; y < 256; y++) {
+  for (let x = 0; x < 256; x++) {
+    const index = (y * 256 + x) * 4
+    const alpha = getSmokeTextureAlpha(x / 255, y / 255)
     smokeImage.data[index] = 255
     smokeImage.data[index + 1] = 255
     smokeImage.data[index + 2] = 255
@@ -541,7 +541,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     shader.uniforms.uSmokeTime = { value: simulationElapsed }
     smokeShader = shader as unknown as NonNullable<SmokeCloud['shader']>
   }
-  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v7'
+  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v8'
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
