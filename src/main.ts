@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
-import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff, type SmokePuff } from './smoke'
+import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
@@ -500,7 +500,7 @@ function disposeParticleGroup(group: THREE.Group) {
 function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCustom = false) {
   const profile = getSmokeBurstProfile(isCustom, quality)
   const puffs = createSmokePuffs(origin, profile.count)
-  const layerCount = 2
+  const layerCount = SMOKE_LAYER_COUNT
   const vertexCount = puffs.length * layerCount
   const positions = new Float32Array(vertexCount * 3)
   const smokeSizes = new Float32Array(vertexCount)
@@ -907,8 +907,8 @@ function animate() {
         const alive = stepSmokePuff(puff, dt)
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale, smokeVisualScratch)
         if (alive) aliveCount++
-        for (let layer = 0; layer < 2; layer++) {
-          const index = j * 2 + layer
+        for (let layer = 0; layer < SMOKE_LAYER_COUNT; layer++) {
+          const index = j * SMOKE_LAYER_COUNT + layer
           const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer, smokeLayerScratch)
           positionAttr.setXYZ(index,
             puff.position.x + layerVisual.offsetX,
