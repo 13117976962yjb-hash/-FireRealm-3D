@@ -30,31 +30,34 @@ export function getSmokeBurstProfile(isCustom: boolean, quality: SmokeQuality): 
 }
 
 /** Create a small, low-energy smoke cloud around an aerial burst. */
-export function createSmokePuffs(origin: Vector3, count = 9, random: () => number = Math.random): SmokePuff[] {
+export function createSmokePuffs(origin: Vector3, count = 9, random: () => number = Math.random, isCustom = false): SmokePuff[] {
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(20, Math.floor(count))) : 0
   return Array.from({ length: safeCount }, () => {
     const angle = random() * Math.PI * 2
-    // Fill the burst volume from its center outward; a minimum radius created an artificial smoke ring.
-    const spread = 0.18 + Math.sqrt(Math.max(0, Math.min(1, random()))) * 1.9
+    // Custom outlines need a tighter, shorter-lived veil; broad long-lived puffs
+    // cover the very silhouette the user is trying to watch.
+    const spread = isCustom
+      ? 0.10 + Math.sqrt(Math.max(0, Math.min(1, random()))) * 0.95
+      : 0.18 + Math.sqrt(Math.max(0, Math.min(1, random()))) * 1.9
     return {
       // Smoke must spread across the camera-facing X/Y plane. Spreading on X/Z
       // collapses the plume into a thin horizontal band when viewed from the front.
       position: origin.clone().add(new Vector3(
         Math.cos(angle) * spread,
-        Math.sin(angle) * spread * 0.72 + (random() - 0.5) * 0.45,
-        (random() - 0.5) * 0.6,
+        Math.sin(angle) * spread * 0.72 + (random() - 0.5) * (isCustom ? 0.22 : 0.45),
+        (random() - 0.5) * (isCustom ? 0.32 : 0.6),
       )),
       velocity: new Vector3(
-        Math.cos(angle) * (0.10 + random() * 0.16),
-        0.14 + Math.sin(angle) * 0.07 + random() * 0.08,
-        (random() - 0.5) * 0.14,
+        Math.cos(angle) * (isCustom ? 0.045 + random() * 0.08 : 0.10 + random() * 0.16),
+        (isCustom ? 0.08 : 0.14) + Math.sin(angle) * 0.05 + random() * (isCustom ? 0.05 : 0.08),
+        (random() - 0.5) * (isCustom ? 0.08 : 0.14),
       ),
       age: 0,
-      life: 4.5 + random() * 1.7,
-      sizeScale: 0.88 + random() * 0.5,
-      opacityScale: 0.62 + random() * 0.26,
-      liftScale: 0.72 + random() * 0.58,
-      turbulenceScale: 0.65 + random() * 0.9,
+      life: isCustom ? 2.2 + random() * 0.9 : 4.5 + random() * 1.7,
+      sizeScale: isCustom ? 0.58 + random() * 0.28 : 0.88 + random() * 0.5,
+      opacityScale: isCustom ? 0.34 + random() * 0.18 : 0.62 + random() * 0.26,
+      liftScale: isCustom ? 0.52 + random() * 0.34 : 0.72 + random() * 0.58,
+      turbulenceScale: isCustom ? 0.42 + random() * 0.5 : 0.65 + random() * 0.9,
       turbulencePhase: random() * Math.PI * 2,
     }
   })
