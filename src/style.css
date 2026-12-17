@@ -185,3 +185,10 @@ body{min-width:320px}
   .media-library-block { padding: 10px; }
   .media-library-summary strong, .media-library-summary span { font-size: 10px; }
 }
+
+
+.ai-firework-briefs { display: grid; gap: 7px; margin: 12px 0; }
+.ai-firework-briefs h4 { margin: 4px 0; color: #f2c889; font-size: 11px; font-weight: 600; }
+.ai-firework-brief { display: grid; gap: 4px; padding: 8px; border-radius: 7px; background: rgba(210, 157, 83, .07); border: 1px solid rgba(210, 157, 83, .13); }
+.ai-firework-brief b { color: #f1dfc3; font-size: 11px; }
+.ai-firework-brief small { color: #b8afa2; font-size: 10px; line-height: 1.5; }
