@@ -82,6 +82,40 @@ try {
   await page.locator('#return-create').click()
   await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
+  // Exercise the real hand-drawing path: draw a star, launch it, and prove
+  // that a custom rocket and a custom-shaped burst were actually created.
+  await page.locator('#draw-mode').click()
+  const drawingCanvas = page.locator('#stage canvas.draw-canvas')
+  const drawingBounds = await drawingCanvas.boundingBox()
+  if (!drawingBounds) throw new Error('Drawing canvas is not visible for custom-firework test')
+  const star = Array.from({ length: 11 }, (_, index) => {
+    const angle = -Math.PI / 2 + index * Math.PI / 5
+    const radius = index === 10 ? 0.34 : (index % 2 === 0 ? 0.34 : 0.15)
+    return {
+      x: drawingBounds.x + drawingBounds.width * (0.5 + Math.cos(angle) * radius),
+      y: drawingBounds.y + drawingBounds.height * (0.5 - Math.sin(angle) * radius),
+    }
+  })
+  await page.mouse.move(star[0].x, star[0].y)
+  await page.mouse.down()
+  for (const point of star.slice(1)) await page.mouse.move(point.x, point.y, { steps: 3 })
+  await page.mouse.up()
+  await page.locator('#draw-launch').click()
+  await page.waitForFunction(() => Number(document.querySelector('#stage')?.dataset.customRocketCount ?? 0) > 0, { timeout: 5_000 })
+  await page.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+  const drawingOverlayVisibility = await drawingCanvas.evaluate(element => getComputedStyle(element).visibility)
+  if (drawingOverlayVisibility !== 'hidden') throw new Error('Drawing preview overlay remains visible during viewing mode')
+  await page.waitForFunction(() => Number(document.querySelector('#stage')?.dataset.customBurstCount ?? 0) > 0, { timeout: 10_000 })
+  const customBurst = await page.locator('#stage').evaluate(element => ({
+    rocketCount: element.dataset.customRocketCount,
+    burstCount: element.dataset.customBurstCount,
+    sampleCount: element.dataset.customBurstSamples,
+  }))
+  if (Number(customBurst.sampleCount) < 100) throw new Error(`Custom burst did not retain enough outline samples: ${JSON.stringify(customBurst)}`)
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-custom-burst.png', fullPage: true })
+  await page.locator('#return-create').click()
+  await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+
   const fatalConsole = consoleErrors.filter(message =>
     /THREE\.WebGLProgram|Shader Error|GL_INVALID|WebGL.*error|Uncaught/i.test(message),
   )
@@ -89,7 +123,7 @@ try {
     throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\n')}\nconsole: ${fatalConsole.join('\n')}`)
   }
 
-  console.log(JSON.stringify({ dimensions, glState, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
+  console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
 
   // Emulate a touch-first Android-sized viewport as a responsive/input regression check.
   const mobileContext = await browser.newContext({
