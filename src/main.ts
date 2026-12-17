@@ -168,7 +168,7 @@ scene.fog = new THREE.FogExp2('#080b18', 0.012)
 
 // 观赏背景全部使用真实摄影：内置照片有来源与摄影师署名，用户可上传自己的实景照片。
 const backgroundGeometry = new THREE.PlaneGeometry(150, 100)
-const backgroundMaterial = new THREE.MeshBasicMaterial({ color: 0x080d18, depthWrite: false, toneMapped: false })
+const backgroundMaterial = new THREE.MeshBasicMaterial({ color: 0x080d18, depthWrite: false, toneMapped: false, fog: false })
 const viewingBackdrop = new THREE.Mesh(backgroundGeometry, backgroundMaterial)
 viewingBackdrop.position.set(0, 12, -72)
 viewingBackdrop.renderOrder = -20
