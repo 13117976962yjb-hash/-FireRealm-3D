@@ -8,7 +8,7 @@ describe('真实烟花媒体目录', () => {
   })
 
   it('候选视频必须保留来源、创作者、规格与未核验状态', () => {
-    expect(FIREWORK_MEDIA_ASSETS.length).toBeGreaterThanOrEqual(4)
+    expect(FIREWORK_MEDIA_ASSETS.length).toBeGreaterThanOrEqual(5)
     expect(new Set(FIREWORK_MEDIA_ASSETS.map(asset => asset.id)).size).toBe(FIREWORK_MEDIA_ASSETS.length)
     for (const asset of FIREWORK_MEDIA_ASSETS) {
       expect(asset.footageType).toBe('real-footage')
@@ -26,7 +26,7 @@ describe('真实烟花媒体目录', () => {
   it('按ID查询并统计真实媒体审核状态', () => {
     expect(getFireworkMediaAsset('pexels-4133187')?.resolution).toBe('3840×2160')
     expect(getFireworkMediaAsset('not-found')).toBeUndefined()
-    expect(getFireworkMediaStatusCounts()).toEqual({ planned: 0, 'candidate-review': 4, 'awaiting-license': 0, ready: 0 })
+    expect(getFireworkMediaStatusCounts()).toEqual({ planned: 0, 'candidate-review': 5, 'awaiting-license': 0, ready: 0 })
   })
 })
 
