@@ -435,6 +435,7 @@ function launchCustomDrawing() {
   if (pauseButton) pauseButton.textContent = 'Ⅱ 暂停'
   try {
     const launched = spawnRocket(new THREE.Vector3(0, 8, -12), selectedPresetId, undefined, cloneDrawing(shape))
+    if (launched) stage.dataset.customRocketCount = String(rockets.filter(rocket => rocket.customShape?.length).length)
     if (!launched) {
       status.textContent = '发射失败：火箭数量或粒子容量已满。请清空夜空后重试。'
       if (textStatus) textStatus.textContent = status.textContent
@@ -570,6 +571,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const stageRect = stage.getBoundingClientRect()
   const customSamples = customShape?.length ? createCustomFireworkPoints(customShape, count, stageRect.width / Math.max(1, stageRect.height)) : undefined
   const isCustomBurst = Boolean(customSamples?.length)
+  if (customShape?.length) {
+    stage.dataset.customBurstCount = String(Number(stage.dataset.customBurstCount ?? 0) + (isCustomBurst ? 1 : 0))
+    stage.dataset.customBurstSamples = String(customSamples?.length ?? 0)
+  }
   const group = new THREE.Group()
   scene.add(group)
   const positions = new Float32Array(count * 3)
