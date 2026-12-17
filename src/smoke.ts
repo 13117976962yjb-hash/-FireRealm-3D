@@ -18,13 +18,13 @@ export type SmokeBurstProfile = { count: number; sizeScale: number; opacityScale
 /** Custom outlines need a lighter smoke veil so the burst silhouette stays readable. */
 export function getSmokeBurstProfile(isCustom: boolean, quality: SmokeQuality): SmokeBurstProfile {
   if (isCustom) {
-    if (quality === '省电') return { count: 3, sizeScale: 0.58, opacityScale: 0.38 }
-    if (quality === '极致') return { count: 6, sizeScale: 0.62, opacityScale: 0.42 }
-    return { count: 4, sizeScale: 0.60, opacityScale: 0.40 }
+    if (quality === '省电') return { count: 2, sizeScale: 0.52, opacityScale: 0.30 }
+    if (quality === '极致') return { count: 5, sizeScale: 0.58, opacityScale: 0.36 }
+    return { count: 3, sizeScale: 0.55, opacityScale: 0.33 }
   }
-  if (quality === '省电') return { count: 7, sizeScale: 0.78, opacityScale: 0.68 }
-  if (quality === '极致') return { count: 12, sizeScale: 0.84, opacityScale: 0.74 }
-  return { count: 9, sizeScale: 0.81, opacityScale: 0.72 }
+  if (quality === '省电') return { count: 4, sizeScale: 0.64, opacityScale: 0.42 }
+  if (quality === '极致') return { count: 8, sizeScale: 0.72, opacityScale: 0.52 }
+  return { count: 6, sizeScale: 0.68, opacityScale: 0.47 }
 }
 
 /** Create a small, low-energy smoke cloud around an aerial burst. */
@@ -95,7 +95,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   const safeLayer = Number.isFinite(layer) ? Math.max(0, Math.min(2, Math.floor(layer))) : 0
   const drift = safeAge * 0.7 + safePhase
   if (safeLayer === 0) {
-    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.90; out.opacityScale = 0.46
+    out.offsetX = 0; out.offsetY = 0; out.offsetZ = 0; out.sizeScale = 0.86; out.opacityScale = 0.34
     return out
   }
   if (safeLayer === 1) {
@@ -104,8 +104,8 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
     out.offsetX = Math.sin(drift) * 0.34
     out.offsetY = 0.18 + Math.cos(drift * 0.83) * 0.18 + safeAge * 0.10
     out.offsetZ = Math.cos(drift * 0.83) * 0.14
-    out.sizeScale = 0.98
-    out.opacityScale = 0.31
+    out.sizeScale = 0.92
+    out.opacityScale = 0.18
     return out
   }
   // A smaller, drifting wisp breaks the silhouette without forming an outer halo.
