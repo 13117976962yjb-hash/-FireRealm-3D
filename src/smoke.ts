@@ -50,12 +50,15 @@ export function stepSmokePuff(puff: SmokePuff, deltaSeconds: number): boolean {
   puff.age += dt
   const phase = puff.age * 1.45 + puff.turbulencePhase
   const swirl = Math.sin(phase) * 0.11 * puff.turbulenceScale
-  puff.velocity.y += 0.24 * puff.liftScale * dt
-  // Coupled horizontal/vertical drift creates a slow rolling billow rather than a straight plume.
-  puff.velocity.x += (Math.sin(phase * 1.13) * 0.045 + swirl * 0.32) * dt
+  // Buoyancy is strongest just after the burst, then weakens as the plume cools.
+  const thermalLift = 0.24 * puff.liftScale * (0.42 + 0.58 * Math.exp(-puff.age * 0.34))
+  puff.velocity.y += thermalLift * dt
+  // A time-varying curl couples all three axes; independent straight-line drift
+  // made the billows look like detached sprites instead of rolling smoke.
+  puff.velocity.x += (Math.sin(phase * 1.13) * 0.045 + swirl * 0.32 + Math.cos(phase * 0.61) * 0.028) * dt
   puff.velocity.y += Math.cos(phase * 0.87) * 0.025 * puff.turbulenceScale * dt
-  puff.velocity.z += Math.cos(phase * 0.91) * 0.025 * puff.turbulenceScale * dt
-  puff.velocity.multiplyScalar(Math.exp(-0.22 * dt))
+  puff.velocity.z += (Math.cos(phase * 0.91) * 0.025 + Math.sin(phase * 0.73) * 0.038) * puff.turbulenceScale * dt
+  puff.velocity.multiplyScalar(Math.exp(-0.30 * dt))
   puff.position.addScaledVector(puff.velocity, dt)
   return puff.age < puff.life
 }
@@ -85,7 +88,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
     // read as a smoke ring instead of a connected, rolling cloud.
     out.offsetX = Math.sin(drift) * 0.34
     out.offsetY = 0.18 + Math.cos(drift * 0.83) * 0.18 + safeAge * 0.10
-    out.offsetZ = Math.cos(drift * 0.83) * 0.10
+    out.offsetZ = Math.cos(drift * 0.83) * 0.14
     out.sizeScale = 0.98
     out.opacityScale = 0.31
     return out
@@ -93,7 +96,7 @@ export function getSmokeLayerVisual(age: number, phase: number, layer: number, o
   // A smaller, drifting wisp breaks the silhouette without forming an outer halo.
   out.offsetX = Math.cos(drift * 0.91 + 1.2) * 0.56
   out.offsetY = 0.28 + Math.sin(drift * 1.07 + 0.7) * 0.24 + safeAge * 0.06
-  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.16
+  out.offsetZ = Math.sin(drift * 1.07 + 0.7) * 0.22
   out.sizeScale = 0.62
   out.opacityScale = 0.16
   return out
