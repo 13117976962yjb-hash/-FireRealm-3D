@@ -14,7 +14,7 @@ describe('烟花烟雾扩散', () => {
     for (const quality of ['省电', '均衡', '极致'] as const) {
       const profile = getSmokeBurstProfile(true, quality)
       expect(profile.count).toBeGreaterThan(0)
-      expect(profile.count).toBeLessThanOrEqual(6)
+      expect(profile.count).toBeLessThanOrEqual(5)
       expect(profile.sizeScale).toBeGreaterThan(0)
       expect(profile.opacityScale).toBeGreaterThan(0)
     }
