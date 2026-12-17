@@ -2,7 +2,18 @@ export type FireworkMediaCategory =
   | '空中礼花弹' | '组合礼花弹' | '特殊星体' | '多段礼花' | '火箭类' | '罗马烛光'
   | '蛋糕烟花' | '喷花类' | '地面旋转类' | '瀑布与帘幕' | '水上烟花' | '声响效果类'
 
-export type FireworkMediaStatus = 'planned' | 'candidate-review' | 'awaiting-license' | 'ready'\nexport type FireworkMediaOrigin = 'real-footage' | 'ai-generated'\nexport type FireworkQualityGate = {\n  minWidth: 3840\n  minHeight: 2160\n  minFps: 30\n  cleanFrames: boolean\n  noWatermark: boolean\n  typeSignatureVerified: boolean\n  completeLaunchToDissipation: boolean\n  audioMatched: boolean\n}
+export type FireworkMediaStatus = 'planned' | 'candidate-review' | 'awaiting-license' | 'ready'
+export type FireworkMediaOrigin = 'real-footage' | 'ai-generated'
+export type FireworkQualityGate = {
+  minWidth: 3840
+  minHeight: 2160
+  minFps: 30
+  cleanFrames: boolean
+  noWatermark: boolean
+  typeSignatureVerified: boolean
+  completeLaunchToDissipation: boolean
+  audioMatched: boolean
+}
 
 export type FireworkMediaAsset = {
   id: string
@@ -10,7 +21,12 @@ export type FireworkMediaAsset = {
   category: FireworkMediaCategory
   effectTags: string[]
   status: FireworkMediaStatus
-  footageType: 'real-footage' | 'real-alpha-element' | 'ai-generated-video' | 'ai-generated-alpha-element'\n  origin: FireworkMediaOrigin\n  qualityGate: FireworkQualityGate\n  generationPrompt?: string\n  referenceType?: string\n  motionSignature?: string[]
+  footageType: 'real-footage' | 'real-alpha-element' | 'ai-generated-video' | 'ai-generated-alpha-element'
+  origin: FireworkMediaOrigin
+  qualityGate: FireworkQualityGate
+  generationPrompt?: string
+  referenceType?: string
+  motionSignature?: string[]
   resolution?: string
   durationSeconds?: number
   fps?: number
@@ -53,6 +69,8 @@ export const FIREWORK_MEDIA_ASSETS: FireworkMediaAsset[] = [
     effectTags: ['多种空中绽放', '夜景'],
     status: 'candidate-review',
     footageType: 'real-footage',
+    origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
     resolution: '3840×2160',
     durationSeconds: 35,
     fps: 25,
@@ -72,6 +90,8 @@ export const FIREWORK_MEDIA_ASSETS: FireworkMediaAsset[] = [
     effectTags: ['城市背景', '连续绽放'],
     status: 'candidate-review',
     footageType: 'real-footage',
+    origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
     resolution: '3840×2160',
     durationSeconds: 27,
     fps: 23.98,
@@ -91,6 +111,8 @@ export const FIREWORK_MEDIA_ASSETS: FireworkMediaAsset[] = [
     effectTags: ['夜景', '高帧率'],
     status: 'candidate-review',
     footageType: 'real-footage',
+    origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
     resolution: '3840×2160',
     durationSeconds: 21,
     fps: 59.94,
@@ -110,6 +132,8 @@ export const FIREWORK_MEDIA_ASSETS: FireworkMediaAsset[] = [
     effectTags: ['城市夜景', '高帧率', '连续绽放'],
     status: 'candidate-review',
     footageType: 'real-footage',
+    origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
     resolution: '3840×2160',
     durationSeconds: 57,
     fps: 60,
