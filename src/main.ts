@@ -11,6 +11,7 @@ import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
+import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
 
 type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
@@ -192,12 +193,10 @@ const backgroundTextureLoader = new THREE.TextureLoader()
 let activeBackgroundObjectUrl: string | null = null
 let activeBackgroundTexture: THREE.Texture | null = null
 let backgroundRequestId = 0
-const bundledBackgrounds = [
-  { id: 'boston-night-city', name: '波士顿夜色', location: '美国·波士顿', photographer: 'Artem Sapegin', url: 'https://images.unsplash.com/photo-1540888513280-fac1aa56c69f?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/landscape-photography-of-city-during-nightime-PoHAyYLpkOM' },
-  { id: 'tokyo-roppongi-night', name: '东京六本木夜景', location: '日本·东京', photographer: 'Mingwei Lim', url: 'https://images.unsplash.com/photo-1660292318896-0c684c801e3f?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/a-city-at-night-BpuF14DFbYs' },
-  { id: 'hong-kong-waterfront', name: '香港海滨夜景', location: '中国香港', photographer: 'Stian Skevik', url: 'https://images.unsplash.com/photo-1725699901910-e52a7c49552e?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/a-view-of-a-city-at-night-from-the-water-drezZqap8QY' },
-  { id: 'starry-rocky-coast', name: '星夜海岸', location: '实景海岸摄影', photographer: 'Evgeni Tcherkasski', url: 'https://images.unsplash.com/photo-1567674867291-b2595ac53ab4?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/rocky-seashore-during-starry-night-BfBhwJ4qafo' },
-]
+const bundledBackgrounds = REAL_SCENE_BACKGROUNDS.map(background => ({
+  id: background.id, name: background.name, location: background.location,
+  photographer: background.photographer, url: background.photoUrl, source: background.sourceUrl,
+}))
 for (const background of bundledBackgrounds) {
   const option = document.createElement('option')
   option.value = background.id
