@@ -61,7 +61,14 @@ try {
   await page.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
   await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
   // A non-zero particle count proves the launch reached its aerial burst, creating the smoke shader.
-  await page.waitForTimeout(800)
+  // Capture the smoke lifecycle, not one arbitrary frame.
+  await page.waitForTimeout(250)
+  await mkdir('artifacts', { recursive: true })
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-burst-early.png', fullPage: true })
+  await page.waitForTimeout(900)
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-burst-mid.png', fullPage: true })
+  await page.waitForTimeout(1700)
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-burst-late.png', fullPage: true })
 
   const glState = await canvas.evaluate(element => {
     const gl = element.getContext('webgl2')
@@ -72,8 +79,6 @@ try {
     throw new Error(`WebGL runtime check failed: ${JSON.stringify(glState)}`)
   }
 
-  await mkdir('artifacts', { recursive: true })
-  await page.screenshot({ path: 'artifacts/fire-realm-browser-smoke.png', fullPage: true })
   await page.locator('#return-create').click()
   await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
@@ -102,6 +107,13 @@ try {
     await mobilePage.locator('#launch').tap()
     await mobilePage.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
     await mobilePage.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
+    await mobilePage.waitForTimeout(250)
+    await mkdir('artifacts', { recursive: true })
+    await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-burst-early.png', fullPage: true })
+    await mobilePage.waitForTimeout(900)
+    await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-burst-mid.png', fullPage: true })
+    await mobilePage.waitForTimeout(1700)
+    await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-burst-late.png', fullPage: true })
     const mobileState = await mobilePage.locator('#stage canvas').first().evaluate(element => {
       const gl = element.getContext('webgl2')
       return {
@@ -117,8 +129,6 @@ try {
       throw new Error(`Mobile WebGL check failed: ${JSON.stringify(mobileState)}`)
     }
     if (mobileErrors.length) throw new Error(`Mobile browser errors: ${mobileErrors.join('\\n')}`)
-    await mkdir('artifacts', { recursive: true })
-    await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-smoke.png', fullPage: true })
     await mobilePage.locator('#return-create').tap()
     await mobilePage.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
     console.log(JSON.stringify({ mobileState, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
