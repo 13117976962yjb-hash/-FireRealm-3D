@@ -12,6 +12,7 @@ import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
+import { FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaStatusCounts } from './firework-media'
 
 type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
@@ -114,8 +115,18 @@ root.innerHTML = `
             <p class="scene-description" id="image-status">图片只在本机浏览器处理，不会上传服务器；预览显示原图，轮廓在本机提取。</p>
           </div>
         </div>
+        <div class="control-block media-library-block">
+          <div class="label-row"><label>真实烟花高清素材库</label><span class="subtle">逐条核验，未达标不入库</span></div>
+          <div id="media-library-summary" class="media-library-summary"></div>
+          <details class="media-library-details">
+            <summary>查看分类目录与候选来源</summary>
+            <div id="media-library-categories" class="media-library-categories"></div>
+            <div id="media-library-candidates" class="media-library-candidates"></div>
+          </details>
+          <p class="scene-description">候选来源不等于已导入素材。只有完成授权核验、4K画质检查、完整时间轴和独立音效匹配后，才会标记为可用。</p>
+        </div>
         <div class="control-block">
-          <div class="label-row"><label for="firework-preset">烟花效果库</label><span class="subtle">首批 20 种可选预设</span></div>
+          <div class="label-row"><label for="firework-preset">程序化烟花预设</label><span class="subtle">用于补充与手绘效果</span></div>
           <select id="firework-preset" aria-label="选择烟花效果"></select>
           <p class="scene-description" id="firework-description">均匀球形星点向外扩散，形成饱满花球。</p>
         </div>
@@ -161,6 +172,32 @@ root.innerHTML = `
     <footer><span>焰界 FireRealm 3D</span><span>让创意在三维夜空中绽放</span><span>开源项目 · 持续开发中</span></footer>
   </main>
 `
+
+const mediaCounts = getFireworkMediaStatusCounts()
+const mediaSummary = document.querySelector<HTMLElement>('#media-library-summary')!
+mediaSummary.innerHTML = '<strong>' + mediaCounts.ready + ' 已验收可用</strong><span>' + mediaCounts['candidate-review'] + ' 个4K候选待逐镜核验</span><span>' + FIREWORK_MEDIA_CATEGORIES.length + ' 个烟花大类</span>'
+const mediaCategories = document.querySelector<HTMLElement>('#media-library-categories')!
+for (const category of FIREWORK_MEDIA_CATEGORIES) {
+  const item = document.createElement('div')
+  item.className = 'media-category'
+  item.innerHTML = '<b></b><small></small>'
+  item.querySelector('b')!.textContent = category.name
+  item.querySelector('small')!.textContent = category.examples.join(' · ')
+  mediaCategories.append(item)
+}
+const mediaCandidates = document.querySelector<HTMLElement>('#media-library-candidates')!
+for (const asset of FIREWORK_MEDIA_ASSETS) {
+  const item = document.createElement('a')
+  item.className = 'media-candidate'
+  item.href = asset.sourceUrl
+  item.target = '_blank'
+  item.rel = 'noreferrer'
+  item.innerHTML = '<b></b><span></span><small></small>'
+  item.querySelector('b')!.textContent = asset.title
+  item.querySelector('span')!.textContent = asset.resolution + ' · ' + asset.durationSeconds + '秒 · ' + asset.fps + 'fps'
+  item.querySelector('small')!.textContent = '来源：' + asset.creator + ' · 候选待核验'
+  mediaCandidates.append(item)
+}
 
 const stage = document.querySelector<HTMLDivElement>('#stage')!
 const scene = new THREE.Scene()
