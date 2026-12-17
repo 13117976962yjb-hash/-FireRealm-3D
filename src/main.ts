@@ -12,7 +12,7 @@ import './style.css'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
-import { FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaStatusCounts } from './firework-media'
+import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaStatusCounts } from './firework-media'
 
 type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
@@ -185,6 +185,23 @@ for (const category of FIREWORK_MEDIA_CATEGORIES) {
   item.querySelector('small')!.textContent = category.examples.join(' · ')
   mediaCategories.append(item)
 }
+const aiBriefs = document.createElement('div')
+aiBriefs.className = 'ai-firework-briefs'
+const aiHeading = document.createElement('h4')
+aiHeading.textContent = 'AI写实生成规格（待生成与画质验收）'
+aiBriefs.append(aiHeading)
+for (const brief of AI_FIREWORK_PRODUCTION_BRIEFS) {
+  const item = document.createElement('div')
+  item.className = 'ai-firework-brief'
+  const title = document.createElement('b')
+  title.textContent = brief.title
+  const signature = document.createElement('small')
+  signature.textContent = brief.motionSignature.join(' · ')
+  item.append(title, signature)
+  aiBriefs.append(item)
+}
+document.querySelector('#media-library-categories')!.after(aiBriefs)
+
 const mediaCandidates = document.querySelector<HTMLElement>('#media-library-candidates')!
 for (const asset of FIREWORK_MEDIA_ASSETS) {
   const item = document.createElement('a')
