@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
-import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff } from './smoke'
+import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
@@ -18,7 +18,7 @@ type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vec
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
-type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; shader?: { uniforms: { uSmokeTime: { value: number } } } }
+type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
 type Particle = {
   position: THREE.Vector3
@@ -547,7 +547,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
-  smokeClouds.push({ points, puffs, shader: smokeShader })
+  smokeClouds.push({ points, puffs, profile, shader: smokeShader })
   while (smokeClouds.length > MAX_SMOKE_CLOUDS) {
     const oldest = smokeClouds.shift()!
     scene.remove(oldest.points)
@@ -914,8 +914,8 @@ function animate() {
             puff.position.x + layerVisual.offsetX,
             puff.position.y + layerVisual.offsetY,
             puff.position.z + layerVisual.offsetZ)
-          sizeAttr.setX(index, visual.sizeScale * layerVisual.sizeScale)
-          opacityAttr.setX(index, visual.opacity * layerVisual.opacityScale)
+          sizeAttr.setX(index, visual.sizeScale * layerVisual.sizeScale * cloud.profile.sizeScale)
+          opacityAttr.setX(index, visual.opacity * layerVisual.opacityScale * cloud.profile.opacityScale)
         }
       }
       positionAttr.needsUpdate = true
