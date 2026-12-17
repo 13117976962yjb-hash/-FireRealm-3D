@@ -500,7 +500,7 @@ function disposeParticleGroup(group: THREE.Group) {
 function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCustom = false) {
   const profile = getSmokeBurstProfile(isCustom, quality)
   const puffs = createSmokePuffs(origin, profile.count)
-  const layerCount = 3
+  const layerCount = 2
   const vertexCount = puffs.length * layerCount
   const positions = new Float32Array(vertexCount * 3)
   const smokeSizes = new Float32Array(vertexCount)
@@ -518,7 +518,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
       smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale * profile.sizeScale
       smokeOpacities[index] = visual.opacity * layerVisual.opacityScale * profile.opacityScale
       smokePhases[index] = puff.turbulencePhase + layer * 1.73
-      const shade = THREE.MathUtils.clamp(0.64 + puff.opacityScale * 0.08 + puff.sizeScale * 0.035 - layer * 0.03, 0.56, 0.82)
+      const shade = THREE.MathUtils.clamp(0.48 + puff.opacityScale * 0.08 + puff.sizeScale * 0.035 - layer * 0.025, 0.42, 0.66)
       smokeColors[index * 3] = shade
       smokeColors[index * 3 + 1] = shade
       smokeColors[index * 3 + 2] = shade
@@ -533,8 +533,8 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   for (const attribute of Object.values(geometry.attributes)) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
-  const smokeTint = new THREE.Color(0xa4aeb9).lerp(burstColor, 0.012)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.2, vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const smokeTint = new THREE.Color(0x7b8796).lerp(burstColor, 0.018)
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.66, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
