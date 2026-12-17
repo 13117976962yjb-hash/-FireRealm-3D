@@ -182,20 +182,27 @@ export function getSmokeTextureAlpha(u: number, v: number): number {
     const dy = (wy - cy) / ry
     return Math.exp(-1.75 * (dx * dx + dy * dy))
   }
-  const lobes = Math.max(
+  const lobeValues = [
     ellipsoid(0.00, 0.02, 0.72, 0.66) * 0.94,
     ellipsoid(-0.38, -0.12, 0.43, 0.48) * 0.78,
     ellipsoid(0.34, 0.18, 0.48, 0.42) * 0.82,
     ellipsoid(-0.08, 0.42, 0.48, 0.34) * 0.72,
     ellipsoid(0.12, -0.43, 0.40, 0.32) * 0.66,
-  )
+  ]
+  // Probabilistic soft-union blends overlapping billows instead of selecting
+  // only the strongest lobe; this removes the detached "cotton-ball" patches.
+  let remainingTransparency = 1
+  for (const lobe of lobeValues) {
+    remainingTransparency *= 1 - Math.max(0, Math.min(0.88, lobe * 0.58))
+  }
+  const connectedDensity = 1 - remainingTransparency
   const broadNoise = smokeFbm(u * 3.4 + 2.7, v * 3.4 - 1.9)
   const fineNoise = smokeFbm(u * 10.7 + 4.1, v * 10.7 - 2.6)
   const wisps = smokeFbm(u * 18.3 - 3.4, v * 18.3 + 5.2)
-  const noisyBoundary = 0.48 + (broadNoise - 0.5) * 0.30 + (fineNoise - 0.5) * 0.24
-  const edge = Math.max(0, Math.min(1, (lobes - noisyBoundary * 0.42) / 0.30))
+  const noisyBoundary = 0.35 + (broadNoise - 0.5) * 0.25 + (fineNoise - 0.5) * 0.18
+  const edge = Math.max(0, Math.min(1, (connectedDensity - noisyBoundary * 0.52) / 0.34))
   const softEdge = edge * edge * (3 - 2 * edge)
-  const interior = 0.48 + broadNoise * 0.28 + fineNoise * 0.17 + wisps * 0.07
+  const interior = 0.43 + broadNoise * 0.30 + fineNoise * 0.18 + wisps * 0.09
   return Math.max(0, Math.min(1, softEdge * interior))
 }
 
