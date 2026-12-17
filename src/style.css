@@ -85,6 +85,7 @@ select option{background:#111a2d;color:#e8edf9}
 .firework-viewing .stage-hint{top:auto;bottom:18px;left:50%;transform:translateX(-50%);padding:8px 13px;border:1px solid #ffffff18;border-radius:20px;background:#07101dbb;color:#aab7cb;white-space:nowrap;font-size:10px}
 .firework-viewing .return-create{display:block}
 .firework-viewing .perf-monitor{top:16px;right:16px;opacity:.62}
+.firework-viewing .draw-canvas{visibility:hidden}
 @media(max-width:680px){.firework-viewing .stage{height:100svh}.firework-viewing .return-create{top:12px;left:12px;min-height:38px}.firework-viewing .stage-hint{bottom:12px}}
 
 /* 演出结果与本机作品库 */
