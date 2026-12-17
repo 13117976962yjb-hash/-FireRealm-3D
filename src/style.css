@@ -159,3 +159,10 @@ body{min-width:320px}
   .sound-toggle{padding:6px 7px;font-size:9px}
   .stage{height:42svh;min-height:280px}
 }
+
+.real-background-controls{position:absolute;z-index:6;left:16px;bottom:16px;display:grid;grid-template-columns:auto minmax(110px,190px) auto;align-items:center;gap:7px;padding:9px 10px;max-width:calc(100% - 32px);border:1px solid #ffffff2b;border-radius:12px;background:#070d1bd9;backdrop-filter:blur(12px);color:#eaf0ff;font-size:11px}
+.real-background-controls label{color:#b9c7e2;white-space:nowrap}
+.real-background-controls select,.real-background-controls button{min-width:0;height:32px;padding:0 9px;border:1px solid #ffffff24;border-radius:7px;background:#111b30;color:#f4f6ff;font:inherit}
+.real-background-controls button{white-space:nowrap}
+.real-background-controls small{grid-column:1/-1;color:#8d9bb5;font-size:9px;line-height:1.35}
+@media(max-width:700px){.real-background-controls{left:8px;right:8px;bottom:8px;max-width:none;grid-template-columns:auto minmax(0,1fr);gap:6px;padding:8px}.real-background-controls select{width:100%}.real-background-controls button{grid-column:1/-1;width:100%}.real-background-controls small{font-size:8px}}
