@@ -1,8 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createSmokePuffs, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff } from './smoke'
+import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff } from './smoke'
 
 describe('烟花烟雾扩散', () => {
+  it('自定义轮廓使用更轻、更小的烟雾，避免遮挡形状', () => {
+    const custom = getSmokeBurstProfile(true, '均衡')
+    const normal = getSmokeBurstProfile(false, '均衡')
+    expect(custom.count).toBeLessThan(normal.count)
+    expect(custom.sizeScale).toBeLessThan(normal.sizeScale)
+    expect(custom.opacityScale).toBeLessThan(normal.opacityScale)
+    expect(custom.count).toBeGreaterThan(0)
+    expect(custom.opacityScale).toBeGreaterThan(0)
+    for (const quality of ['省电', '均衡', '极致'] as const) {
+      const profile = getSmokeBurstProfile(true, quality)
+      expect(profile.count).toBeGreaterThan(0)
+      expect(profile.count).toBeLessThanOrEqual(6)
+      expect(profile.sizeScale).toBeGreaterThan(0)
+      expect(profile.opacityScale).toBeGreaterThan(0)
+    }
+  })
+
   it('生成数量受限且从爆点附近开始', () => {
     const origin = new Vector3(1, 2, 3)
     const puffs = createSmokePuffs(origin, 99, () => 0.5)
