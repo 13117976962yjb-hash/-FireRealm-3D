@@ -264,7 +264,7 @@ selectBundledBackground(bundledBackgrounds[0].id)
 let viewingMode = false
 function enterViewingMode() {
   viewingMode = true
-  waterSurface.visible = true
+  waterSurface.visible = false
   floor.visible = false
   document.documentElement.classList.add('firework-viewing')
   document.querySelector<HTMLElement>('#stage-hint')!.textContent = '夜空观赏模式 · 点击夜空可继续发射'
@@ -596,11 +596,8 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
 
 function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
   if (playSound) playBurstSound(presetId)
-  if (viewingMode && depth === 0) {
-    waterPulseAge = 0
-    waterUniforms.uPulsePosition.value.set(origin.x, origin.z)
-    waterUniforms.uPulseColor.value.set(selectedColor)
-  }
+  // Real-photo backgrounds replace the former synthetic water reflection overlay.
+
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
