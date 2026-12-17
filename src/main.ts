@@ -166,63 +166,102 @@ const scene = new THREE.Scene()
 scene.background = new THREE.Color('#050914')
 scene.fog = new THREE.FogExp2('#080b18', 0.012)
 
-// 专用观赏背景：夜空渐变、远岸城市灯火与水面倒影纹理。
-const viewingBackdropCanvas = document.createElement('canvas')
-viewingBackdropCanvas.width = 1536
-viewingBackdropCanvas.height = 1024
-const viewingBackdropContext = viewingBackdropCanvas.getContext('2d')!
-const skyGradient = viewingBackdropContext.createLinearGradient(0, 0, 0, 1024)
-skyGradient.addColorStop(0, '#030713')
-skyGradient.addColorStop(0.42, '#09152a')
-skyGradient.addColorStop(0.57, '#14253a')
-skyGradient.addColorStop(0.62, '#101b2a')
-skyGradient.addColorStop(1, '#050a13')
-viewingBackdropContext.fillStyle = skyGradient
-viewingBackdropContext.fillRect(0, 0, 1536, 1024)
-const horizonGlow = viewingBackdropContext.createRadialGradient(770, 590, 10, 770, 590, 680)
-horizonGlow.addColorStop(0, 'rgba(102,137,166,0.22)')
-horizonGlow.addColorStop(1, 'rgba(25,43,65,0)')
-viewingBackdropContext.fillStyle = horizonGlow
-viewingBackdropContext.fillRect(0, 360, 1536, 300)
-viewingBackdropContext.fillStyle = '#07101d'
-let skylineX = 0
-let skylineIndex = 0
-while (skylineX < 1536) {
-  const width = 36 + ((skylineIndex * 37) % 74)
-  const height = 42 + ((skylineIndex * 53) % 118)
-  const top = 610 - height
-  viewingBackdropContext.fillRect(skylineX, top, width, height + 38)
-  for (let wx = skylineX + 8; wx < skylineX + width - 5; wx += 13) {
-    for (let wy = top + 12; wy < 606; wy += 17) {
-      if (((wx * 3 + wy * 7 + skylineIndex) % 11) < 3) {
-        viewingBackdropContext.fillStyle = 'rgba(220,177,112,0.42)'
-        viewingBackdropContext.fillRect(wx, wy, 3, 5)
-        viewingBackdropContext.fillStyle = '#07101d'
-      }
-    }
-  }
-  skylineX += width + 5
-  skylineIndex++
-}
-viewingBackdropContext.fillStyle = 'rgba(5,12,22,0.88)'
-viewingBackdropContext.fillRect(0, 650, 1536, 374)
-for (let i = 0; i < 110; i++) {
-  const y = 664 + ((i * 29) % 340)
-  const x = (i * 97) % 1536
-  const width = 12 + ((i * 31) % 105)
-  viewingBackdropContext.strokeStyle = i % 5 === 0 ? 'rgba(197,157,104,0.20)' : 'rgba(103,143,174,0.11)'
-  viewingBackdropContext.lineWidth = i % 7 === 0 ? 2 : 1
-  viewingBackdropContext.beginPath()
-  viewingBackdropContext.moveTo(x, y)
-  viewingBackdropContext.lineTo(Math.min(1536, x + width), y + ((i % 3) - 1) * 1.5)
-  viewingBackdropContext.stroke()
-}
-const viewingBackdropTexture = new THREE.CanvasTexture(viewingBackdropCanvas)
-viewingBackdropTexture.colorSpace = THREE.SRGBColorSpace
-const viewingBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(150, 100), new THREE.MeshBasicMaterial({ map: viewingBackdropTexture, depthWrite: false, toneMapped: false }))
+// 观赏背景全部使用真实摄影：内置照片有来源与摄影师署名，用户可上传自己的实景照片。
+const backgroundGeometry = new THREE.PlaneGeometry(150, 100)
+const backgroundMaterial = new THREE.MeshBasicMaterial({ color: 0x080d18, depthWrite: false, toneMapped: false })
+const viewingBackdrop = new THREE.Mesh(backgroundGeometry, backgroundMaterial)
 viewingBackdrop.position.set(0, 12, -72)
 viewingBackdrop.renderOrder = -20
 scene.add(viewingBackdrop)
+
+const backgroundControls = document.createElement('div')
+backgroundControls.className = 'real-background-controls'
+backgroundControls.innerHTML = `
+  <label for="real-background-select">实景背景</label>
+  <select id="real-background-select" aria-label="选择实景燃放背景"></select>
+  <button id="real-background-upload" type="button">上传实景照片</button>
+  <input id="real-background-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+  <small id="real-background-credit">背景摄影：加载中</small>
+`
+stage.append(backgroundControls)
+const backgroundSelect = backgroundControls.querySelector<HTMLSelectElement>('#real-background-select')!
+const backgroundUpload = backgroundControls.querySelector<HTMLButtonElement>('#real-background-upload')!
+const backgroundFile = backgroundControls.querySelector<HTMLInputElement>('#real-background-file')!
+const backgroundCredit = backgroundControls.querySelector<HTMLElement>('#real-background-credit')!
+const backgroundTextureLoader = new THREE.TextureLoader()
+let activeBackgroundObjectUrl: string | null = null
+let activeBackgroundTexture: THREE.Texture | null = null
+let backgroundRequestId = 0
+const bundledBackgrounds = [
+  { id: 'boston-night-city', name: '波士顿夜色', location: '美国·波士顿', photographer: 'Artem Sapegin', url: 'https://images.unsplash.com/photo-1540888513280-fac1aa56c69f?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/landscape-photography-of-city-during-nightime-PoHAyYLpkOM' },
+  { id: 'tokyo-roppongi-night', name: '东京六本木夜景', location: '日本·东京', photographer: 'Mingwei Lim', url: 'https://images.unsplash.com/photo-1660292318896-0c684c801e3f?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/a-city-at-night-BpuF14DFbYs' },
+  { id: 'hong-kong-waterfront', name: '香港海滨夜景', location: '中国香港', photographer: 'Stian Skevik', url: 'https://images.unsplash.com/photo-1725699901910-e52a7c49552e?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/a-view-of-a-city-at-night-from-the-water-drezZqap8QY' },
+  { id: 'starry-rocky-coast', name: '星夜海岸', location: '实景海岸摄影', photographer: 'Evgeni Tcherkasski', url: 'https://images.unsplash.com/photo-1567674867291-b2595ac53ab4?auto=format&fit=crop&fm=jpg&q=85&w=2400', source: 'https://unsplash.com/photos/rocky-seashore-during-starry-night-BfBhwJ4qafo' },
+]
+for (const background of bundledBackgrounds) {
+  const option = document.createElement('option')
+  option.value = background.id
+  option.textContent = background.name
+  backgroundSelect.append(option)
+}
+function applyRealBackground(url: string, credit: string, objectUrl = false) {
+  const requestId = ++backgroundRequestId
+  backgroundCredit.textContent = '正在加载实景照片…'
+  backgroundTextureLoader.load(url, texture => {
+    if (requestId !== backgroundRequestId) { texture.dispose(); return }
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.minFilter = THREE.LinearMipmapLinearFilter
+    texture.magFilter = THREE.LinearFilter
+    const image = texture.image as HTMLImageElement
+    const imageAspect = image.width / Math.max(1, image.height)
+    const planeAspect = 1.5
+    const material = backgroundMaterial
+    if (imageAspect > planeAspect) {
+      texture.repeat.x = planeAspect / imageAspect
+      texture.offset.x = (1 - texture.repeat.x) / 2
+    } else {
+      texture.repeat.y = imageAspect / planeAspect
+      texture.offset.y = (1 - texture.repeat.y) / 2
+    }
+    const previous = activeBackgroundTexture
+    material.map = texture
+    material.color.set(0xffffff)
+    material.needsUpdate = true
+    activeBackgroundTexture = texture
+    previous?.dispose()
+    if (objectUrl) {
+      if (activeBackgroundObjectUrl) URL.revokeObjectURL(activeBackgroundObjectUrl)
+      activeBackgroundObjectUrl = url
+    }
+    backgroundCredit.textContent = credit
+  }, undefined, () => {
+    if (requestId === backgroundRequestId) backgroundCredit.textContent = '照片加载失败，请换一张或重新选择'
+  })
+}
+function selectBundledBackground(id: string) {
+  const background = bundledBackgrounds.find(item => item.id === id)
+  if (!background) return
+  if (activeBackgroundObjectUrl) {
+    URL.revokeObjectURL(activeBackgroundObjectUrl)
+    activeBackgroundObjectUrl = null
+  }
+  applyRealBackground(background.url, `实景摄影：${background.photographer} · ${background.location} · Unsplash`)
+}
+backgroundSelect.addEventListener('change', () => selectBundledBackground(backgroundSelect.value))
+backgroundUpload.addEventListener('click', () => backgroundFile.click())
+backgroundFile.addEventListener('change', () => {
+  const file = backgroundFile.files?.[0]
+  if (!file) return
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    backgroundCredit.textContent = '仅支持 JPG、PNG、WebP 实景照片'
+    backgroundFile.value = ''
+    return
+  }
+  const objectUrl = URL.createObjectURL(file)
+  applyRealBackground(objectUrl, `用户上传实景：${file.name}`, true)
+  backgroundSelect.selectedIndex = -1
+})
+selectBundledBackground(bundledBackgrounds[0].id)
 let viewingMode = false
 function enterViewingMode() {
   viewingMode = true
