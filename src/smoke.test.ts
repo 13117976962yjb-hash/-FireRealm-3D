@@ -34,6 +34,17 @@ describe('烟花烟雾扩散', () => {
     expect(puffs.every(puff => puff.life >= 3.8 && puff.life <= 5.6)).toBe(true)
   })
 
+  it('手绘烟花使用更紧凑、短寿命的烟雾，不遮挡自定义轮廓', () => {
+    const origin = new Vector3(1, 2, 3)
+    const custom = createSmokePuffs(origin, 3, () => 0.5, true)
+    const normal = createSmokePuffs(origin, 3, () => 0.5, false)
+    expect(custom).toHaveLength(3)
+    expect(custom.every(puff => puff.position.distanceTo(origin) < 1.3)).toBe(true)
+    expect(custom.every(puff => puff.life >= 2.2 && puff.life <= 3.1)).toBe(true)
+    expect(custom.every(puff => puff.sizeScale < normal[0].sizeScale)).toBe(true)
+    expect(custom.every(puff => puff.opacityScale < normal[0].opacityScale)).toBe(true)
+  })
+
   it('烟雾采样覆盖爆点中心，不能只在外围形成空心烟环', () => {
     const puff = createSmokePuffs(new Vector3(), 1, () => 0)[0]
     expect(puff.position.length()).toBeLessThan(0.5)
