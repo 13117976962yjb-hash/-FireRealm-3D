@@ -499,7 +499,7 @@ function disposeParticleGroup(group: THREE.Group) {
 
 function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCustom = false) {
   const profile = getSmokeBurstProfile(isCustom, quality)
-  const puffs = createSmokePuffs(origin, profile.count)
+  const puffs = createSmokePuffs(origin, profile.count, Math.random, isCustom)
   const layerCount = SMOKE_LAYER_COUNT
   const vertexCount = puffs.length * layerCount
   const positions = new Float32Array(vertexCount * 3)
