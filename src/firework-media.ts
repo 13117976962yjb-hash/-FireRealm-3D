@@ -2,7 +2,7 @@ export type FireworkMediaCategory =
   | '空中礼花弹' | '组合礼花弹' | '特殊星体' | '多段礼花' | '火箭类' | '罗马烛光'
   | '蛋糕烟花' | '喷花类' | '地面旋转类' | '瀑布与帘幕' | '水上烟花' | '声响效果类'
 
-export type FireworkMediaStatus = 'planned' | 'candidate-review' | 'awaiting-license' | 'ready'
+export type FireworkMediaStatus = 'planned' | 'candidate-review' | 'awaiting-license' | 'ready'\nexport type FireworkMediaOrigin = 'real-footage' | 'ai-generated'\nexport type FireworkQualityGate = {\n  minWidth: 3840\n  minHeight: 2160\n  minFps: 30\n  cleanFrames: boolean\n  noWatermark: boolean\n  typeSignatureVerified: boolean\n  completeLaunchToDissipation: boolean\n  audioMatched: boolean\n}
 
 export type FireworkMediaAsset = {
   id: string
@@ -10,7 +10,7 @@ export type FireworkMediaAsset = {
   category: FireworkMediaCategory
   effectTags: string[]
   status: FireworkMediaStatus
-  footageType: 'real-footage' | 'real-alpha-element'
+  footageType: 'real-footage' | 'real-alpha-element' | 'ai-generated-video' | 'ai-generated-alpha-element'\n  origin: FireworkMediaOrigin\n  qualityGate: FireworkQualityGate\n  generationPrompt?: string\n  referenceType?: string\n  motionSignature?: string[]
   resolution?: string
   durationSeconds?: number
   fps?: number
@@ -122,6 +122,25 @@ export const FIREWORK_MEDIA_ASSETS: FireworkMediaAsset[] = [
     dissipationSegmentVerified: false,
     synchronizedAudio: false,
   },
+]
+
+/** AI-video briefs are production specifications, not finished assets. */
+export const AI_FIREWORK_PRODUCTION_BRIEFS: Array<{
+  id: string
+  title: string
+  category: FireworkMediaCategory
+  referenceType: string
+  motionSignature: string[]
+  generationPrompt: string
+}> = [
+  { id: 'ai-peony', title: 'AI生成：牡丹弹', category: '空中礼花弹', referenceType: 'Peony / spherical break', motionSignature: ['single spherical break', 'uniform radial stars', 'short-to-medium trails', 'balanced density', 'natural smoke drift'], generationPrompt: 'Photorealistic 4K 60fps single peony shell, one clean lift trail rising from below frame, a brief realistic pause, then a perfectly spherical uniform radial break of many bright stars, physically plausible gravity and burn-out, natural smoke illuminated by the burst, no extra fireworks, no text, no watermark, locked night-sky camera.' },
+  { id: 'ai-chrysanthemum', title: 'AI生成：菊花弹', category: '空中礼花弹', referenceType: 'Chrysanthemum / long-trail spherical break', motionSignature: ['dense spherical star field', 'longer luminous trails', 'visible falling arc', 'slow natural fade'], generationPrompt: 'Photorealistic 4K 60fps chrysanthemum shell, single launch and ascent followed by a dense spherical break, hundreds of fine stars with longer persistent luminous tails, gravity-driven downward curvature, layered smoke and gradual fading, no peony-like short dots, no extra bursts, no watermark.' },
+  { id: 'ai-willow', title: 'AI生成：柳弹', category: '空中礼花弹', referenceType: 'Willow / long hanging trails', motionSignature: ['large golden drooping branches', 'long persistent tails', 'slow cascading fall', 'deep layered fade'], generationPrompt: 'Photorealistic 4K 60fps golden willow firework shell, one ascent then broad symmetrical break, thick graceful golden branches with very long persistent willow-like trails, clearly drooping under gravity and cascading slowly down, rich natural smoke, long burn and gradual extinction, not a spherical short-lived peony.' },
+  { id: 'ai-kamuro', title: 'AI生成：冠菊', category: '空中礼花弹', referenceType: 'Kamuro / dense golden hanging canopy', motionSignature: ['dense gold glitter canopy', 'heavy long hanging tails', 'slow descent', 'warm sparkling fade'], generationPrompt: 'Photorealistic 4K 60fps Japanese kamuro-style golden shell, dense glittering gold canopy with exceptionally long heavy hanging tails, slow graceful descent, fine warm sparks and realistic smoke illuminated gold, distinct from willow and chrysanthemum, single complete launch-to-fade sequence.' },
+  { id: 'ai-palm', title: 'AI生成：棕榈弹', category: '空中礼花弹', referenceType: 'Palm / thick branching arms', motionSignature: ['few thick main arms', 'clear palm crown silhouette', 'subtle secondary stars', 'shorter branch fall'], generationPrompt: 'Photorealistic 4K 60fps palm shell, one launch and one break, a limited number of thick bright comet arms radiating outward like a palm tree crown, distinct bold branches rather than hundreds of fine dots, subtle secondary glitter, realistic smoke and gravity, no generic spherical star cloud.' },
+  { id: 'ai-ring', title: 'AI生成：环形弹', category: '空中礼花弹', referenceType: 'Ring shell / geometric circular break', motionSignature: ['single clean circular ring', 'evenly spaced stars', 'stable geometry', 'controlled fading'], generationPrompt: 'Photorealistic 4K 60fps ring shell, one launch and a precise circular arrangement of evenly spaced stars in the sky, clearly readable ring geometry with natural luminous trails and smoke, no random spherical scatter, no additional bursts, complete gradual fade.' },
+  { id: 'ai-crossette', title: 'AI生成：十字分裂弹', category: '空中礼花弹', referenceType: 'Crossette / secondary split stars', motionSignature: ['initial star break', 'delayed secondary splits', 'cross-shaped branching', 'multiple short tails'], generationPrompt: 'Photorealistic 4K 60fps crossette shell, single launch, initial stars spread outward then each visibly splits into smaller stars in cross-like secondary branches after a short delay, layered timing, crisp trails, realistic smoke and gravity, not a simple single-stage sphere.' },
+  { id: 'ai-multi-break', title: 'AI生成：多段礼花弹', category: '多段礼花', referenceType: 'Multi-break / sequential shells', motionSignature: ['distinct sequential breaks', 'visible timing gaps', 'different break sizes', 'layered smoke'], generationPrompt: 'Photorealistic 4K 60fps multi-break aerial shell, one launch followed by clearly separated sequential breaks at increasing heights, each burst has a distinct timing interval and scale, realistic trails, layered smoke, no simultaneous generic explosion, complete sequence and fade.' },
 ]
 
 export function getFireworkMediaAsset(id: string): FireworkMediaAsset | undefined {
