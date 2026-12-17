@@ -497,8 +497,9 @@ function disposeParticleGroup(group: THREE.Group) {
   groupParticleCounts.delete(group)
 }
 
-function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
-  const puffs = createSmokePuffs(origin, quality === '省电' ? 10 : quality === '均衡' ? 14 : 20)
+function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCustom = false) {
+  const profile = getSmokeBurstProfile(isCustom, quality)
+  const puffs = createSmokePuffs(origin, profile.count)
   const layerCount = 3
   const vertexCount = puffs.length * layerCount
   const positions = new Float32Array(vertexCount * 3)
@@ -514,8 +515,8 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
       positions[index * 3] = puff.position.x + layerVisual.offsetX
       positions[index * 3 + 1] = puff.position.y + layerVisual.offsetY
       positions[index * 3 + 2] = puff.position.z + layerVisual.offsetZ
-      smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale
-      smokeOpacities[index] = visual.opacity * layerVisual.opacityScale
+      smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale * profile.sizeScale
+      smokeOpacities[index] = visual.opacity * layerVisual.opacityScale * profile.opacityScale
       smokePhases[index] = puff.turbulencePhase + layer * 1.73
       const shade = THREE.MathUtils.clamp(0.64 + puff.opacityScale * 0.08 + puff.sizeScale * 0.035 - layer * 0.03, 0.56, 0.82)
       smokeColors[index * 3] = shade
@@ -731,7 +732,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     }
   }
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
-  if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin, color)
+  if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin, color, isCustomBurst)
   // 中心闪光
   if (!isCustomBurst) {
     const flash = new THREE.PointLight(color, 18, 10)
