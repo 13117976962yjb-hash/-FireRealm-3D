@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff } from './smoke'
+import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_LAYER_COUNT, SMOKE_TEXTURE_ALPHA_SCALE, stepSmokePuff } from './smoke'
 
 describe('烟花烟雾扩散', () => {
+  it('渲染分配与逐帧更新使用同一烟雾层数', () => {
+    expect(SMOKE_LAYER_COUNT).toBe(2)
+    expect(getSmokeLayerVisual(0.5, 0.8, 0).sizeScale).toBeGreaterThan(0)
+    expect(getSmokeLayerVisual(0.5, 0.8, 1).sizeScale).toBeGreaterThan(0)
+  })
+
   it('自定义轮廓使用更轻、更小的烟雾，避免遮挡形状', () => {
     const custom = getSmokeBurstProfile(true, '均衡')
     const normal = getSmokeBurstProfile(false, '均衡')
