@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaAsset, getFireworkMediaStatusCounts } from './firework-media'
+import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaAsset, getFireworkMediaStatusCounts } from './firework-media'
 
 describe('真实烟花媒体目录', () => {
   it('提供跨品类目录，不把程序化预设冒充真实媒体', () => {
@@ -27,5 +27,18 @@ describe('真实烟花媒体目录', () => {
     expect(getFireworkMediaAsset('pexels-4133187')?.resolution).toBe('3840×2160')
     expect(getFireworkMediaAsset('not-found')).toBeUndefined()
     expect(getFireworkMediaStatusCounts()).toEqual({ planned: 0, 'candidate-review': 4, 'awaiting-license': 0, ready: 0 })
+  })
+})
+
+
+describe('AI写实烟花逐品种生成规格', () => {
+  it('为不同烟花类型提供不同运动特征，而不是仅更换颜色', () => {
+    expect(AI_FIREWORK_PRODUCTION_BRIEFS.length).toBeGreaterThanOrEqual(8)
+    const signatures = AI_FIREWORK_PRODUCTION_BRIEFS.map(item => item.motionSignature.join('|'))
+    expect(new Set(signatures).size).toBe(signatures.length)
+    for (const item of AI_FIREWORK_PRODUCTION_BRIEFS) {
+      expect(item.generationPrompt).toContain('4K')
+      expect(item.motionSignature.length).toBeGreaterThanOrEqual(3)
+    }
   })
 })
