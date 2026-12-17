@@ -907,8 +907,8 @@ function animate() {
         const alive = stepSmokePuff(puff, dt)
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale, smokeVisualScratch)
         if (alive) aliveCount++
-        for (let layer = 0; layer < 3; layer++) {
-          const index = j * 3 + layer
+        for (let layer = 0; layer < 2; layer++) {
+          const index = j * 2 + layer
           const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer, smokeLayerScratch)
           positionAttr.setXYZ(index,
             puff.position.x + layerVisual.offsetX,
