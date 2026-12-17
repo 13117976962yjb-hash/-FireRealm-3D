@@ -541,7 +541,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color) {
     shader.uniforms.uSmokeTime = { value: simulationElapsed }
     smokeShader = shader as unknown as NonNullable<SmokeCloud['shader']>
   }
-  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v8'
+  material.customProgramCacheKey = () => 'fire-realm-smoke-puff-v10'
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
