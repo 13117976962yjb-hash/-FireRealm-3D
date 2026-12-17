@@ -112,7 +112,11 @@ try {
     sampleCount: element.dataset.customBurstSamples,
   }))
   if (Number(customBurst.sampleCount) < 100) throw new Error(`Custom burst did not retain enough outline samples: ${JSON.stringify(customBurst)}`)
-  await page.screenshot({ path: 'artifacts/fire-realm-desktop-custom-burst.png', fullPage: true })
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-custom-burst-early.png', fullPage: true })
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-custom-burst-mid.png', fullPage: true })
+  await page.waitForTimeout(900)
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-custom-burst-late.png', fullPage: true })
   await page.locator('#return-create').click()
   await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
