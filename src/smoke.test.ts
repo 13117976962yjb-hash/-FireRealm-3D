@@ -24,6 +24,17 @@ describe('烟花烟雾扩散', () => {
     expect(puff.age).toBeCloseTo(1 / 60)
   })
 
+  it('烟雾冷却后浮力逐渐减弱，三轴扰动持续改变运动方向', () => {
+    const puff = createSmokePuffs(new Vector3(), 1, () => 0.5)[0]
+    const initialVelocity = puff.velocity.clone()
+    for (let frame = 0; frame < 120; frame++) stepSmokePuff(puff, 1 / 60)
+    expect(puff.age).toBeCloseTo(2)
+    expect(puff.velocity.x).not.toBeCloseTo(initialVelocity.x)
+    expect(puff.velocity.z).not.toBeCloseTo(initialVelocity.z)
+    expect(puff.position.y).toBeGreaterThan(0)
+    expect([puff.position.x, puff.position.y, puff.position.z, puff.velocity.x, puff.velocity.y, puff.velocity.z].every(Number.isFinite)).toBe(true)
+  })
+
   it('烟雾沿观赏视角的横向与纵向展开，而不是压成水平细带', () => {
     const puff = createSmokePuffs(new Vector3(), 1, () => 0.25)[0]
     expect(Math.abs(puff.position.y)).toBeGreaterThan(0.65)
