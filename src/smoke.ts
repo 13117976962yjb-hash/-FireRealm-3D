@@ -12,6 +12,21 @@ export type SmokePuff = {
   turbulencePhase: number
 }
 
+export type SmokeQuality = '省电' | '均衡' | '极致'
+export type SmokeBurstProfile = { count: number; sizeScale: number; opacityScale: number }
+
+/** Custom outlines need a lighter smoke veil so the burst silhouette stays readable. */
+export function getSmokeBurstProfile(isCustom: boolean, quality: SmokeQuality): SmokeBurstProfile {
+  if (isCustom) {
+    if (quality === '省电') return { count: 3, sizeScale: 0.58, opacityScale: 0.38 }
+    if (quality === '极致') return { count: 6, sizeScale: 0.62, opacityScale: 0.42 }
+    return { count: 4, sizeScale: 0.60, opacityScale: 0.40 }
+  }
+  if (quality === '省电') return { count: 7, sizeScale: 0.78, opacityScale: 0.68 }
+  if (quality === '极致') return { count: 12, sizeScale: 0.84, opacityScale: 0.74 }
+  return { count: 9, sizeScale: 0.81, opacityScale: 0.72 }
+}
+
 /** Create a small, low-energy smoke cloud around an aerial burst. */
 export function createSmokePuffs(origin: Vector3, count = 9, random: () => number = Math.random): SmokePuff[] {
   const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(20, Math.floor(count))) : 0
