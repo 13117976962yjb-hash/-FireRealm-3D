@@ -237,9 +237,10 @@ export function extractImageStrokes(
   }
   if (!loops.length) return []
 
-  // Tiny isolated pixels and compression speckles must not consume the
-  // contour budget before the actual subject. Rank by perimeter, then restore
-  // raster discovery order for stable preview and editing.
+  // Rank contours by perimeter so substantial artwork wins a tight contour
+  // budget over earlier speckles. Do not apply an absolute size cutoff here:
+  // small intentional marks (dots, stars, punctuation) must remain traceable
+  // when the caller has enough contour/point budget to keep them.
   const rankedLoops = loops
     .map((loop, index) => {
       let perimeter = 0
@@ -248,7 +249,6 @@ export function extractImageStrokes(
       }
       return { loop, index, perimeter }
     })
-    .filter(item => item.perimeter >= 8)
     .sort((a, b) => b.perimeter - a.perimeter || a.index - b.index)
     .slice(0, contourLimit)
     .sort((a, b) => a.index - b.index)
