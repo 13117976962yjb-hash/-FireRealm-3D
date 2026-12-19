@@ -30,8 +30,9 @@ export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   'ground-fountain': 'silent',
 }
 
-// 所有正式使用的声音均为仓库中已收录的真实烟花现场录音预览，来源与 CC0 许可
-// 记录在 public/audio-review/manifest.json。未用合成器、随机噪声或 AI 生成声音。
+// 当前声音均来自真实录音的 CC0 预览片段，来源记录在 audio / audio-review manifest。
+ // display-burst 是同一场现场录音的不同裁切，尚未人工听辨并确认对应烟花品种；
+ // 因此这里只做可重复的片段分散，不宣称已经实现逐品种声学匹配。
 export function getSoundFamily(presetId: string): 'single' | 'display' | 'silent' {
   return SOUND_FAMILY[presetId] ?? 'silent'
 }
@@ -45,7 +46,13 @@ export function getBurstSoundFile(presetId = 'peony', variation = 0): string | n
   if (family === 'silent') return null
   if (presetId === 'crackle') return clips.crackle
   if (family === 'single') return clips.single
-  const index = Math.abs(Math.floor(variation)) % clips.display.length
+  // Give different presets different deterministic starting cuts. Previously
+  // every preset began at clip 1 because the counter was keyed by preset ID;
+  // this made many supposedly different effects sound identical on first use.
+  let presetOffset = 0
+  for (const character of presetId) presetOffset = (presetOffset + character.charCodeAt(0)) % clips.display.length
+  const cycle = Number.isFinite(variation) ? Math.abs(Math.floor(variation)) : 0
+  const index = (presetOffset + cycle) % clips.display.length
   return clips.display[index]
 }
 
