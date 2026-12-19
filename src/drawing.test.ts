@@ -212,6 +212,38 @@ describe('extractImageStrokes', () => {
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.3)
   })
 
+  it('ignores near-transparent antialias noise while retaining opaque artwork', () => {
+    const width = 7, height = 7
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    // A nearly invisible stray pixel should not become a launch contour.
+    const noise = (0 * width + 0) * 4
+    pixels[noise + 3] = 12
+    // One fully opaque 3x3 mark is the actual transparent-PNG subject.
+    for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) {
+      const i = (y * width + x) * 4
+      pixels[i] = 255; pixels[i + 1] = 255; pixels[i + 2] = 255; pixels[i + 3] = 255
+    }
+    const strokes = extractImageStrokes(pixels, width, height)
+    expect(strokes).toHaveLength(1)
+    const xs = strokes[0].map(([x]) => x)
+    const ys = strokes[0].map(([, y]) => y)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.1)
+    expect(Math.min(...xs)).toBeGreaterThan(-0.5)
+    expect(Math.min(...ys)).toBeGreaterThan(-0.5)
+  })
+
+  it('uses safe defaults for non-finite tracing options', () => {
+    const pixels = new Uint8ClampedArray(8 * 8 * 4)
+    for (let i = 0; i < pixels.length; i += 4) pixels[i + 3] = 255
+    const strokes = extractImageStrokes(pixels, 8, 8, {
+      threshold: Number.NaN,
+      maxStrokes: Number.NaN,
+      maxPoints: Number.NaN,
+    })
+    expect(strokes).toHaveLength(1)
+    expect(strokes[0].length).toBeLessThanOrEqual(2400)
+  })
+
   it('rejects invalid rasters and respects output limits', () => {
     expect(extractImageStrokes(new Uint8ClampedArray(2), 4, 4)).toEqual([])
     const pixels = new Uint8ClampedArray(8 * 8 * 4)
