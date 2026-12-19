@@ -71,6 +71,21 @@ describe('resampleStrokes', () => {
     expect(samples[5]).toEqual([5, 5])
     expect(samples[9]).toEqual([5, 6])
   })
+
+  it('does not starve short text-like strokes behind one long outline', () => {
+    const samples = resampleStrokes([
+      [[0, 0], [10, 0]],
+      [[20, 0], [20.1, 0]],
+      [[30, 0], [30.1, 0]],
+    ], 12)
+    const counts = [
+      samples.filter(([x]) => x < 15).length,
+      samples.filter(([x]) => x >= 15 && x < 25).length,
+      samples.filter(([x]) => x >= 25).length,
+    ]
+    expect(counts.every(count => count >= 3)).toBe(true)
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(12)
+  })
 })
 
 
