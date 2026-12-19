@@ -196,6 +196,22 @@ describe('extractImageStrokes', () => {
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.3)
   })
 
+  it('ranks a compact filled subject above a longer one-pixel scratch', () => {
+    const width = 32, height = 20
+    const pixels = new Uint8ClampedArray(width * height * 4).fill(255)
+    const paint = (x: number, y: number) => {
+      const i = (y * width + x) * 4
+      pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
+    }
+    // The scratch has a longer perimeter, but encloses far less area.
+    for (let x = 1; x <= 29; x++) paint(x, 2)
+    for (let y = 8; y <= 14; y++) for (let x = 11; x <= 17; x++) paint(x, y)
+    const strokes = extractImageStrokes(pixels, width, height, { maxStrokes: 1, maxPoints: 24 })
+    expect(strokes).toHaveLength(1)
+    const ys = strokes[0].map(([, y]) => y)
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.3)
+  })
+
   it('rejects invalid rasters and respects output limits', () => {
     expect(extractImageStrokes(new Uint8ClampedArray(2), 4, 4)).toEqual([])
     const pixels = new Uint8ClampedArray(8 * 8 * 4)
