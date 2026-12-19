@@ -497,6 +497,7 @@ let drawnStrokes: DrawingStroke[] = []
 let activeStroke: DrawingStroke | null = null
 let loadedImagePixels: { data: Uint8ClampedArray; width: number; height: number } | null = null
 let imagePreviewStrokes: DrawingStroke[] = []
+let imageLoadGeneration = 0
 const drawingHistory: DrawingStroke[][] = []
 const drawingRedoHistory: DrawingStroke[][] = []
 let drawingTool: 'pen' | 'eraser' | 'stamp' | 'fill' | 'select' = 'pen'
@@ -1776,6 +1777,7 @@ function updateImageTrace() {
     : '没有识别到轮廓，请调整阈值或换一张图片。'
 }
 imageFileInput.addEventListener('change', async () => {
+  const generation = ++imageLoadGeneration
   const file = imageFileInput.files?.[0]
   loadedImagePixels = null
   imagePreviewStrokes = []
@@ -1795,12 +1797,16 @@ imageFileInput.addEventListener('change', async () => {
     imageStatus.textContent = '图片超过 10MB，请先压缩后再导入。'
     return
   }
+  let bitmap: ImageBitmap | null = null
   try {
     imageObjectUrl = URL.createObjectURL(file)
     imageSourcePreview.src = imageObjectUrl
     imageSourcePreview.hidden = false
     imagePreviewEmpty.hidden = true
-    const bitmap = await createImageBitmap(file)
+    bitmap = await createImageBitmap(file)
+    // A slower decode from an earlier selection must never overwrite the
+    // pixels belonging to the latest file chosen by the user.
+    if (generation !== imageLoadGeneration) return
     const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height))
     const width = Math.max(1, Math.round(bitmap.width * scale))
     const height = Math.max(1, Math.round(bitmap.height * scale))
@@ -1811,11 +1817,14 @@ imageFileInput.addEventListener('change', async () => {
     if (!context) throw new Error('当前浏览器无法读取图片像素')
     context.clearRect(0, 0, width, height)
     context.drawImage(bitmap, 0, 0, width, height)
-    bitmap.close()
     loadedImagePixels = { data: context.getImageData(0, 0, width, height).data, width, height }
     updateImageTrace()
   } catch (error) {
-    imageStatus.textContent = error instanceof Error ? error.message : '图片读取失败，请更换图片。'
+    if (generation === imageLoadGeneration) {
+      imageStatus.textContent = error instanceof Error ? error.message : '图片读取失败，请更换图片。'
+    }
+  } finally {
+    bitmap?.close()
   }
 })
 imageForeground.addEventListener('change', updateImageTrace)
