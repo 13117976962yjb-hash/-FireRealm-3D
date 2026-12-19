@@ -164,6 +164,23 @@ describe('extractImageStrokes', () => {
     expect(contours.every(contour => contour.length === 4 && JSON.stringify(contour[0]) === JSON.stringify(contour[3]))).toBe(true)
   })
 
+  it('prioritizes a substantial image contour over earlier isolated noise', () => {
+    const width = 16, height = 12
+    const pixels = new Uint8ClampedArray(width * height * 4).fill(255)
+    const paint = (x: number, y: number) => {
+      const i = (y * width + x) * 4
+      pixels[i] = 0; pixels[i + 1] = 0; pixels[i + 2] = 0; pixels[i + 3] = 255
+    }
+    paint(0, 0) // Isolated speck encountered first by the raster scan.
+    for (let y = 3; y <= 9; y++) for (let x = 5; x <= 12; x++) paint(x, y)
+    const strokes = extractImageStrokes(pixels, width, height, { maxStrokes: 1, maxPoints: 24 })
+    expect(strokes).toHaveLength(1)
+    const xs = strokes[0].map(([x]) => x)
+    const ys = strokes[0].map(([, y]) => y)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.5)
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.3)
+  })
+
   it('rejects invalid rasters and respects output limits', () => {
     expect(extractImageStrokes(new Uint8ClampedArray(2), 4, 4)).toEqual([])
     const pixels = new Uint8ClampedArray(8 * 8 * 4)
