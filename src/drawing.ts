@@ -250,12 +250,20 @@ export function extractImageStrokes(
   const rankedLoops = loops
     .map((loop, index) => {
       let perimeter = 0
+      let signedArea2 = 0
       for (let i = 1; i < loop.length; i++) {
-        perimeter += Math.hypot(loop[i][0] - loop[i - 1][0], loop[i][1] - loop[i - 1][1])
+        const a = loop[i - 1]
+        const b = loop[i]
+        perimeter += Math.hypot(b[0] - a[0], b[1] - a[1])
+        signedArea2 += a[0] * b[1] - b[0] * a[1]
       }
-      return { loop, index, perimeter }
+      // Enclosed pixel area is a better first-order signal of a meaningful
+      // silhouette than perimeter alone: a long one-pixel scratch can have a
+      // larger perimeter than a compact subject. Perimeter breaks equal-area
+      // ties, retaining useful detail such as punctuation and small marks.
+      return { loop, index, area: Math.abs(signedArea2) * 0.5, perimeter }
     })
-    .sort((a, b) => b.perimeter - a.perimeter || a.index - b.index)
+    .sort((a, b) => b.area - a.area || b.perimeter - a.perimeter || a.index - b.index)
     .slice(0, contourLimit)
     .sort((a, b) => a.index - b.index)
     .map(item => item.loop)
