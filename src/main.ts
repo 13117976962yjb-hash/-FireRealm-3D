@@ -648,7 +648,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
   const smokeTint = new THREE.Color(0x7b8796).lerp(burstColor, 0.018)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.66, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.84, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -1048,7 +1048,7 @@ function animate() {
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.74 : 0
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.9 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
