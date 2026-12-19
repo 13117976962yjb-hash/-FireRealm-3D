@@ -135,9 +135,12 @@ export function extractImageStrokes(
 ): DrawingStroke[] {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
       rgba.length < width * height * 4) return []
-  const threshold = Math.max(0, Math.min(255, options.threshold ?? 210))
-  const maxStrokes = Math.max(1, Math.floor(options.maxStrokes ?? 180))
-  const maxPoints = Math.max(4, Math.floor(options.maxPoints ?? 2400))
+  const requestedThreshold = options.threshold ?? 210
+  const requestedMaxStrokes = options.maxStrokes ?? 180
+  const requestedMaxPoints = options.maxPoints ?? 2400
+  const threshold = Number.isFinite(requestedThreshold) ? Math.max(0, Math.min(255, requestedThreshold)) : 210
+  const maxStrokes = Number.isFinite(requestedMaxStrokes) ? Math.max(1, Math.floor(requestedMaxStrokes)) : 180
+  const maxPoints = Number.isFinite(requestedMaxPoints) ? Math.max(4, Math.floor(requestedMaxPoints)) : 2400
   const contourLimit = Math.min(maxStrokes, Math.floor(maxPoints / 4))
   const hasTransparency = (() => {
     for (let i = 3; i < width * height * 4; i += 4) if (rgba[i] < 245) return true
@@ -243,8 +246,9 @@ export function extractImageStrokes(
   }
   if (!loops.length) return []
 
-  // Rank contours by perimeter so substantial artwork wins a tight contour
-  // budget over earlier speckles. Do not apply an absolute size cutoff here:
+  // Rank contours by enclosed area first, then perimeter, so substantial
+  // artwork wins a tight contour budget over long thin scratches. Do not apply
+  // an absolute size cutoff here:
   // small intentional marks (dots, stars, punctuation) must remain traceable
   // when the caller has enough contour/point budget to keep them.
   const rankedLoops = loops
