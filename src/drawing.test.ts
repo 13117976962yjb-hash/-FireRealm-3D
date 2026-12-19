@@ -34,7 +34,7 @@ describe('resampleStrokes', () => {
   it('prioritizes longer contours when the particle budget cannot represent every stroke', () => {
     const samples = resampleStrokes([
       [[0, 0], [0.1, 0]],
-      [[2, 0], [2.1, 0]],
+      [[2, 0], [2.01, 0]],
       [[10, 0], [15, 0]],
     ], 4)
     expect(samples).toHaveLength(4)
