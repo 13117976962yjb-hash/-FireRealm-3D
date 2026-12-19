@@ -29,6 +29,19 @@ export function getFireworkDirection(
   let z = Math.sin(phi) * Math.sin(theta)
   let speedScale = 1
 
+  // Peony and chrysanthemum shells need an even spherical star field. Purely
+  // random directions create visible clumps and empty holes, especially on
+  // mobile-sized canvases. A golden-angle distribution keeps the flower full
+  // while a tiny seeded sample jitter prevents a mechanically perfect look.
+  if (pattern === 'peony' || pattern === 'chrysanthemum') {
+    const shellY = 1 - 2 * ((safeIndex + 0.5) / safeCount)
+    const shellRadius = Math.sqrt(Math.max(0, 1 - shellY * shellY))
+    const shellTheta = safeIndex * 2.399963229728653 + (safeU - 0.5) * 0.12
+    x = Math.cos(shellTheta) * shellRadius
+    y = shellY
+    z = Math.sin(shellTheta) * shellRadius
+  }
+
   if (pattern === 'crossette' && depth > 0) {
     // Secondary stars split into four perpendicular spokes; depth prevents recursion.
     const branchAngle = (safeIndex % 4) * (Math.PI / 2) + (safeU - 0.5) * 0.08
