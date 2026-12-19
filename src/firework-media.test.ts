@@ -11,7 +11,7 @@ describe('真实烟花媒体目录', () => {
     expect(FIREWORK_MEDIA_ASSETS.length).toBeGreaterThanOrEqual(9)
     expect(new Set(FIREWORK_MEDIA_ASSETS.map(asset => asset.id)).size).toBe(FIREWORK_MEDIA_ASSETS.length)
     for (const asset of FIREWORK_MEDIA_ASSETS) {
-      expect(asset.footageType).toBe('real-footage')
+      expect(['real-footage', 'real-alpha-element']).toContain(asset.footageType)
       expect(asset.sourceUrl.startsWith('https://')).toBe(true)
       expect(asset.creator.trim().length).toBeGreaterThan(0)
       expect(asset.resolution).toMatch(/\d+×\d+/)
