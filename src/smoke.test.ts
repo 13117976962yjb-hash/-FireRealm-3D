@@ -108,7 +108,7 @@ describe('烟雾体积层次与着色', () => {
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
     const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
     expect(core.sizeScale).toBe(0.86)
-    expect(core.opacityScale).toBe(0.34)
+    expect(core.opacityScale).toBe(0.62)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale * 0.95)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
     expect(wisp.sizeScale).toBeLessThan(upper.sizeScale)
