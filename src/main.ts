@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { getBurstFlashVisual } from './burst-flash'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
@@ -22,6 +23,7 @@ type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
 type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
+type BurstFlash = { sprite: THREE.Sprite; material: THREE.SpriteMaterial; age: number; life: number; baseScale: number }
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -388,6 +390,23 @@ smokeTexture.generateMipmaps = true
 smokeTexture.minFilter = THREE.LinearMipmapLinearFilter
 smokeTexture.magFilter = THREE.LinearFilter
 
+// A visible additive sprite is required: PointLights do not illuminate PointsMaterial stars.
+const burstFlashCanvas = document.createElement('canvas')
+burstFlashCanvas.width = 128; burstFlashCanvas.height = 128
+const burstFlashContext = burstFlashCanvas.getContext('2d')!
+const burstFlashGradient = burstFlashContext.createRadialGradient(64, 64, 0, 64, 64, 64)
+burstFlashGradient.addColorStop(0, 'rgba(255,255,255,1)')
+burstFlashGradient.addColorStop(0.12, 'rgba(255,248,224,0.92)')
+burstFlashGradient.addColorStop(0.34, 'rgba(255,210,145,0.34)')
+burstFlashGradient.addColorStop(0.68, 'rgba(255,150,75,0.08)')
+burstFlashGradient.addColorStop(1, 'rgba(255,120,50,0)')
+burstFlashContext.fillStyle = burstFlashGradient
+burstFlashContext.fillRect(0, 0, 128, 128)
+const burstFlashTexture = new THREE.CanvasTexture(burstFlashCanvas)
+burstFlashTexture.generateMipmaps = true
+burstFlashTexture.minFilter = THREE.LinearMipmapLinearFilter
+burstFlashTexture.magFilter = THREE.LinearFilter
+
 const floor = new THREE.GridHelper(160, 40, 0x172343, 0x101a32)
 floor.position.y = -15
 ;(floor.material as THREE.Material).transparent = true
@@ -460,6 +479,8 @@ const MAX_WATER_REFLECTIONS = 5
 
 const particles: Particle[] = []
 const smokeClouds: SmokeCloud[] = []
+const burstFlashes: BurstFlash[] = []
+const MAX_BURST_FLASHES = 10
 const MAX_SMOKE_CLOUDS = 8
 const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
@@ -823,12 +844,28 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   }
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
   if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin, color, isCustomBurst)
-  // 中心闪光
+  // Emissive star points are unlit; render an actual additive sprite instead of an ineffective PointLight.
   if (!isCustomBurst) {
-    const flash = new THREE.PointLight(color, 18, 10)
-    flash.position.copy(origin)
-    group.add(flash)
-    window.setTimeout(() => { flash.intensity = 0 }, 110)
+    const material = new THREE.SpriteMaterial({
+      map: burstFlashTexture,
+      color,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const sprite = new THREE.Sprite(material)
+    sprite.position.copy(origin)
+    sprite.scale.setScalar(1.8)
+    sprite.renderOrder = 3
+    scene.add(sprite)
+    burstFlashes.push({ sprite, material, age: 0, life: 0.16, baseScale: 1.8 })
+    while (burstFlashes.length > MAX_BURST_FLASHES) {
+      const oldest = burstFlashes.shift()!
+      scene.remove(oldest.sprite)
+      oldest.material.dispose()
+    }
   }
   return true
 }
@@ -1142,6 +1179,18 @@ function animate() {
   waterUniforms.uTime.value = simulationElapsed
   if (!paused) {
     waterPulseAge = Math.min(99, waterPulseAge + frameDelta)
+    for (let i = burstFlashes.length - 1; i >= 0; i--) {
+      const flash = burstFlashes[i]
+      flash.age += frameDelta
+      const visual = getBurstFlashVisual(flash.age, flash.life, flash.baseScale)
+      flash.sprite.scale.setScalar(visual.scale)
+      flash.material.opacity = visual.opacity
+      if (flash.age >= flash.life) {
+        scene.remove(flash.sprite)
+        flash.material.dispose()
+        burstFlashes.splice(i, 1)
+      }
+    }
     for (let i = waterReflections.length - 1; i >= 0; i--) {
       const reflection = waterReflections[i]
       reflection.age += frameDelta
