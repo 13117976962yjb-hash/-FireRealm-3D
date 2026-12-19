@@ -203,7 +203,7 @@ export function extractImageStrokes(
     outgoing.set(k, list)
   })
   const loops: DrawingPoint[][] = []
-  for (let seed = 0; seed < edges.length && loops.length < contourLimit; seed++) {
+  for (let seed = 0; seed < edges.length; seed++) {
     if (edges[seed].used) continue
     const first = edges[seed]
     const points: DrawingPoint[] = [[first.ax, first.ay]]
@@ -237,9 +237,27 @@ export function extractImageStrokes(
   }
   if (!loops.length) return []
 
+  // Tiny isolated pixels and compression speckles must not consume the
+  // contour budget before the actual subject. Rank by perimeter, then restore
+  // raster discovery order for stable preview and editing.
+  const rankedLoops = loops
+    .map((loop, index) => {
+      let perimeter = 0
+      for (let i = 1; i < loop.length; i++) {
+        perimeter += Math.hypot(loop[i][0] - loop[i - 1][0], loop[i][1] - loop[i - 1][1])
+      }
+      return { loop, index, perimeter }
+    })
+    .filter(item => item.perimeter >= 8)
+    .sort((a, b) => b.perimeter - a.perimeter || a.index - b.index)
+    .slice(0, contourLimit)
+    .sort((a, b) => a.index - b.index)
+    .map(item => item.loop)
+  if (!rankedLoops.length) return []
+
   // Gently soften pixel stair-steps without collapsing corners: each edge
   // contributes two points close to its endpoints (15% / 85%).
-  const softenedLoops = loops.map(loop => {
+  const softenedLoops = rankedLoops.map(loop => {
     const ring = loop.slice(0, -1)
     const softened: DrawingPoint[] = []
     for (let index = 0; index < ring.length; index++) {
