@@ -14,6 +14,15 @@ describe('真实烟花录音映射', () => {
     expect(getBurstSoundFile('crackle')).toBe('750682-firework-crackle.ogg')
   })
 
+  it('不同预设不会全部从同一条现场录音裁切开始', () => {
+    const displayPresets = FIREWORK_PRESETS
+      .filter(preset => getSoundFamily(preset.id) === 'display')
+      .map(preset => getBurstSoundFile(preset.id, 0))
+    expect(new Set(displayPresets).size).toBeGreaterThan(1)
+    // Repeated launches of one preset cycle through the four available cuts.
+    expect(new Set([0, 1, 2, 3].map(index => getBurstSoundFile('willow', index))).size).toBe(4)
+  })
+
   it('火箭升空使用单独的真实升空录音', () => {
     expect(getRocketSoundFile()).toBe('840511-rocket-launch.ogg')
   })
