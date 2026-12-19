@@ -75,7 +75,13 @@ export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): 
   const allocations = usable.map(path => path.minimum)
   let remaining = count - minimumCost
   const totalLength = usable.reduce((sum, path) => sum + path.length, 0)
-  const shares = usable.map(path => remaining * path.length / totalLength)
+  // Blend equal per-stroke fairness with arc-length weighting. Pure length
+  // weighting starves short but meaningful text strokes (dots, serifs,
+  // punctuation) down to their minimum two points whenever one long outline
+  // dominates the drawing.
+  const shares = usable.map(path => remaining * (
+    0.5 / usable.length + 0.5 * path.length / totalLength
+  ))
   shares.forEach((share, index) => {
     const whole = Math.floor(share)
     allocations[index] += whole
