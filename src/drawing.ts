@@ -49,7 +49,14 @@ export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): 
   const eligible = valid.map((stroke, index) => ({ stroke, length: lengths[index] }))
     .filter(item => item.length > 1e-9 || item.stroke.length === 1)
   if (!eligible.length) return []
-  const usable = eligible.slice(0, Math.max(1, Math.floor(count / 2)))
+  // When there are more strokes than the particle budget can represent, retain the
+  // longest paths first instead of silently dropping whichever strokes were drawn last.
+  const maxStrokes = Math.max(1, Math.floor(count / 2))
+  const usable = eligible
+    .map((item, index) => ({ ...item, index }))
+    .sort((a, b) => b.length - a.length || a.index - b.index)
+    .slice(0, maxStrokes)
+    .sort((a, b) => a.index - b.index)
   const allocations = usable.map(() => 2)
   let remaining = Math.max(0, count - allocations.length * 2)
   const totalLength = usable.reduce((sum, item) => sum + Math.max(item.length, 0.001), 0)
