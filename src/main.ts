@@ -1264,7 +1264,7 @@ function cloneDrawing(strokes: DrawingStroke[]): DrawingStroke[] {
 
 function hasActiveFireworkObjects(): boolean {
   return rockets.length > 0 || particles.length > 0 || smokeClouds.length > 0 ||
-    pendingLaunches.length > 0 || fountainEmitters.length > 0 || showQueue.length > 0 ||
+    burstFlashes.length > 0 || pendingLaunches.length > 0 || fountainEmitters.length > 0 || showQueue.length > 0 ||
     showRunning || waterReflections.length > 0
 }
 
