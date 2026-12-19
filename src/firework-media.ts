@@ -146,6 +146,36 @@ export const FIREWORK_MEDIA_ASSETS: FireworkMediaAsset[] = [
     dissipationSegmentVerified: false,
     synchronizedAudio: false,
   },
+  {
+    id: 'vjshi-27649268', title: '4K烟花实拍（光厂候选，25fps）', category: '空中礼花弹', effectTags: ['光厂候选'], status: 'candidate-review', footageType: 'real-footage', origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
+    resolution: '3840×2160', fps: 25, sourceUrl: 'https://www.vjshi.com/watch/27649268.html', creator: '光厂创作者ID 92244', licenseLabel: '页面列有企业/企业PLUS应用内置用途；须核对授权书及开源分发边界',
+    notes: '4K、25p、35Mbps、约951.9MB，页面标注非AI；25fps低于项目30fps门槛，且需核验原片与授权书。', launchSegmentVerified: false, burstSegmentVerified: false, dissipationSegmentVerified: false, synchronizedAudio: false,
+  },
+  {
+    id: 'vjshi-35009178', title: '4K 50p烟花燃放实拍（现场声候选）', category: '空中礼花弹', effectTags: ['光厂候选'], status: 'candidate-review', footageType: 'real-footage', origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
+    resolution: '3840×2160', fps: 50, sourceUrl: 'https://www.vjshi.com/watch/35009178.html', creator: '骑扫把的辉', licenseLabel: '页面列有企业/企业PLUS应用内置用途；须核对授权书及开源分发边界',
+    notes: '4K 50p、118Mbps、约2GB，页面标注非AI并称现场实拍声音；未下载、未核对镜头及授权。', launchSegmentVerified: false, burstSegmentVerified: false, dissipationSegmentVerified: false, synchronizedAudio: false,
+  },
+  {
+    id: 'vjshi-31946131', title: '4K 50p烟火与无人机表演（候选）', category: '空中礼花弹', effectTags: ['光厂候选'], status: 'candidate-review', footageType: 'real-footage', origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
+    resolution: '3840×2160', fps: 50, sourceUrl: 'https://www.vjshi.com/watch/31946131.html', creator: '星辰电影', licenseLabel: '页面列有企业/企业PLUS应用内置用途；须核对授权书及开源分发边界',
+    notes: '4K 50p、101Mbps、约1.1GB，页面标注非AI；包含无人机表演，不能直接作为单一烟花品种。', launchSegmentVerified: false, burstSegmentVerified: false, dissipationSegmentVerified: false, synchronizedAudio: false,
+  },
+  {
+    id: 'vjshi-40354553', title: '4K烟花组合视频包（10段候选）', category: '空中礼花弹', effectTags: ['光厂候选'], status: 'candidate-review', footageType: 'real-footage', origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
+    resolution: '3840×2160', fps: 30, sourceUrl: 'https://www.vjshi.com/watch/40354553.html', creator: '千里 / 滨城区千里文化传媒服务工作室', licenseLabel: '页面列有企业/企业PLUS应用内置用途；须核对授权书及开源分发边界',
+    notes: '页面标注4K 30p、非AI，MP4共10个文件；须逐段识别，未确认每段内容及授权。', launchSegmentVerified: false, burstSegmentVerified: false, dissipationSegmentVerified: false, synchronizedAudio: false,
+  },
+  {
+    id: 'vjshi-46559629', title: '4K 30p金色烟花透明通道叠加（候选）', category: '空中礼花弹', effectTags: ['光厂候选'], status: 'candidate-review', footageType: 'real-alpha-element', origin: 'real-footage',
+    qualityGate: { minWidth: 3840, minHeight: 2160, minFps: 30, cleanFrames: false, noWatermark: false, typeSignatureVerified: false, completeLaunchToDissipation: false, audioMatched: false },
+    resolution: '3840×2160', fps: 30, sourceUrl: 'https://www.vjshi.com/watch/46559629.html', creator: '页面待核实', licenseLabel: '页面列有企业/企业PLUS应用内置用途；须核对授权书及开源分发边界',
+    notes: '页面标注4K 30p、非AI及透明通道；属于叠加特效候选，不是完整升空至消散实拍。', launchSegmentVerified: false, burstSegmentVerified: false, dissipationSegmentVerified: false, synchronizedAudio: false,
+  },
 ]
 
 /** AI-video briefs are production specifications, not finished assets. */
