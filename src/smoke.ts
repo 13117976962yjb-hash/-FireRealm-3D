@@ -12,7 +12,7 @@ export type SmokePuff = {
   turbulencePhase: number
 }
 
-export const SMOKE_LAYER_COUNT = 2
+export const SMOKE_LAYER_COUNT = 3
 
 export type SmokeQuality = '省电' | '均衡' | '极致'
 export type SmokeBurstProfile = { count: number; sizeScale: number; opacityScale: number }
