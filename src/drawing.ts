@@ -44,32 +44,75 @@ export function resampleStrokes(strokes: DrawingStroke[], sampleCount: number): 
     .filter(stroke => stroke.length > 0)
   const count = Number.isFinite(sampleCount) ? Math.max(0, Math.floor(sampleCount)) : 0
   if (!count || !valid.length) return []
-  const lengths = valid.map(stroke => stroke.slice(1).reduce((sum, point, index) =>
-    sum + Math.hypot(point[0] - stroke[index][0], point[1] - stroke[index][1]), 0))
-  const eligible = valid.map((stroke, index) => ({ stroke, length: lengths[index] }))
-    .filter(item => item.length > 1e-9 || item.stroke.length === 1)
-  if (!eligible.length) return []
-  // When there are more strokes than the particle budget can represent, retain the
-  // longest paths first instead of silently dropping whichever strokes were drawn last.
-  const maxStrokes = Math.max(1, Math.floor(count / 2))
-  const usable = eligible
-    .map((item, index) => ({ ...item, index }))
-    .sort((a, b) => b.length - a.length || a.index - b.index)
-    .slice(0, maxStrokes)
-    .sort((a, b) => a.index - b.index)
-  const allocations = usable.map(() => 2)
-  let remaining = Math.max(0, count - allocations.length * 2)
-  const totalLength = usable.reduce((sum, item) => sum + Math.max(item.length, 0.001), 0)
-  const fractions = usable.map(item => remaining * Math.max(item.length, 0.001) / totalLength)
-  fractions.forEach((value, index) => {
-    const whole = Math.floor(value)
+
+  const paths = valid.map((stroke, index) => {
+    const closed = stroke.length >= 4 &&
+      Math.hypot(stroke[0][0] - stroke[stroke.length - 1][0], stroke[0][1] - stroke[stroke.length - 1][1]) <= 1e-6
+    const points = closed ? stroke.slice(0, -1) : stroke
+    let length = 0
+    for (let i = 1; i < points.length; i++) {
+      length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+    }
+    if (closed && points.length > 1) {
+      length += Math.hypot(points[0][0] - points[points.length - 1][0], points[0][1] - points[points.length - 1][1])
+    }
+    return { stroke, points, closed, length, index, minimum: closed ? 3 : 2 }
+  }).filter(path => path.length > 1e-9 && path.points.length >= 2)
+
+  if (!paths.length) return []
+  // Closed contours need three distinct samples; two samples on a closed path
+  // collapse to the same point and turn circles/hearts/stars into a dot.
+  const ordered = paths.slice().sort((a, b) => b.length - a.length || a.index - b.index)
+  const usable: typeof paths = []
+  let minimumCost = 0
+  for (const path of ordered) {
+    if (minimumCost + path.minimum > count) continue
+    usable.push(path)
+    minimumCost += path.minimum
+  }
+  if (!usable.length) return []
+
+  const allocations = usable.map(path => path.minimum)
+  let remaining = count - minimumCost
+  const totalLength = usable.reduce((sum, path) => sum + path.length, 0)
+  const shares = usable.map(path => remaining * path.length / totalLength)
+  shares.forEach((share, index) => {
+    const whole = Math.floor(share)
     allocations[index] += whole
     remaining -= whole
   })
-  const order = fractions.map((value, index) => ({ index, fraction: value - Math.floor(value) }))
-    .sort((a, b) => b.fraction - a.fraction)
-  for (let i = 0; i < remaining; i++) allocations[order[i % order.length].index]++
-  return usable.flatMap((item, index) => resamplePolyline(item.stroke, allocations[index]))
+  const remainderOrder = shares.map((share, index) => ({ index, fraction: share - Math.floor(share) }))
+    .sort((a, b) => b.fraction - a.fraction || usable[a.index].index - usable[b.index].index)
+  for (let i = 0; i < remaining; i++) allocations[remainderOrder[i % remainderOrder.length].index]++
+
+  const sampleClosed = (points: DrawingPoint[], sampleCount: number): DrawingPoint[] => {
+    const cumulative = [0]
+    for (let i = 1; i <= points.length; i++) {
+      const a = points[i - 1]
+      const b = points[i % points.length]
+      cumulative.push(cumulative[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]))
+    }
+    const perimeter = cumulative[cumulative.length - 1]
+    const result: DrawingPoint[] = []
+    let segment = 1
+    for (let i = 0; i < sampleCount; i++) {
+      const target = i / sampleCount * perimeter
+      while (segment < cumulative.length - 1 && cumulative[segment] < target) segment++
+      const a = points[segment - 1]
+      const b = points[segment % points.length]
+      const span = cumulative[segment] - cumulative[segment - 1]
+      const t = span > 1e-9 ? (target - cumulative[segment - 1]) / span : 0
+      result.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+    }
+    return result
+  }
+
+  return usable
+    .slice()
+    .sort((a, b) => a.index - b.index)
+    .flatMap((path, index) => path.closed
+      ? sampleClosed(path.points, allocations[usable.indexOf(path)])
+      : resamplePolyline(path.stroke, allocations[usable.indexOf(path)]))
 }
 
 
