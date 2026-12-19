@@ -107,3 +107,30 @@ describe('stable firework ribbon orientation', () => {
     expect(getFireworkTrailSide([Number.NaN, 0, 0], [0, 0, 0])).toEqual([1, 0, 0])
   })
 })
+
+
+import { getFireworkDirection } from './firework-visuals'
+
+describe('even spherical shell distribution', () => {
+  it('keeps peony and chrysanthemum star directions evenly spread over the sphere', () => {
+    for (const pattern of ['peony', 'chrysanthemum'] as const) {
+      const samples = Array.from({ length: 96 }, (_, index) =>
+        getFireworkDirection(pattern, index, 96, 0.37, 0.61).direction,
+      )
+      const ys = samples.map(direction => direction[1])
+      expect(Math.min(...ys)).toBeLessThan(-0.95)
+      expect(Math.max(...ys)).toBeGreaterThan(0.95)
+      expect(new Set(ys.map(value => value.toFixed(5))).size).toBe(96)
+      for (const direction of samples) {
+        expect(Math.hypot(...direction)).toBeCloseTo(1, 6)
+      }
+    }
+  })
+
+  it('retains small deterministic variation without random clumping', () => {
+    const first = getFireworkDirection('peony', 12, 64, 0.2, 0.4)
+    const repeated = getFireworkDirection('peony', 12, 64, 0.2, 0.4)
+    expect(first).toEqual(repeated)
+    expect(first.direction).not.toEqual(getFireworkDirection('peony', 13, 64, 0.2, 0.4).direction)
+  })
+})
