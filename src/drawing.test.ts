@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDrawingStamp, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resamplePolyline, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
+import { createDrawingStamp, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, resamplePolyline, resampleStrokes, createCustomFireworkPoints, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 
 describe('resamplePolyline', () => {
   it('returns the requested number of samples at equal path-length intervals', () => {
@@ -40,6 +40,23 @@ describe('resampleStrokes', () => {
     expect(samples).toHaveLength(4)
     expect(samples.every(([x]) => x < 0.2 || x >= 10)).toBe(true)
     expect(samples.some(([x]) => x >= 10)).toBe(true)
+  })
+
+  it('keeps a closed contour geometrically distinct under a tight particle budget', () => {
+    const circle: DrawingStroke = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 0]]
+    const samples = resampleStrokes([circle], 3)
+    expect(samples).toHaveLength(3)
+    expect(new Set(samples.map(point => point.join(','))).size).toBe(3)
+    expect(samples.some(([x, y]) => Math.hypot(x, y) > 0.9)).toBe(true)
+  })
+
+  it('preserves the shape and aspect ratio of closed custom artwork', () => {
+    const rectangle: DrawingStroke = [[-1, -0.5], [1, -0.5], [1, 0.5], [-1, 0.5], [-1, -0.5]]
+    const points = createCustomFireworkPoints([rectangle], 24, 1)
+    expect(points).toHaveLength(24)
+    expect(points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))).toBe(true)
+    const xs = points.map(([x]) => x), ys = points.map(([, y]) => y)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(Math.max(...ys) - Math.min(...ys))
   })
 
   it('handles empty strokes and invalid coordinates', () => {
