@@ -118,7 +118,7 @@ describe('烟雾体积层次与着色', () => {
     expect(Math.abs(upper.offsetZ)).toBeLessThan(0.3)
     expect([core, upper].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
     expect(getSmokeLayerVisual(Number.NaN, Number.NaN, Number.NaN)).toEqual({
-      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.86, opacityScale: 0.34,
+      offsetX: 0, offsetY: 0, offsetZ: 0, sizeScale: 0.86, opacityScale: 0.62,
     })
   })
 
