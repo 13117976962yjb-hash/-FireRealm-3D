@@ -4,9 +4,10 @@ import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePu
 
 describe('烟花烟雾扩散', () => {
   it('渲染分配与逐帧更新使用同一烟雾层数', () => {
-    expect(SMOKE_LAYER_COUNT).toBe(2)
+    expect(SMOKE_LAYER_COUNT).toBe(3)
     expect(getSmokeLayerVisual(0.5, 0.8, 0).sizeScale).toBeGreaterThan(0)
     expect(getSmokeLayerVisual(0.5, 0.8, 1).sizeScale).toBeGreaterThan(0)
+    expect(getSmokeLayerVisual(0.5, 0.8, 2).sizeScale).toBeGreaterThan(0)
   })
 
   it('自定义轮廓使用更轻、更小的烟雾，避免遮挡形状', () => {
@@ -105,10 +106,14 @@ describe('烟雾体积层次与着色', () => {
   it('每团烟雾由两个不同尺度和偏移的柔和层构成', () => {
     const core = getSmokeLayerVisual(0.8, 1.2, 0)
     const upper = getSmokeLayerVisual(0.8, 1.2, 1)
+    const wisp = getSmokeLayerVisual(0.8, 1.2, 2)
     expect(core.sizeScale).toBe(0.86)
     expect(core.opacityScale).toBe(0.34)
     expect(upper.sizeScale).toBeGreaterThan(core.sizeScale * 0.95)
     expect(upper.opacityScale).toBeLessThan(core.opacityScale)
+    expect(wisp.sizeScale).toBeLessThan(upper.sizeScale)
+    expect(wisp.opacityScale).toBeLessThan(upper.opacityScale)
+    expect(Math.abs(wisp.offsetX)).toBeGreaterThan(0)
     expect(Math.abs(upper.offsetY)).toBeGreaterThan(0.1)
     expect(Math.abs(upper.offsetZ)).toBeLessThan(0.3)
     expect([core, upper].every(layer => Object.values(layer).every(Number.isFinite))).toBe(true)
