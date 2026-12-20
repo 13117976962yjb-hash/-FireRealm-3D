@@ -317,3 +317,15 @@ export function getFireworkTrailSide(
   if (length < 1e-7) return [1, 0, 0]
   return [side[0] / length, side[1] / length, side[2] / length]
 }
+
+
+/** Only crossette stars split individually; multi-break is a timed shell-level second burst. */
+export function shouldTriggerParticleSplit(
+  pattern: FireworkPattern,
+  depth: number,
+  hasSplit: boolean,
+  remainingLifeRatio: number,
+): boolean {
+  const remaining = Number.isFinite(remainingLifeRatio) ? Math.min(1, Math.max(0, remainingLifeRatio)) : 1
+  return pattern === 'crossette' && depth === 0 && !hasSplit && remaining <= 0.52
+}
