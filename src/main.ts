@@ -4,7 +4,7 @@ import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -19,6 +19,7 @@ type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
+type PendingBurst = { delay: number; origin: THREE.Vector3; presetId: string; count: number }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
 type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; shader?: { uniforms: { uSmokeTime: { value: number } } } }
@@ -484,6 +485,9 @@ const MAX_BURST_FLASHES = 10
 const MAX_SMOKE_CLOUDS = 8
 const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
+const pendingBursts: PendingBurst[] = []
+const MAX_PENDING_BURSTS = 8
+const MULTI_BREAK_SECONDARY_DELAY = 0.52
 const fountainEmitters: FountainEmitter[] = []
 const showQueue: ScheduledShowLaunch[] = []
 let fireworkSession: FireworkSession | null = null
@@ -679,6 +683,17 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
   if (count === 0) return false
+  // Multi-break is a shell-level delayed second burst, not dozens of unrelated
+  // per-star splits. Reserve a bounded secondary burst at the same break center.
+  if (depth === 0 && preset.pattern === 'multi-break' && pendingBursts.length < MAX_PENDING_BURSTS) {
+    const secondaryCount = Math.round(baseCount * 0.58)
+    pendingBursts.push({
+      delay: MULTI_BREAK_SECONDARY_DELAY,
+      origin: origin.clone().add(new THREE.Vector3((random() - 0.5) * 0.9, (random() - 0.5) * 0.65, (random() - 0.5) * 0.9)),
+      presetId,
+      count: secondaryCount,
+    })
+  }
   const color = new THREE.Color(selectedColor)
   const stageRect = stage.getBoundingClientRect()
   const customSamples = customShape?.length ? createCustomFireworkPoints(customShape, count, stageRect.width / Math.max(1, stageRect.height)) : undefined
@@ -961,7 +976,7 @@ function animate() {
       const dt = SIMULATION_STEP_SECONDS
       simulationAccumulator -= SIMULATION_STEP_SECONDS
       simulationElapsed += dt
-      const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + fountainEmitters.length * 120 + showQueue.length * 90) / PARTICLE_LIMIT[quality])
+      const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + pendingBursts.length * 90 + fountainEmitters.length * 120 + showQueue.length * 90) / PARTICLE_LIMIT[quality])
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && !showRunning && occupancy < 0.92 && simulationElapsed - lastLaunch > launchInterval) {
       launchSelected()
@@ -988,6 +1003,14 @@ function animate() {
         emitter.accumulator -= 0.14
       }
       if (emitter.remaining <= 0) fountainEmitters.splice(i, 1)
+    }
+    for (let i = pendingBursts.length - 1; i >= 0; i--) {
+      const pending = pendingBursts[i]
+      pending.delay -= dt
+      if (pending.delay <= 0) {
+        burst(pending.origin, 1, pending.presetId, pending.count, false)
+        pendingBursts.splice(i, 1)
+      }
     }
     for (let i = pendingLaunches.length - 1; i >= 0; i--) {
       const pending = pendingLaunches[i]
@@ -1094,7 +1117,7 @@ function animate() {
       dirtyGroups.add(p.group)
 
       // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
-      if (p.depth === 0 && !p.hasSplit && getFireworkPreset(p.presetId).split && p.life < p.maxLife * 0.52 && (p.pattern === 'crossette' || p.index % 37 === 0)) {
+      if (shouldTriggerParticleSplit(p.pattern, p.depth, p.hasSplit, p.life / p.maxLife)) {
         p.hasSplit = true
         burst(p.position.clone(), 1, p.presetId)
       }
@@ -1264,7 +1287,7 @@ function cloneDrawing(strokes: DrawingStroke[]): DrawingStroke[] {
 
 function hasActiveFireworkObjects(): boolean {
   return rockets.length > 0 || particles.length > 0 || smokeClouds.length > 0 ||
-    burstFlashes.length > 0 || pendingLaunches.length > 0 || fountainEmitters.length > 0 || showQueue.length > 0 ||
+    burstFlashes.length > 0 || pendingLaunches.length > 0 || pendingBursts.length > 0 || fountainEmitters.length > 0 || showQueue.length > 0 ||
     showRunning || waterReflections.length > 0
 }
 
@@ -1932,6 +1955,7 @@ document.querySelector('#clear')!.addEventListener('click', () => {
   }
   smokeClouds.length = 0
   pendingLaunches.length = 0
+  pendingBursts.length = 0
   fountainEmitters.length = 0
   showQueue.length = 0
   showRunning = false
