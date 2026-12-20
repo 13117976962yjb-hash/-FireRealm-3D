@@ -134,3 +134,21 @@ describe('even spherical shell distribution', () => {
     expect(first.direction).not.toEqual(getFireworkDirection('peony', 13, 64, 0.2, 0.4).direction)
   })
 })
+
+
+describe('pattern-specific secondary split rules', () => {
+  it('splits crossette parent stars once, only after they have burned down', async () => {
+    const { shouldTriggerParticleSplit } = await import('./firework-visuals')
+    expect(shouldTriggerParticleSplit('crossette', 0, false, 0.5)).toBe(true)
+    expect(shouldTriggerParticleSplit('crossette', 0, false, 0.8)).toBe(false)
+    expect(shouldTriggerParticleSplit('crossette', 0, true, 0.2)).toBe(false)
+    expect(shouldTriggerParticleSplit('crossette', 1, false, 0.2)).toBe(false)
+  })
+
+  it('does not accidentally split peony, crackle, or multi-break particles individually', async () => {
+    const { shouldTriggerParticleSplit } = await import('./firework-visuals')
+    for (const pattern of ['peony', 'crackle', 'multi-break'] as const) {
+      expect(shouldTriggerParticleSplit(pattern, 0, false, 0.2)).toBe(false)
+    }
+  })
+})
