@@ -25,6 +25,7 @@ jobs:
         with:
           ref: main
       - name: Download latest verified Freesound preview artifact
+        id: download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -32,30 +33,46 @@ jobs:
           RUN_ID="$(gh api -H "Accept: application/vnd.github+json" \
             "/repos/${GITHUB_REPOSITORY}/actions/workflows/fetch-audio-previews.yml/runs?branch=main&per_page=20" \
             --jq '.workflow_runs | map(select(.status == "completed" and .conclusion == "success")) | .[0].id')"
-          test -n "$RUN_ID" && test "$RUN_ID" != "null"
+          if [[ -z "$RUN_ID" || "$RUN_ID" == "null" ]]; then
+            echo "has_artifact=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No successful Freesound preview run is available; audio publishing is safely skipped."
+            exit 0
+          fi
           ARTIFACT_ID="$(gh api -H "Accept: application/vnd.github+json" \
             "/repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts" \
             --jq '.artifacts[] | select(.name == "freesound-cc0-preview-audio" and .expired == false) | .id' | head -n 1)"
-          test -n "$ARTIFACT_ID"
+          if [[ -z "$ARTIFACT_ID" ]]; then
+            echo "has_artifact=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The latest successful preview artifact is missing or expired; rerun the preview-fetch workflow before publishing audio."
+            exit 0
+          fi
+          echo "has_artifact=true" >> "$GITHUB_OUTPUT"
           echo "Using verified audio preview run: $RUN_ID"
           gh api -H "Accept: application/vnd.github+json" \
             "/repos/${GITHUB_REPOSITORY}/actions/artifacts/$ARTIFACT_ID/zip" > /tmp/audio.zip
           mkdir -p artifacts/freesound-previews
           unzip -o /tmp/audio.zip -d /tmp/audio-artifact
           find /tmp/audio-artifact -type f -name '*.ogg' -exec cp {} artifacts/freesound-previews/ \;
-          test -s artifacts/freesound-previews/409055-firework-display.ogg
-          test -s artifacts/freesound-previews/422079-single-firework.ogg
+          for required in 409055-firework-display.ogg 422079-single-firework.ogg; do
+            if [[ ! -s "artifacts/freesound-previews/$required" ]]; then
+              echo "::error::Preview artifact is incomplete; missing $required. Refusing to publish audio."
+              exit 1
+            fi
+          done
       - name: Install FFmpeg
+        if: steps.download.outputs.has_artifact == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
       - name: Prepare short clips and license manifest
+        if: steps.download.outputs.has_artifact == 'true'
         run: |
           python scripts/prepare_firework_audio.py
           for f in public/audio/*.ogg; do
             ffprobe -v error -show_entries stream=codec_name,sample_rate,channels -of compact "$f"
           done
       - name: Commit audio assets
+        if: steps.download.outputs.has_artifact == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
