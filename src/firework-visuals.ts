@@ -33,7 +33,7 @@ export function getFireworkDirection(
   // random directions create visible clumps and empty holes, especially on
   // mobile-sized canvases. A golden-angle distribution keeps the flower full
   // while a tiny seeded sample jitter prevents a mechanically perfect look.
-  if (pattern === 'peony' || pattern === 'chrysanthemum') {
+  if (pattern === 'peony' || pattern === 'chrysanthemum' || pattern === 'glitter') {
     const shellY = 1 - 2 * ((safeIndex + 0.5) / safeCount)
     const shellRadius = Math.sqrt(Math.max(0, 1 - shellY * shellY))
     const shellTheta = safeIndex * 2.399963229728653 + (safeU - 0.5) * 0.12
@@ -72,8 +72,36 @@ export function getFireworkDirection(
     z = Math.cos(angle) * 0.25
   } else if (pattern === 'ring') {
     y = (safeV - 0.5) * 0.03
+  } else if (pattern === 'double-ring') {
+    // Two crisp concentric planar rings: inner 40% at 0.56x speed, outer 60% at 1.0x speed.
+    const innerCount = Math.max(1, Math.round(safeCount * 0.4))
+    const outerCount = Math.max(1, safeCount - innerCount)
+    const isInner = safeIndex < innerCount
+    const ringIndex = isInner ? safeIndex : safeIndex - innerCount
+    const ringTotal = isInner ? innerCount : outerCount
+    const ringAngle = (ringIndex / ringTotal) * Math.PI * 2 + (safeU - 0.5) * 0.05
+    x = Math.cos(ringAngle)
+    z = Math.sin(ringAngle)
+    y = (safeV - 0.5) * 0.03
+    speedScale = isInner ? 0.56 : 1
   } else if (pattern === 'double') {
     if (safeIndex % 2 === 0) speedScale = 0.62
+  } else if (pattern === 'pistil') {
+    // Tight spherical inner pistil core (30%) inside an even outer peony shell (70%).
+    const coreCount = Math.max(1, Math.round(safeCount * 0.3))
+    const outerCount = Math.max(1, safeCount - coreCount)
+    const isCore = safeIndex < coreCount
+    const localIndex = isCore ? safeIndex : safeIndex - coreCount
+    const localCount = isCore ? coreCount : outerCount
+    const shellY = 1 - 2 * ((localIndex + 0.5) / localCount)
+    const shellRadius = Math.sqrt(Math.max(0, 1 - shellY * shellY))
+    const shellTheta = localIndex * 2.399963229728653 + (safeU - 0.5) * 0.12
+    x = Math.cos(shellTheta) * shellRadius
+    y = shellY
+    z = Math.sin(shellTheta) * shellRadius
+    speedScale = isCore ? 0.42 : 1
+  } else if (pattern === 'glitter') {
+    speedScale = 0.9 + safeV * 0.18
   } else if (pattern === 'rainbow-cloud') {
     // A broad, gently twisted canopy: staggered color bands are added by the renderer.
     const twist = (safeV - 0.5) * 0.72
@@ -228,7 +256,7 @@ export function getFireworkLateralAcceleration(
   if (pattern === 'falling-leaves') {
     return [Math.sin(t * 3.1 + phase) * 0.72, Math.cos(t * 2.4 + phase) * 0.28]
   }
-  if (pattern === 'peony' || pattern === 'chrysanthemum' || pattern === 'ring' || pattern === 'rainbow-cloud') {
+  if (pattern === 'peony' || pattern === 'chrysanthemum' || pattern === 'ring' || pattern === 'double-ring' || pattern === 'pistil' || pattern === 'glitter' || pattern === 'rainbow-cloud') {
     // A restrained crosswind bends long radial paths without destroying the shell silhouette.
     const strength = pattern === 'chrysanthemum' ? 0.24 : pattern === 'rainbow-cloud' ? 0.2 : 0.13
     return [Math.sin(t * 2.7 + phase) * strength, Math.cos(t * 2.15 + phase * 1.31) * strength * 0.72]
@@ -246,6 +274,10 @@ export function getFireworkLateralAcceleration(
 export function getFireworkBurnFlicker(pattern: FireworkPattern, age: number, index: number): number {
   const t = Number.isFinite(age) ? Math.max(0, age) : 0
   const i = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0
+  if (pattern === 'glitter') {
+    const wave = 0.5 + 0.5 * Math.sin(t * 34 + i * 2.71)
+    return 0.42 + 0.58 * wave * wave
+  }
   if (pattern === 'bees' || pattern === 'darting-stars') {
     return 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * 23 + i * 1.91))
   }

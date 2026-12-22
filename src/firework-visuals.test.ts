@@ -152,3 +152,45 @@ describe('pattern-specific secondary split rules', () => {
     }
   })
 })
+
+describe('double-ring, pistil, and glitter presets', () => {
+  it('forms two concentric planar rings for double-ring', () => {
+    const count = 100
+    const inner = getFireworkDirection('double-ring', 0, count, 0.5, 0.5)
+    const outer = getFireworkDirection('double-ring', 40, count, 0.5, 0.5)
+    expect(inner.speedScale).toBe(0.56)
+    expect(outer.speedScale).toBe(1)
+    expect(Math.abs(inner.direction[1])).toBeLessThanOrEqual(0.05)
+    expect(Math.abs(outer.direction[1])).toBeLessThanOrEqual(0.05)
+    expect(Math.hypot(...inner.direction)).toBeCloseTo(1, 6)
+    expect(Math.hypot(...outer.direction)).toBeCloseTo(1, 6)
+  })
+
+  it('separates a tight spherical pistil core from the outer shell', () => {
+    const count = 100
+    const coreSamples = Array.from({ length: 30 }, (_, index) =>
+      getFireworkDirection('pistil', index, count, 0.37, 0.61),
+    )
+    const outerSamples = Array.from({ length: 70 }, (_, index) =>
+      getFireworkDirection('pistil', index + 30, count, 0.37, 0.61),
+    )
+    expect(coreSamples.every(sample => sample.speedScale === 0.42)).toBe(true)
+    expect(outerSamples.every(sample => sample.speedScale === 1)).toBe(true)
+    expect(Math.min(...coreSamples.map(sample => sample.direction[1]))).toBeLessThan(-0.9)
+    expect(Math.max(...coreSamples.map(sample => sample.direction[1]))).toBeGreaterThan(0.9)
+    expect(Math.min(...outerSamples.map(sample => sample.direction[1]))).toBeLessThan(-0.95)
+    expect(Math.max(...outerSamples.map(sample => sample.direction[1]))).toBeGreaterThan(0.95)
+  })
+
+  it('gives glitter an even shell distribution and bounded shimmer flicker', () => {
+    const samples = Array.from({ length: 64 }, (_, index) =>
+      getFireworkDirection('glitter', index, 64, 0.5, 0.5),
+    )
+    expect(new Set(samples.map(sample => sample.direction[1].toFixed(5))).size).toBe(64)
+    expect(samples.every(sample => sample.speedScale > 0.85 && sample.speedScale < 1.1)).toBe(true)
+    const flickers = Array.from({ length: 20 }, (_, step) => getFireworkBurnFlicker('glitter', step * 0.03, 5))
+    expect(Math.min(...flickers)).toBeGreaterThanOrEqual(0.42)
+    expect(Math.max(...flickers)).toBeLessThanOrEqual(1)
+    expect(new Set(flickers.map(value => value.toFixed(3))).size).toBeGreaterThan(3)
+  })
+})

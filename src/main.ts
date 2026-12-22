@@ -790,9 +790,14 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
       ? new THREE.Vector3(drawn[0], drawn[1], 0)
       : new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
     directions.push(d)
+    const pistilCoreCount = Math.max(1, Math.round(count * 0.3))
     const c = preset.pattern === 'rainbow-cloud'
       ? new THREE.Color(getRainbowCloudColor(i, count)).lerp(new THREE.Color('#fff0cf'), 0.12 + random() * 0.16)
-      : color.clone().lerp(new THREE.Color('#fff0cf'), random() * 0.28)
+      : preset.pattern === 'pistil' && i < pistilCoreCount
+        ? new THREE.Color('#fff5d6').lerp(color, 0.15)
+        : preset.pattern === 'glitter'
+          ? color.clone().lerp(new THREE.Color('#f4f8ff'), 0.45 + random() * 0.35)
+          : color.clone().lerp(new THREE.Color('#fff0cf'), random() * 0.28)
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
@@ -800,7 +805,11 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const speed = (5.5 + power * 3.8) * preset.speedScale
   for (let i = 0; i < count; i++) {
     const d = directions[i]
-    const velocityVariation = isCustomBurst ? 0.985 + random() * 0.03 : 0.78 + random() * 0.42
+    const velocityVariation = isCustomBurst
+      ? 0.985 + random() * 0.03
+      : preset.pattern === 'double-ring'
+        ? 0.94 + random() * 0.12
+        : 0.78 + random() * 0.42
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
     const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
     particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst })
