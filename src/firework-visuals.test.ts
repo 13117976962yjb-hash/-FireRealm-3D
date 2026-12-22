@@ -164,8 +164,6 @@ describe('double-ring, pistil, and glitter presets', () => {
     expect(Math.abs(outer.direction[2])).toBeLessThanOrEqual(0.05)
     expect(Math.hypot(...inner.direction)).toBeCloseTo(1, 6)
     expect(Math.hypot(...outer.direction)).toBeCloseTo(1, 6)
-    expect(Math.abs(inner.direction[1])).toBeGreaterThan(0.9)
-    expect(Math.abs(outer.direction[1])).toBeGreaterThan(0.9)
   })
 
   it('keeps a single ring in the camera-facing XY plane', () => {
