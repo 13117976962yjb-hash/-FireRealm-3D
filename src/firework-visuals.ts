@@ -71,7 +71,12 @@ export function getFireworkDirection(
     y = 0.72 + safeV * 0.28
     z = Math.cos(angle) * 0.25
   } else if (pattern === 'ring') {
-    y = (safeV - 0.5) * 0.03
+    // The default camera looks toward the scene along the Z axis. Keep the
+    // ring in the camera-facing XY plane; an XZ ring is almost edge-on.
+    const ringAngle = theta
+    x = Math.cos(ringAngle)
+    y = Math.sin(ringAngle)
+    z = (safeV - 0.5) * 0.03
   } else if (pattern === 'double-ring') {
     // Two crisp concentric planar rings: inner 40% at 0.56x speed, outer 60% at 1.0x speed.
     const innerCount = Math.max(1, Math.round(safeCount * 0.4))
@@ -80,9 +85,11 @@ export function getFireworkDirection(
     const ringIndex = isInner ? safeIndex : safeIndex - innerCount
     const ringTotal = isInner ? innerCount : outerCount
     const ringAngle = (ringIndex / ringTotal) * Math.PI * 2 + (safeU - 0.5) * 0.05
+    // Both concentric rings face the default camera instead of lying flat
+    // in the ground plane, where perspective would collapse them to a line.
     x = Math.cos(ringAngle)
-    z = Math.sin(ringAngle)
-    y = (safeV - 0.5) * 0.03
+    y = Math.sin(ringAngle)
+    z = (safeV - 0.5) * 0.03
     speedScale = isInner ? 0.56 : 1
   } else if (pattern === 'double') {
     if (safeIndex % 2 === 0) speedScale = 0.62
