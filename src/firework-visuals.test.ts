@@ -160,10 +160,23 @@ describe('double-ring, pistil, and glitter presets', () => {
     const outer = getFireworkDirection('double-ring', 40, count, 0.5, 0.5)
     expect(inner.speedScale).toBe(0.56)
     expect(outer.speedScale).toBe(1)
-    expect(Math.abs(inner.direction[1])).toBeLessThanOrEqual(0.05)
-    expect(Math.abs(outer.direction[1])).toBeLessThanOrEqual(0.05)
+    expect(Math.abs(inner.direction[2])).toBeLessThanOrEqual(0.05)
+    expect(Math.abs(outer.direction[2])).toBeLessThanOrEqual(0.05)
     expect(Math.hypot(...inner.direction)).toBeCloseTo(1, 6)
     expect(Math.hypot(...outer.direction)).toBeCloseTo(1, 6)
+    expect(Math.abs(inner.direction[1])).toBeGreaterThan(0.9)
+    expect(Math.abs(outer.direction[1])).toBeGreaterThan(0.9)
+  })
+
+  it('keeps a single ring in the camera-facing XY plane', () => {
+    const samples = Array.from({ length: 64 }, (_, index) =>
+      getFireworkDirection('ring', index, 64, index / 64, 0.5).direction,
+    )
+    expect(samples.every(direction => Math.abs(direction[2]) <= 0.015)).toBe(true)
+    expect(Math.min(...samples.map(direction => direction[0]))).toBeLessThan(-0.95)
+    expect(Math.max(...samples.map(direction => direction[0]))).toBeGreaterThan(0.95)
+    expect(Math.min(...samples.map(direction => direction[1]))).toBeLessThan(-0.95)
+    expect(Math.max(...samples.map(direction => direction[1]))).toBeGreaterThan(0.95)
   })
 
   it('separates a tight spherical pistil core from the outer shell', () => {
