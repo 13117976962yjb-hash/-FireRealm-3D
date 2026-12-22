@@ -19,9 +19,9 @@ const MAX_OVERLAPPING_VOICES = 4
 const lastByFamily = new Map<string, number>()
 
 export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
-  peony: 'single', chrysanthemum: 'display', kamuro: 'display', 'falling-leaves': 'display', bees: 'single', 'darting-stars': 'single', ring: 'single',
-  'double-peony': 'display', willow: 'display', 'silver-willow': 'display',
-  palm: 'display', crossette: 'single', strobe: 'single', crackle: 'display',
+  peony: 'single', chrysanthemum: 'display', kamuro: 'display', 'falling-leaves': 'display', bees: 'single', 'darting-stars': 'single', ring: 'single', 'double-ring': 'single',
+  'double-peony': 'display', pistil: 'display', willow: 'display', 'silver-willow': 'display',
+  palm: 'display', crossette: 'single', strobe: 'single', glitter: 'single', crackle: 'display',
   'color-change': 'single', horsetail: 'display', comet: 'single',
   'multi-break': 'display', 'golden-brocade': 'display', 'rainbow-cloud': 'display',
   dahlia: 'single', 'rocket-peony': 'single', 'rocket-willow': 'display',
