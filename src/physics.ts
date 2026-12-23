@@ -1,7 +1,6 @@
 import { Vector3 } from 'three'
 
 export const GRAVITY = 5.2
-const FRAME_DRAG = 0.985
 const MAX_STEP_SECONDS = 0.04
 
 /** Return a safe spawn count without exceeding the active-particle budget. */
@@ -20,7 +19,11 @@ export function stepParticle(position: Vector3, velocity: Vector3, deltaSeconds:
   const safeGravityScale = Number.isFinite(gravityScale) ? Math.max(0, Math.min(3, gravityScale)) : 1
   const safeAirResistance = Number.isFinite(airResistanceScale) ? Math.max(0, Math.min(3, airResistanceScale)) : 1
   velocity.y -= GRAVITY * safeGravityScale * dt
-  velocity.multiplyScalar(Math.pow(FRAME_DRAG, dt * 60 * safeAirResistance))
+  // Quadratic drag grows with speed: fast outer stars brake harder, then settle
+  // into a gravity-led hanging fall instead of keeping a constant ballistic arc.
+  const speed = velocity.length()
+  const dragRate = 0.907 * safeAirResistance * (0.7 + Math.min(speed, 32) * 0.018)
+  velocity.multiplyScalar(Math.exp(-dragRate * dt))
   position.addScaledVector(velocity, dt)
 }
 
