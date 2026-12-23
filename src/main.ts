@@ -8,7 +8,7 @@ import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -849,9 +849,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     const d = directions[i]
     const velocityVariation = isCustomBurst
       ? 0.985 + random() * 0.03
-      : preset.pattern === 'double-ring'
-        ? 0.94 + random() * 0.12
-        : 0.78 + random() * 0.42
+      : getFireworkVelocityVariation(preset.pattern, random(), random())
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
     const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
     particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] })
@@ -1174,6 +1172,10 @@ function animate() {
         const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
         displayColor.lerp(COLOR_CHANGE_TARGET, transition)
       }
+      const thermal = getFireworkThermalMix(p.age, p.maxLife)
+      if (thermal.whiteCore > 0) displayColor.lerp(new THREE.Color(0xfff2d6), thermal.whiteCore)
+      if (thermal.ember > 0) displayColor.lerp(new THREE.Color(0x641b12), thermal.ember)
+      fade *= getFireworkEndFlicker(p.pattern, p.age, p.maxLife, p.index)
       dirtyGroups.add(p.group)
 
       // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
