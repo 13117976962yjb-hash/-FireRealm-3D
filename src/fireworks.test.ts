@@ -90,10 +90,15 @@ describe('烟花形态方向采样', () => {
     expect(getFireworkBurstParticleCount('palm', 'palm', Number.NaN)).toBe(0)
   })
 
-  it('环形星体集中在同一平面，中心保持空白', () => {
-    const sample = getFireworkDirection('ring', 0, 100, 0.25, 0.9)
-    expect(Math.abs(sample.direction[1])).toBeLessThanOrEqual(0.05)
-    expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+  it('环形星体集中在面向默认相机的 XY 平面，中心保持空白', () => {
+    const samples = Array.from({ length: 64 }, (_, index) =>
+      getFireworkDirection('ring', index, 64, index / 64, 0.5),
+    )
+    for (const sample of samples) {
+      expect(Math.abs(sample.direction[2])).toBeLessThanOrEqual(0.02)
+      expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 10)
+      expect(Math.hypot(sample.direction[0], sample.direction[1])).toBeGreaterThan(0.99)
+    }
   })
 
   it('棕榈由七条较粗主枝构成，而不是均匀球形星点', () => {
