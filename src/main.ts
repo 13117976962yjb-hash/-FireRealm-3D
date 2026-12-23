@@ -410,13 +410,16 @@ function exitViewingMode() {
 }
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
 camera.position.set(0, 8, 34)
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })\nrenderer.autoClear = true
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
+renderer.autoClear = true
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(max-width: 680px)').matches ? 1.25 : 1.8))
 renderer.setSize(stage.clientWidth, stage.clientHeight)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.08
 const composer = new EffectComposer(renderer)
-const scenePass = new RenderPass(scene, camera)\nscenePass.clear = true\ncomposer.addPass(scenePass)
+const scenePass = new RenderPass(scene, camera)
+scenePass.clear = true
+composer.addPass(scenePass)
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.42, 0.82)
 composer.addPass(bloomPass)
 composer.addPass(new OutputPass())
@@ -791,7 +794,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
   const preset = getFireworkPreset(presetId)
-  const renderProfile = getCurrentRenderProfile()\n  const baseCount = getBurstTargetParticleCount(quality, window.matchMedia('(max-width: 680px)').matches, renderProfile.tier)
+  const renderProfile = getCurrentRenderProfile()
+  const baseCount = getBurstTargetParticleCount(quality, window.matchMedia('(max-width: 680px)').matches, renderProfile.tier)
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
   if (count === 0) return false
@@ -1266,7 +1270,9 @@ function animate() {
       const opacityAttr = cloud.points.geometry.attributes.aSmokeOpacity as THREE.BufferAttribute
       for (let j = 0; j < cloud.puffs.length; j++) {
         const puff = cloud.puffs[j]
-        const puffValid = isFiniteVector3(puff.position) && isFiniteVector3(puff.velocity) && Number.isFinite(puff.age) && Number.isFinite(puff.life) && puff.life > 0\n        const alive = puffValid ? stepSmokePuff(puff, dt) : false\n        if (!puffValid) puff.age = Math.max(0, safeFinite(puff.life))
+        const puffValid = isFiniteVector3(puff.position) && isFiniteVector3(puff.velocity) && Number.isFinite(puff.age) && Number.isFinite(puff.life) && puff.life > 0
+        const alive = puffValid ? stepSmokePuff(puff, dt) : false
+        if (!puffValid) puff.age = Math.max(0, safeFinite(puff.life))
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale, smokeVisualScratch)
         if (alive) aliveCount++
         for (let layer = 0; layer < SMOKE_LAYER_COUNT; layer++) {
@@ -1341,7 +1347,8 @@ function animate() {
       let fade = Math.pow(THREE.MathUtils.clamp(safeFinite(p.life / p.maxLife), 0, 1), 1.05)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
-      fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)\n      fade *= getFireworkStableFlicker(simulationElapsed, p.index)
+      fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)
+      fade *= getFireworkStableFlicker(simulationElapsed, p.index)
       const displayColor = p.displayColor.copy(p.color)
       if (p.pattern === 'color-change') {
         const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
@@ -1470,7 +1477,8 @@ function animate() {
       flash.age += frameDelta
       const visual = getBurstFlashVisual(flash.age, flash.life, flash.baseScale)
       flash.sprite.scale.setScalar(visual.scale)
-      flash.material.opacity = THREE.MathUtils.clamp(visual.opacity * (flash.intensityScale ?? 1), 0, 0.72)\n      flash.material.color.setRGB(clampFireworkHdrChannel(flash.material.color.r, 1.5), clampFireworkHdrChannel(flash.material.color.g, 1.5), clampFireworkHdrChannel(flash.material.color.b, 1.5))
+      flash.material.opacity = THREE.MathUtils.clamp(visual.opacity * (flash.intensityScale ?? 1), 0, 0.72)
+      flash.material.color.setRGB(clampFireworkHdrChannel(flash.material.color.r, 1.5), clampFireworkHdrChannel(flash.material.color.g, 1.5), clampFireworkHdrChannel(flash.material.color.b, 1.5))
       if (!Number.isFinite(flash.age) || !Number.isFinite(flash.life) || flash.age >= flash.life) {
         scene.remove(flash.sprite)
         flash.material.dispose()
@@ -1492,7 +1500,8 @@ function animate() {
   }
   waterUniforms.uPulseAge.value = waterPulseAge
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
-  updateBackdrop()\n  const renderEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)\n  if (renderEffects.bloomEnabled) composer.render()\n  else renderer.render(scene, camera)
+  updateBackdrop()
+  const renderEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)\n  if (renderEffects.bloomEnabled) composer.render()\n  else renderer.render(scene, camera)
   if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
   if (fireworkSession && !sessionFinished && !sessionCapturePending && !hasActiveFireworkObjects()) finishFireworkSession()
   fpsFrames++
