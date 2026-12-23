@@ -283,3 +283,20 @@ float smokeFbm(vec2 p) {
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmokeOpacity;'),
   }
 }
+
+
+export type SmokeSpriteVisual = { scale: number; opacity: number }
+
+/** A tiny tinted center puff that blooms briefly, then clears without heavy volume rendering. */
+export function getSmokeSpriteVisual(age: number, life: number, baseScale: number): SmokeSpriteVisual {
+  const safeLife = Number.isFinite(life) && life > 0 ? life : 0.6
+  const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
+  const safeBase = Number.isFinite(baseScale) ? Math.max(0.1, Math.min(8, baseScale)) : 2
+  const progress = Math.min(1, safeAge / safeLife)
+  const fadeIn = Math.min(1, safeAge / 0.035)
+  const fadeOut = Math.pow(1 - progress, 1.7)
+  return {
+    scale: safeBase * (0.72 + 1.45 * progress),
+    opacity: Math.max(0, Math.min(0.18, 0.14 * fadeIn * fadeOut)),
+  }
+}
