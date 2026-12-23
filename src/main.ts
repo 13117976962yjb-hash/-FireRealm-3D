@@ -28,7 +28,7 @@ type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
 type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
-type BurstFlash = { sprite: THREE.Sprite; material: THREE.SpriteMaterial; age: number; life: number; baseScale: number }
+type BurstFlash = { sprite: THREE.Sprite; material: THREE.SpriteMaterial; age: number; life: number; baseScale: number; intensityScale?: number }
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -921,10 +921,25 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     })
     const sprite = new THREE.Sprite(material)
     sprite.position.copy(origin)
-    sprite.scale.setScalar(1.8)
-    sprite.renderOrder = 3
+    sprite.scale.setScalar(1.5)
+    sprite.renderOrder = 4
     scene.add(sprite)
-    burstFlashes.push({ sprite, material, age: 0, life: 0.16, baseScale: 1.8 })
+    burstFlashes.push({ sprite, material, age: 0, life: 0.14, baseScale: 1.5 })
+    const haloMaterial = new THREE.SpriteMaterial({
+      map: burstFlashTexture,
+      color,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+    const haloSprite = new THREE.Sprite(haloMaterial)
+    haloSprite.position.copy(origin)
+    haloSprite.scale.setScalar(4.2)
+    haloSprite.renderOrder = 2
+    scene.add(haloSprite)
+    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.19, baseScale: 4.2, intensityScale: 0.28 })
     while (burstFlashes.length > MAX_BURST_FLASHES) {
       const oldest = burstFlashes.shift()!
       scene.remove(oldest.sprite)
@@ -1271,7 +1286,7 @@ function animate() {
       flash.age += frameDelta
       const visual = getBurstFlashVisual(flash.age, flash.life, flash.baseScale)
       flash.sprite.scale.setScalar(visual.scale)
-      flash.material.opacity = visual.opacity
+      flash.material.opacity = visual.opacity * (flash.intensityScale ?? 1)
       if (flash.age >= flash.life) {
         scene.remove(flash.sprite)
         flash.material.dispose()
