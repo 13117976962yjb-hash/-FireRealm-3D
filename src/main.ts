@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { getBurstFlashVisual } from './burst-flash'
-import { getDeviceRenderProfile } from './render-profile'
+import { getAdaptivePixelRatio, getDeviceRenderProfile } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
@@ -586,6 +586,7 @@ function launchCustomDrawing() {
 }
 
 let quality: Quality = '均衡'
+let adaptivePixelRatio: number | null = null
 
 function getCurrentRenderProfile() {
   const nav = navigator as Navigator & { deviceMemory?: number }
@@ -983,9 +984,10 @@ function resize() {
   camera.updateProjectionMatrix()
   renderer.setSize(w, h)
   const profile = getCurrentRenderProfile()
-  renderer.setPixelRatio(profile.pixelRatio)
+  const renderPixelRatio = adaptivePixelRatio === null ? profile.pixelRatio : Math.min(profile.pixelRatio, adaptivePixelRatio)
+  renderer.setPixelRatio(renderPixelRatio)
   stage.dataset.renderTier = profile.tier
-  stage.dataset.renderPixelRatio = String(profile.pixelRatio)
+  stage.dataset.renderPixelRatio = String(renderPixelRatio)
   stage.dataset.particleLimit = String(profile.particleLimit)
 }
 new ResizeObserver(resize).observe(stage)
@@ -1271,6 +1273,13 @@ function animate() {
     if (fpsElement) fpsElement.textContent = String(fps)
     if (particleElement) particleElement.textContent = String(particles.length)
     if (qualityElement) qualityElement.textContent = quality
+    const mobile = window.matchMedia('(max-width: 680px)').matches
+    const profile = getCurrentRenderProfile()
+    const nextPixelRatio = getAdaptivePixelRatio(renderer.getPixelRatio(), profile.pixelRatio, fps, mobile)
+    if (Math.abs(nextPixelRatio - renderer.getPixelRatio()) >= 0.01) {
+      adaptivePixelRatio = nextPixelRatio
+      resize()
+    }
     fpsFrames = 0
     fpsLastTime = now
   }
