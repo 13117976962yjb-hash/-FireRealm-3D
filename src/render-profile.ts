@@ -45,3 +45,23 @@ export function getDeviceRenderProfile(input: RenderProfileInput): DeviceRenderP
     tier: lowEnd ? 'mobile-low' : 'mobile-standard',
   }
 }
+
+
+/**
+ * Mobile frame-rate governor: preserve burst geometry and effects while
+ * reducing only render resolution under sustained load. Hysteresis prevents
+ * visible resolution oscillation around the target frame rate.
+ */
+export function getAdaptivePixelRatio(
+  current: number,
+  base: number,
+  fps: number,
+  isMobile: boolean,
+): number {
+  if (!isMobile || !Number.isFinite(base) || base <= 0 || !Number.isFinite(fps)) return base
+  const safeCurrent = Number.isFinite(current) && current > 0 ? current : base
+  const floor = Math.max(0.65, base * 0.65)
+  if (fps < 42) return Math.max(floor, Math.round((safeCurrent - 0.1) * 100) / 100)
+  if (fps > 56) return Math.min(base, Math.round((safeCurrent + 0.05) * 100) / 100)
+  return Math.min(base, Math.max(floor, safeCurrent))
+}
