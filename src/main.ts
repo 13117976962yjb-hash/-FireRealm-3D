@@ -790,6 +790,8 @@ function disposeParticleGroup(group: THREE.Group) {
 }
 
 function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCustom = false) {
+  const smokeEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)
+  const toneMapped = !smokeEffects.bloomEnabled
   const profile = getSmokeBurstProfile(isCustom, quality)
   const puffs = createSmokePuffs(origin, profile.count, Math.random, isCustom)
   const layerCount = SMOKE_LAYER_COUNT
@@ -925,7 +927,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
-    toneMapped: false,
+    toneMapped,
   })
   haloMaterial.onBeforeCompile = shader => {
     shader.vertexShader = injectSparkSizeAttribute(shader.vertexShader)
@@ -1047,7 +1049,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       blending: THREE.NormalBlending,
       depthTest: false,
       depthWrite: false,
-      toneMapped: false,
+      toneMapped,
     })
     const reflectionObject = new THREE.LineSegments(reflectionGeometry, reflectionMaterial)
     reflectionObject.position.y = -14.66
@@ -1106,12 +1108,15 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
 }
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3, customShape?: DrawingStroke[]) {
+  if (!isFiniteVector3(target)) return false
+  const rocketEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)
+  const toneMapped = !rocketEffects.bloomEnabled
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= getParticleLimit() * 0.88) return false
   playRocketLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(selectedColor)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped }))
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
   trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
