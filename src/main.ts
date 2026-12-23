@@ -182,7 +182,7 @@ root.innerHTML = `
         <div class="control-block">
           <div class="label-row"><label>渲染质量</label><span class="subtle">根据设备性能选择</span></div>
           <div class="quality">
-            <button data-quality="省电">省电</button><button class="active" data-quality="均衡">均衡</button><button data-quality="极致">极致</button>
+            <button data-quality="省电" aria-label="低画质" title="低画质">低</button><button class="active" data-quality="均衡" aria-label="中画质" title="中画质">中</button><button data-quality="极致" aria-label="高画质" title="高画质">高</button>
           </div>
         </div>
         <div class="button-row">
