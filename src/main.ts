@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile } from './render-profile'
@@ -357,6 +358,7 @@ const composer = new EffectComposer(renderer)
 composer.addPass(new RenderPass(scene, camera))
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.42, 0.82)
 composer.addPass(bloomPass)
+composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 
 scene.add(new THREE.AmbientLight(0x9aa9ff, 0.5))
