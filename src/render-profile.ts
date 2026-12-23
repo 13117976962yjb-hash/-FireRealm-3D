@@ -65,3 +65,29 @@ export function getAdaptivePixelRatio(
   if (fps > 56) return Math.min(base, Math.round((safeCurrent + 0.05) * 100) / 100)
   return Math.min(base, Math.max(floor, safeCurrent))
 }
+
+
+export type VisualEffectsProfile = {
+  bloomEnabled: boolean
+  bloomScale: number
+  bloomStrength: number
+  ribbonTrails: boolean
+}
+
+/** Post effects scale independently from particle budgets and adaptive render resolution. */
+export function getVisualEffectsProfile(quality: RenderQuality, isMobile: boolean, tier: DeviceRenderProfile['tier']): VisualEffectsProfile {
+  if (quality === '省电') return { bloomEnabled: false, bloomScale: 0, bloomStrength: 0, ribbonTrails: false }
+  if (!isMobile) {
+    return quality === '极致'
+      ? { bloomEnabled: true, bloomScale: 0.72, bloomStrength: 0.68, ribbonTrails: true }
+      : { bloomEnabled: true, bloomScale: 0.48, bloomStrength: 0.48, ribbonTrails: true }
+  }
+  if (tier === 'mobile-low') {
+    return quality === '极致'
+      ? { bloomEnabled: true, bloomScale: 0.24, bloomStrength: 0.28, ribbonTrails: true }
+      : { bloomEnabled: false, bloomScale: 0, bloomStrength: 0, ribbonTrails: true }
+  }
+  return quality === '极致'
+    ? { bloomEnabled: true, bloomScale: 0.38, bloomStrength: 0.38, ribbonTrails: true }
+    : { bloomEnabled: true, bloomScale: 0.28, bloomStrength: 0.26, ribbonTrails: true }
+}
