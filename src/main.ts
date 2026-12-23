@@ -1765,7 +1765,7 @@ function setControlPanelCollapsed(collapsed: boolean) {
 panelCollapseButton.addEventListener('click', () => setControlPanelCollapsed(true))
 panelReopenButton.addEventListener('click', () => setControlPanelCollapsed(false))
 // 桌面与手机统一采用单层高级抽屉；高频操作始终留在画布底部工具栏。
-setControlPanelCollapsed(true)
+if (window.matchMedia('(max-width: 680px)').matches) setControlPanelCollapsed(true)
 const immersiveToggle = document.querySelector<HTMLButtonElement>('#immersive-toggle')!
 const immersiveExit = document.querySelector<HTMLButtonElement>('#immersive-exit')!
 function setImmersiveMode(enabled: boolean) {
