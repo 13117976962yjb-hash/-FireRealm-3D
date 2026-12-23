@@ -5,8 +5,8 @@ import { chromium } from 'playwright'
 const port = 4173
 const baseUrl = `http://127.0.0.1:${port}`
 const mainSource = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')
-const composerRenderCalls = (mainSource.match(/composer\\.render\\(\\)/g) ?? []).length
-const directRenderCalls = (mainSource.match(/renderer\\.render\\(scene, camera\\)/g) ?? []).length
+const composerRenderCalls = (mainSource.match(/composer\.render\(\)/g) ?? []).length
+const directRenderCalls = (mainSource.match(/renderer\.render\(scene, camera\)/g) ?? []).length
 if (composerRenderCalls !== 1 || directRenderCalls !== 1) {
   throw new Error(`Expected one composer render path and one low-quality direct render path; got composer=${composerRenderCalls}, direct=${directRenderCalls}`)
 }
