@@ -204,3 +204,17 @@ describe('烟雾体积层次与着色', () => {
     expect(() => injectSmokeAttributes('#include <common>\\ngl_PointSize = size;', '#include <common>\\n#include <color_fragment>')).toThrow()
   })
 })
+
+
+describe('爆心轻量烟雾 Sprite', () => {
+  it('短暂扩散、保持低透明度并自然消散', async () => {
+    const { getSmokeSpriteVisual } = await import('./smoke')
+    const early = getSmokeSpriteVisual(0.05, 0.6, 2)
+    const late = getSmokeSpriteVisual(0.5, 0.6, 2)
+    expect(early.scale).toBeGreaterThan(0)
+    expect(late.scale).toBeGreaterThan(early.scale)
+    expect(early.opacity).toBeGreaterThan(late.opacity)
+    expect(early.opacity).toBeLessThanOrEqual(0.18)
+    expect(getSmokeSpriteVisual(0.6, 0.6, 2).opacity).toBe(0)
+  })
+})
