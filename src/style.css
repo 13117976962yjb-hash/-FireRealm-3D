@@ -290,3 +290,31 @@ body{min-width:320px}
     min-height:560px;
   }
 }
+
+
+/* 手机端默认把完整画布留给烟花；控制台展开时采用窄底部抽屉。 */
+@media(max-width:680px){
+  .stage-wrap>.stage{
+    height:calc(100svh - 76px);
+    height:calc(100dvh - 76px);
+    min-height:430px;
+  }
+  .stage-wrap>#control-panel{
+    max-height:22svh;
+    max-height:22dvh;
+    padding:10px 12px;
+  }
+  .stage-wrap>#control-panel .panel-heading h1{font-size:17px}
+  .stage-wrap>#control-panel .control-block{padding:7px 0}
+  .stage-wrap>#control-panel .draw-actions,
+  .stage-wrap>#control-panel .draw-tools,
+  .stage-wrap>#control-panel .draw-transform,
+  .stage-wrap>#control-panel .drawing-options{
+    gap:5px;
+  }
+  .panel-collapsed .stage-wrap>.stage{
+    height:calc(100svh - 76px);
+    height:calc(100dvh - 76px);
+    min-height:430px;
+  }
+}
