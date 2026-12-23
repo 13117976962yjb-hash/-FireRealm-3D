@@ -44,6 +44,7 @@ type Particle = {
   color: THREE.Color
   group: THREE.Group
   index: number
+  flickerId: number
   trail: THREE.Vector3[]
   trailCursor: number
   trailCount: number
@@ -581,6 +582,7 @@ const waterReflections: WaterReflection[] = []
 const MAX_WATER_REFLECTIONS = 5
 
 const particles: Particle[] = []
+let nextParticleFlickerId = 1
 const smokeClouds: SmokeCloud[] = []
 const burstFlashes: BurstFlash[] = []
 const MAX_BURST_FLASHES = 10
@@ -976,7 +978,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       : getFireworkVelocityVariation(preset.pattern, random(), random())
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
     const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
-    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] })
+    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] })
   }
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
@@ -1392,7 +1394,7 @@ function animate() {
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
       fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)
-      fade *= getFireworkStableFlicker(simulationElapsed, p.index)
+      fade *= getFireworkStableFlicker(simulationElapsed, p.flickerId)
       fade = THREE.MathUtils.clamp(safeFinite(fade), 0, 1)
       const displayColor = p.displayColor.copy(p.color)
       if (p.pattern === 'color-change') {
