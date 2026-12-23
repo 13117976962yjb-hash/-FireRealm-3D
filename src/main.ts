@@ -691,6 +691,15 @@ function launchCustomDrawing() {
 let quality: Quality = '均衡'
 let adaptivePixelRatio: number | null = null
 
+function setMaterialToneMapping(material: THREE.Material | THREE.Material[], enabled: boolean) {
+  const materials = Array.isArray(material) ? material : [material]
+  for (const item of materials) {
+    if (item.toneMapped !== enabled) {
+      item.toneMapped = enabled
+      item.needsUpdate = true
+    }
+  }
+}
 let previousVisualPipelineKey = ''
 function configureVisualPipeline(width = stage.clientWidth, height = stage.clientHeight) {
   const profile = getCurrentRenderProfile()
@@ -700,6 +709,25 @@ function configureVisualPipeline(width = stage.clientWidth, height = stage.clien
   bloomPass.strength = effects.bloomStrength
   bloomPass.radius = 0.34
   bloomPass.threshold = 1.05
+  // The composer path tone-maps once in OutputPass; direct low-quality rendering
+  // must instead let each material participate in the renderer's ACES stage.
+  const directToneMapping = !effects.bloomEnabled
+  for (const group of groupParticleCounts.keys()) {
+    for (const object of group.children) {
+      const renderable = object as THREE.Object3D & { material?: THREE.Material | THREE.Material[] }
+      if (renderable.material) setMaterialToneMapping(renderable.material, directToneMapping)
+    }
+  }
+  for (const cloud of smokeClouds) {
+    setMaterialToneMapping(cloud.points.material, directToneMapping)
+    setMaterialToneMapping(cloud.centerMaterial, directToneMapping)
+  }
+  for (const flash of burstFlashes) setMaterialToneMapping(flash.material, directToneMapping)
+  for (const rocket of rockets) rocket.group.traverse(object => {
+    const renderable = object as THREE.Object3D & { material?: THREE.Material | THREE.Material[] }
+    if (renderable.material) setMaterialToneMapping(renderable.material, directToneMapping)
+  })
+  for (const reflection of waterReflections) setMaterialToneMapping(reflection.object.material, directToneMapping)
   const pixelRatio = renderer.getPixelRatio()
   const pipelineKey = [width, height, quality, isMobile, profile.tier, pixelRatio, effects.bloomScale].join(':')
   if (effects.bloomEnabled && pipelineKey !== previousVisualPipelineKey) {
@@ -798,7 +826,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
   const smokeTint = new THREE.Color(0x7b8796).lerp(burstColor, 0.12)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped: false })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -811,7 +839,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
-  const centerMaterial = new THREE.SpriteMaterial({ map: smokeTexture, color: burstColor, transparent: true, opacity: 0.10, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+  const centerMaterial = new THREE.SpriteMaterial({ map: smokeTexture, color: burstColor, transparent: true, opacity: 0.10, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped })
   const centerSprite = new THREE.Sprite(centerMaterial)
   centerSprite.position.copy(origin)
   centerSprite.scale.setScalar(2.2)
@@ -834,6 +862,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
 
   const preset = getFireworkPreset(presetId)
   const renderProfile = getCurrentRenderProfile()
+  const burstEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, renderProfile.tier)
+  const toneMapped = !burstEffects.bloomEnabled
   const baseCount = getBurstTargetParticleCount(quality, window.matchMedia('(max-width: 680px)').matches, renderProfile.tier)
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
@@ -929,10 +959,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped })
   const trailCloud = new THREE.Mesh(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
-  const ribbonTrailsEnabled = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier).ribbonTrails
+  const ribbonTrailsEnabled = burstEffects.ribbonTrails
   trailCloud.visible = ribbonTrailsEnabled
   group.add(trailCloud)
   const lineGeometry = new THREE.BufferGeometry()
@@ -940,7 +970,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineTrailColors, 3))
   ;(lineGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(lineGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.50, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.50, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped })
   const lineCloud = new THREE.LineSegments(lineGeometry, lineMaterial)
   lineCloud.frustumCulled = false
   lineCloud.visible = !ribbonTrailsEnabled
@@ -1085,7 +1115,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
   trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
-  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }))
+  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped }))
   group.add(trail)
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)
