@@ -317,6 +317,20 @@ const backgroundTextureLoader = new THREE.TextureLoader()
 let activeBackgroundObjectUrl: string | null = null
 let activeBackgroundTexture: THREE.Texture | null = null
 let backgroundRequestId = 0
+function fitBackgroundTexture(texture: THREE.Texture) {
+  const image = texture.image as HTMLImageElement
+  const imageAspect = image.width / Math.max(1, image.height)
+  const planeAspect = stage.clientWidth / Math.max(1, stage.clientHeight)
+  texture.repeat.set(1, 1)
+  texture.offset.set(0, 0)
+  if (imageAspect > planeAspect) {
+    texture.repeat.x = planeAspect / imageAspect
+    texture.offset.x = (1 - texture.repeat.x) / 2
+  } else {
+    texture.repeat.y = imageAspect / planeAspect
+    texture.offset.y = (1 - texture.repeat.y) / 2
+  }
+}
 const bundledBackgrounds = REAL_SCENE_BACKGROUNDS.map(background => ({
   id: background.id, name: background.name, location: background.location,
   photographer: background.photographer, url: background.photoUrl, source: background.sourceUrl,
@@ -335,17 +349,8 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     texture.colorSpace = THREE.SRGBColorSpace
     texture.minFilter = THREE.LinearMipmapLinearFilter
     texture.magFilter = THREE.LinearFilter
-    const image = texture.image as HTMLImageElement
-    const imageAspect = image.width / Math.max(1, image.height)
-    const planeAspect = stage.clientWidth / Math.max(1, stage.clientHeight)
+    fitBackgroundTexture(texture)
     const material = backgroundMaterial
-    if (imageAspect > planeAspect) {
-      texture.repeat.x = planeAspect / imageAspect
-      texture.offset.x = (1 - texture.repeat.x) / 2
-    } else {
-      texture.repeat.y = imageAspect / planeAspect
-      texture.offset.y = (1 - texture.repeat.y) / 2
-    }
     const previous = activeBackgroundTexture
     material.map = texture
     material.color.set(0xffffff)
@@ -1131,6 +1136,7 @@ function resize() {
   const profile = getCurrentRenderProfile()
   const renderPixelRatio = adaptivePixelRatio === null ? profile.pixelRatio : Math.min(profile.pixelRatio, adaptivePixelRatio)
   if (dimensionsChanged) {
+    if (activeBackgroundTexture) fitBackgroundTexture(activeBackgroundTexture)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     renderer.setSize(w, h, false)
@@ -1349,6 +1355,7 @@ function animate() {
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
       fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)
       fade *= getFireworkStableFlicker(simulationElapsed, p.index)
+      fade = THREE.MathUtils.clamp(safeFinite(fade), 0, 1)
       const displayColor = p.displayColor.copy(p.color)
       if (p.pattern === 'color-change') {
         const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
@@ -1374,7 +1381,7 @@ function animate() {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
-        const valid = Boolean(a && b) && a!.distanceToSquared(b!) > 1e-10
+        const valid = Boolean(a && b) && isFiniteVector3(a!) && isFiniteVector3(b!) && Number.isFinite(a!.distanceToSquared(b!)) && a!.distanceToSquared(b!) > 1e-10
         const trailFade = valid ? fade * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
         if (valid && ribbonTrailsEnabled) {
           // No per-segment Vector3/array allocations: this loop runs for every particle at 120 Hz.
