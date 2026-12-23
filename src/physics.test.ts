@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
-import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle } from './physics'
+import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 
 describe('三维粒子物理', () => {
   it('重力会使粒子产生向下加速度', () => {
