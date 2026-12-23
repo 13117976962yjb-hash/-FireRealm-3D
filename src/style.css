@@ -273,3 +273,20 @@ body{min-width:320px}
   .stage-wrap>.stage{height:70svh;height:70dvh;min-height:430px}
   .stage-wrap>#control-panel{max-height:32svh;max-height:32dvh}
 }
+
+@media(max-width:680px){
+  .stage-wrap>.stage{
+    height:90svh;
+    height:90dvh;
+    min-height:560px;
+  }
+  .stage-wrap>#control-panel{
+    max-height:30svh;
+    max-height:30dvh;
+  }
+  .panel-collapsed .stage-wrap>.stage{
+    height:calc(100svh - 78px);
+    height:calc(100dvh - 78px);
+    min-height:560px;
+  }
+}
