@@ -91,3 +91,15 @@ export function getVisualEffectsProfile(quality: RenderQuality, isMobile: boolea
     ? { bloomEnabled: true, bloomScale: 0.38, bloomStrength: 0.38, ribbonTrails: true }
     : { bloomEnabled: true, bloomScale: 0.28, bloomStrength: 0.26, ribbonTrails: true }
 }
+
+
+/** Per-shell target density; the existing device particleLimit remains the hard ceiling. */
+export function getBurstTargetParticleCount(
+  quality: RenderQuality,
+  isMobile: boolean,
+  tier: DeviceRenderProfile['tier'],
+): number {
+  if (quality === '省电') return isMobile ? 300 : 320
+  if (quality === '均衡') return isMobile ? 750 : 900
+  return isMobile ? (tier === 'mobile-low' ? 1050 : 1100) : 1900
+}
