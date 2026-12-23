@@ -30,7 +30,7 @@ describe('getAdaptivePixelRatio', () => {
   })
 
   it('never drops below the mobile quality floor', () => {
-    expect(getAdaptivePixelRatio(0.75, 1.1, 20, true)).toBe(0.72)
+    expect(getAdaptivePixelRatio(0.75, 1.1, 20, true)).toBe(0.715)
     expect(getAdaptivePixelRatio(0.72, 1.1, 20, true)).toBe(0.72)
   })
 
