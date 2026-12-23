@@ -143,3 +143,26 @@ describe('品种空气阻力参数', () => {
     expect(va.distanceTo(vb)).toBeLessThan(1e-10)
   })
 })
+
+
+describe('速度相关空气阻力与下垂', () => {
+  it('高速星体比低速星体受到更强的空气减速', () => {
+    const fastPosition = new Vector3()
+    const fastVelocity = new Vector3(24, 0, 0)
+    const slowPosition = new Vector3()
+    const slowVelocity = new Vector3(4, 0, 0)
+    for (let i = 0; i < 60; i++) {
+      stepParticle(fastPosition, fastVelocity, 1 / 120, 0, 1)
+      stepParticle(slowPosition, slowVelocity, 1 / 120, 0, 1)
+    }
+    expect(fastVelocity.x / 24).toBeLessThan(slowVelocity.x / 4)
+  })
+  it('持续受重力与阻力作用时形成平滑下垂且不产生非有限值', () => {
+    const position = new Vector3()
+    const velocity = new Vector3(8, 4, 0)
+    for (let i = 0; i < 240; i++) stepParticle(position, velocity, 1 / 120, 1.15, 1.2)
+    expect(position.y).toBeLessThan(0)
+    expect([position.x, position.y, velocity.x, velocity.y].every(Number.isFinite)).toBe(true)
+    expect(velocity.length()).toBeLessThan(8)
+  })
+})
