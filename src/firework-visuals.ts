@@ -214,7 +214,7 @@ export function getFireworkStarBrightness(pattern: FireworkPattern, age: number,
   const brightness = fastBurn
     ? 1.18 + 0.3 * Math.sqrt(remaining)
     : 1.28 + 0.32 * Math.sqrt(remaining)
-  return Math.min(1.62, Math.max(1.15, brightness))
+  return Math.min(1.45, Math.max(1.05, brightness))
 }
 
 export function getFireworkStarSizeScale(random: number): number {
@@ -414,9 +414,23 @@ export function getFireworkThermalMix(age: number, maxLife: number): FireworkThe
   const progress = Math.min(1, time / life)
   const smooth = (value: number) => value * value * (3 - 2 * value)
   return {
-    whiteCore: 0.72 * (1 - smooth(Math.min(1, progress / 0.22))),
-    ember: 0.82 * smooth(Math.max(0, Math.min(1, (progress - 0.68) / 0.30))),
+    // A very short incandescent core, a long saturated body, then orange-red embers.
+    whiteCore: 0.58 * (1 - smooth(Math.min(1, progress / 0.16))),
+    ember: 0.88 * smooth(Math.max(0, Math.min(1, (progress - 0.72) / 0.28))),
   }
+}
+
+/** Stable per-star shimmer: deterministic across frames and bounded to [0.5, 1]. */
+export function getFireworkStableFlicker(elapsedTime: number, particleId: number): number {
+  const time = Number.isFinite(elapsedTime) ? elapsedTime : 0
+  const id = Number.isFinite(particleId) ? particleId : 0
+  return 0.75 + 0.25 * Math.sin(time * 18 + id)
+}
+
+/** Keep RGB vertex values inside a controlled HDR range before they reach the GPU. */
+export function clampFireworkHdrChannel(value: number, max = 1.8): number {
+  const limit = Number.isFinite(max) ? Math.max(0, Math.min(1.8, max)) : 1.8
+  return Number.isFinite(value) ? Math.max(0, Math.min(limit, value)) : 0
 }
 
 /** Deterministic, irregular late-fuel shimmer; zero during the stable main burn. */
