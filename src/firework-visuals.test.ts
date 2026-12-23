@@ -273,3 +273,23 @@ describe('粒子燃烧色温与末段闪烁', () => {
     expect(getFireworkVelocityVariation('peony', Number.NaN, Infinity)).toBeLessThanOrEqual(1.28)
   })
 })
+
+
+describe('HDR 与稳定闪烁安全边界', () => {
+  it('将所有非有限或过高 RGB 通道限制在安全 HDR 范围', async () => {
+    const { clampFireworkHdrChannel } = await import('./firework-visuals')
+    expect(clampFireworkHdrChannel(9)).toBe(1.8)
+    expect(clampFireworkHdrChannel(-2)).toBe(0)
+    expect(clampFireworkHdrChannel(Number.NaN)).toBe(0)
+    expect(clampFireworkHdrChannel(Infinity)).toBe(0)
+    expect(clampFireworkHdrChannel(1.4, 1.5)).toBe(1.4)
+  })
+  it('稳定闪烁由时间和粒子索引确定且不会越界', async () => {
+    const { getFireworkStableFlicker } = await import('./firework-visuals')
+    const value = getFireworkStableFlicker(2.4, 17)
+    expect(value).toBe(getFireworkStableFlicker(2.4, 17))
+    expect(value).toBeGreaterThanOrEqual(0.5)
+    expect(value).toBeLessThanOrEqual(1)
+    expect(getFireworkStableFlicker(Number.NaN, Infinity)).toBe(0.75)
+  })
+})
