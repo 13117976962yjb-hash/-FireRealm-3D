@@ -22,7 +22,8 @@ async function waitForServer() {
     } catch {}
     await new Promise(resolve => setTimeout(resolve, 250))
   }
-  throw new Error(`Vite did not become ready.\n${serverOutput}`)
+  throw new Error(`Vite did not become ready.
+${serverOutput}`)
 }
 
 let browser
@@ -141,7 +142,11 @@ try {
     /THREE\.WebGLProgram|Shader Error|GL_INVALID|WebGL.*error|Uncaught/i.test(message),
   )
   if (pageErrors.length || fatalConsole.length) {
-    throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\n')}\nconsole: ${fatalConsole.join('\n')}`)
+    throw new Error(`Browser runtime errors:
+page: ${pageErrors.join('
+')}
+console: ${fatalConsole.join('
+')}`)
   }
 
   console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
@@ -195,7 +200,8 @@ try {
     if (!String(mobileState.renderTier).startsWith('mobile-') || mobileState.renderPixelRatio > 1.5 || mobileState.particleLimit < 850) {
       throw new Error(`Mobile adaptive render profile failed: ${JSON.stringify(mobileState)}`)
     }
-    if (mobileErrors.length) throw new Error(`Mobile browser errors: ${mobileErrors.join('\\n')}`)
+    if (mobileErrors.length) throw new Error(`Mobile browser errors: ${mobileErrors.join('\
+')}`)
     await mobilePage.locator('#return-create').tap()
     await mobilePage.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
@@ -254,7 +260,10 @@ try {
       renderPixelRatio: Number(document.querySelector('#stage').dataset.renderPixelRatio),
       particleLimit: Number(document.querySelector('#stage').dataset.particleLimit),
     }))
-    if (narrowInitial.canvas.width < 160 || narrowInitial.canvas.height < 240) {\n      throw new Error(`Narrow mobile canvas backing size is too small: ${JSON.stringify(narrowInitial)}`)\n    }\n    if (narrowInitial.documentWidth > narrowInitial.viewportWidth) {
+    if (narrowInitial.canvas.width < 160 || narrowInitial.canvas.height < 240) {
+      throw new Error(`Narrow mobile canvas backing size is too small: ${JSON.stringify(narrowInitial)}`)
+    }
+    if (narrowInitial.documentWidth > narrowInitial.viewportWidth) {
       throw new Error(`Narrow mobile layout has horizontal overflow: ${JSON.stringify(narrowInitial)}`)
     }
     if (!narrowInitial.panelHidden) throw new Error('Narrow mobile control panel should start collapsed')
