@@ -258,8 +258,19 @@ function moveToolbarControl(selector: string, target: HTMLElement) {
 moveToolbarControl('#launch', launchToolbarGroup)
 moveToolbarControl('#auto', launchToolbarGroup)
 const presetBlock = document.querySelector<HTMLElement>('#firework-preset')?.closest('.control-block') as HTMLElement | null
+const presetDescriptionForPanel = document.querySelector<HTMLElement>('#firework-description')
 moveToolbarControl('#firework-preset', presetToolbarGroup)
-if (presetBlock) presetBlock.remove()
+if (presetBlock) {
+  presetBlock.remove()
+  if (presetDescriptionForPanel) {
+    const descriptionBlock = document.createElement('div')
+    descriptionBlock.className = 'control-block'
+    const descriptionLabel = document.createElement('label')
+    descriptionLabel.textContent = '当前花型说明'
+    descriptionBlock.append(descriptionLabel, presetDescriptionForPanel)
+    controlPanelElement.append(descriptionBlock)
+  }
+}
 const colorsBlock = document.querySelector<HTMLElement>('.colors')?.closest('.control-block') as HTMLElement | null
 moveToolbarControl('.colors', colorToolbarGroup)
 if (colorsBlock) colorsBlock.remove()
