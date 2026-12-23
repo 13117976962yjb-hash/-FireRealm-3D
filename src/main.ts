@@ -689,14 +689,24 @@ function launchCustomDrawing() {
 let quality: Quality = '均衡'
 let adaptivePixelRatio: number | null = null
 
+let previousVisualPipelineKey = ''
 function configureVisualPipeline(width = stage.clientWidth, height = stage.clientHeight) {
   const profile = getCurrentRenderProfile()
-  const effects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, profile.tier)
+  const isMobile = window.matchMedia('(max-width: 680px)').matches
+  const effects = getVisualEffectsProfile(quality, isMobile, profile.tier)
   bloomPass.enabled = effects.bloomEnabled
   bloomPass.strength = effects.bloomStrength
   bloomPass.radius = 0.34
   bloomPass.threshold = 1.05
-  if (effects.bloomEnabled) bloomPass.setSize(Math.max(1, Math.round(width * effects.bloomScale)), Math.max(1, Math.round(height * effects.bloomScale)))
+  const pixelRatio = renderer.getPixelRatio()
+  const pipelineKey = [width, height, quality, isMobile, profile.tier, pixelRatio, effects.bloomScale].join(':')
+  if (effects.bloomEnabled && pipelineKey !== previousVisualPipelineKey) {
+    bloomPass.setSize(
+      Math.max(1, Math.round(width * pixelRatio * effects.bloomScale)),
+      Math.max(1, Math.round(height * pixelRatio * effects.bloomScale)),
+    )
+  }
+  previousVisualPipelineKey = pipelineKey
 }
 
 function getCurrentRenderProfile() {
@@ -1169,7 +1179,7 @@ function resize() {
     composer.setPixelRatio(renderPixelRatio)
     previousRenderPixelRatio = renderPixelRatio
   }
-  if (dimensionsChanged || previousRenderPixelRatio === renderPixelRatio) configureVisualPipeline(w, h)
+  configureVisualPipeline(w, h)
   updateBackdrop()
   stage.dataset.renderTier = profile.tier
   stage.dataset.renderPixelRatio = String(renderPixelRatio)
