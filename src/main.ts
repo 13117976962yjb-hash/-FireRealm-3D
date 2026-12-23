@@ -910,7 +910,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
 }
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3, customShape?: DrawingStroke[]) {
-  if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= PARTICLE_LIMIT[quality] * 0.88) return false
+  if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= getParticleLimit() * 0.88) return false
   playRocketLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
@@ -946,7 +946,7 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 8, -12
 }
 
 function launchShow() {
-  if (showRunning || rockets.length >= MAX_ACTIVE_ROCKETS - 4 || particles.length >= PARTICLE_LIMIT[quality] * 0.72) return
+  if (showRunning || rockets.length >= MAX_ACTIVE_ROCKETS - 4 || particles.length >= getParticleLimit() * 0.72) return
   const plan = getShowPlan((document.querySelector<HTMLSelectElement>('#show-plan')?.value) || 'fan')
   random = createSeededRandom(`fire-realm:${plan.id}:v1`)
   showQueue.length = 0
