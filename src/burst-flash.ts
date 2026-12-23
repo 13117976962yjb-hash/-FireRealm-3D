@@ -6,10 +6,10 @@ export function getBurstFlashVisual(age: number, life: number, baseScale = 1): B
   const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
   const safeBase = Number.isFinite(baseScale) ? Math.max(0.1, Math.min(10, baseScale)) : 1
   const progress = Math.min(1, safeAge / safeLife)
-  const fadeIn = Math.min(1, safeAge / 0.012)
-  const fadeOut = (1 - progress) * (1 - progress)
+  const fadeIn = Math.min(1, safeAge / 0.008)
+  const fadeOut = Math.pow(1 - progress, 2.35)
   return {
-    scale: safeBase * (0.9 + 2.6 * progress),
+    scale: safeBase * (0.82 + 3.05 * progress),
     opacity: Math.max(0, Math.min(1, 0.92 * fadeIn * fadeOut)),
   }
 }
