@@ -1501,7 +1501,9 @@ function animate() {
   waterUniforms.uPulseAge.value = waterPulseAge
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   updateBackdrop()
-  const renderEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)\n  if (renderEffects.bloomEnabled) composer.render()\n  else renderer.render(scene, camera)
+  const renderEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)
+  if (renderEffects.bloomEnabled) composer.render()
+  else renderer.render(scene, camera)
   if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
   if (fireworkSession && !sessionFinished && !sessionCapturePending && !hasActiveFireworkObjects()) finishFireworkSession()
   fpsFrames++
