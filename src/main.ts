@@ -728,6 +728,7 @@ function configureVisualPipeline(width = stage.clientWidth, height = stage.clien
     if (renderable.material) setMaterialToneMapping(renderable.material, directToneMapping)
   })
   for (const reflection of waterReflections) setMaterialToneMapping(reflection.object.material, directToneMapping)
+  setMaterialToneMapping(waterMaterial, directToneMapping)
   const pixelRatio = renderer.getPixelRatio()
   const pipelineKey = [width, height, quality, isMobile, profile.tier, pixelRatio, effects.bloomScale].join(':')
   if (effects.bloomEnabled && pipelineKey !== previousVisualPipelineKey) {
@@ -946,7 +947,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
-    toneMapped: false,
+    toneMapped,
   })
   material.onBeforeCompile = shader => {
     shader.vertexShader = injectSparkSizeAttribute(shader.vertexShader)
@@ -1075,7 +1076,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      toneMapped: false,
+      toneMapped,
     })
     const sprite = new THREE.Sprite(material)
     sprite.position.copy(origin)
