@@ -184,10 +184,16 @@ try {
         contextAvailable: Boolean(gl),
         contextLost: gl ? gl.isContextLost() : true,
         glError: gl ? gl.getError() : -1,
+        renderTier: document.querySelector('#stage').dataset.renderTier,
+        renderPixelRatio: Number(document.querySelector('#stage').dataset.renderPixelRatio),
+        particleLimit: Number(document.querySelector('#stage').dataset.particleLimit),
       }
     })
     if (mobileState.width < 320 || mobileState.height < 240 || !mobileState.contextAvailable || mobileState.contextLost || mobileState.glError !== 0) {
       throw new Error(`Mobile WebGL check failed: ${JSON.stringify(mobileState)}`)
+    }
+    if (!String(mobileState.renderTier).startsWith('mobile-') || mobileState.renderPixelRatio > 1.5 || mobileState.particleLimit < 850) {
+      throw new Error(`Mobile adaptive render profile failed: ${JSON.stringify(mobileState)}`)
     }
     if (mobileErrors.length) throw new Error(`Mobile browser errors: ${mobileErrors.join('\\n')}`)
     await mobilePage.locator('#return-create').tap()
@@ -244,11 +250,17 @@ try {
         width: document.querySelector('#stage canvas').width,
         height: document.querySelector('#stage canvas').height,
       },
+      renderTier: document.querySelector('#stage').dataset.renderTier,
+      renderPixelRatio: Number(document.querySelector('#stage').dataset.renderPixelRatio),
+      particleLimit: Number(document.querySelector('#stage').dataset.particleLimit),
     }))
     if (narrowInitial.documentWidth > narrowInitial.viewportWidth) {
       throw new Error(`Narrow mobile layout has horizontal overflow: ${JSON.stringify(narrowInitial)}`)
     }
     if (!narrowInitial.panelHidden) throw new Error('Narrow mobile control panel should start collapsed')
+    if (!String(narrowInitial.renderTier).startsWith('mobile-') || narrowInitial.renderPixelRatio > 1.5 || narrowInitial.particleLimit < 850) {
+      throw new Error(`Narrow mobile adaptive render profile failed: ${JSON.stringify(narrowInitial)}`)
+    }
     await narrowPage.locator('#panel-reopen').tap()
     const narrowPanel = narrowPage.locator('#control-panel')
     await narrowPanel.waitFor({ state: 'visible' })
