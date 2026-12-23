@@ -159,6 +159,12 @@ try {
     mobilePage.on('pageerror', error => mobileErrors.push(error.message))
     await mobilePage.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
     await mobilePage.waitForSelector('#stage canvas', { timeout: 15_000 })
+    const mobilePanel = mobilePage.locator('#control-panel')
+    const mobileReopen = mobilePage.locator('#panel-reopen')
+    if (await mobilePanel.isVisible()) throw new Error('Mobile control panel should start collapsed')
+    if (!(await mobileReopen.isVisible())) throw new Error('Mobile panel reopen control is missing')
+    await mobileReopen.tap()
+    await mobilePanel.waitFor({ state: 'visible' })
     await mobilePage.locator('#launch').tap()
     await mobilePage.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
     await mobilePage.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
@@ -187,12 +193,12 @@ try {
     await mobilePage.locator('#return-create').tap()
     await mobilePage.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
-    // Verify mobile-first canvas layout: controls start collapsed, reopening them
-    // overlays no more than 22svh and leaves at least two-thirds of the stage clear.
-    const mobilePanel = mobilePage.locator('#control-panel')
-    const mobileReopen = mobilePage.locator('#panel-reopen')
-    if (await mobilePanel.isVisible()) throw new Error('Mobile control panel should start collapsed')
-    if (!(await mobileReopen.isVisible())) throw new Error('Mobile panel reopen control is missing')
+    // Verify the control panel can be collapsed after the launch workflow,
+    // then reopened without consuming more than one-third of the canvas.
+    if (await mobilePanel.isVisible()) {
+      await mobilePage.locator('#panel-collapse').tap()
+      await mobilePanel.waitFor({ state: 'hidden' })
+    }
     const beforePanel = await mobilePage.locator('#stage').boundingBox()
     await mobileReopen.tap()
     await mobilePanel.waitFor({ state: 'visible' })
