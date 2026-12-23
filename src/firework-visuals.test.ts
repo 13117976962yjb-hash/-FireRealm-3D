@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getMultiBreakSecondaryOffset, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkAirResistanceScale, getMultiBreakSecondaryOffset, injectSparkSizeAttribute } from './firework-visuals'
 
 describe('spark size shader injection', () => {
   it('uses a real newline after the common include', () => {
@@ -217,5 +217,18 @@ describe('多段礼花分层偏移', () => {
 
   it('异常随机输入不会产生非有限坐标', () => {
     expect(getMultiBreakSecondaryOffset(Number.NaN, Infinity, -Infinity)).toEqual([0, -1.35, 0])
+  })
+})
+
+
+describe('烟花品种空气阻力分化', () => {
+  it('冠菊、柳弹和马尾比高速蜂群具有更强阻尼', () => {
+    expect(getFireworkAirResistanceScale('kamuro')).toBeGreaterThan(getFireworkAirResistanceScale('bees'))
+    expect(getFireworkAirResistanceScale('willow')).toBeGreaterThan(getFireworkAirResistanceScale('darting-stars'))
+    expect(getFireworkAirResistanceScale('horsetail')).toBeGreaterThan(0)
+  })
+
+  it('普通牡丹保持基准阻尼', () => {
+    expect(getFireworkAirResistanceScale('peony')).toBe(1)
   })
 })
