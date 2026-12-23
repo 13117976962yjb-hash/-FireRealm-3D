@@ -4,12 +4,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { getBurstFlashVisual } from './burst-flash'
-import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile } from './render-profile'
+import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile, getBurstTargetParticleCount } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, getSmokeSpriteVisual, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation, getFireworkStableFlicker, clampFireworkHdrChannel } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -30,6 +30,13 @@ type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
 type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; centerSprite: THREE.Sprite; centerMaterial: THREE.SpriteMaterial; centerAge: number; centerLife: number; centerBaseScale: number; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
 type BurstFlash = { sprite: THREE.Sprite; material: THREE.SpriteMaterial; age: number; life: number; baseScale: number; intensityScale?: number }
+function isFiniteVector3(value: THREE.Vector3): boolean {
+  return Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z)
+}
+function safeFinite(value: number, fallback = 0): number {
+  return Number.isFinite(value) ? value : fallback
+}
+
 type Particle = {
   position: THREE.Vector3
   velocity: THREE.Vector3
@@ -65,12 +72,22 @@ root.innerHTML = `
     </header>
     <section class="stage-wrap">
       <div id="stage" class="stage">
-        <div class="stage-hint" id="stage-hint">拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射</div>
+        <div class="stage-hint" id="stage-hint">拖动旋转 · 双指缩放 · 点击夜空发射</div>
         <button id="return-create" class="return-create" type="button">返回创作</button>
         <div class="perf-monitor" aria-live="polite" aria-label="实时渲染性能">
           <span>FPS <b id="fps-value">--</b></span>
           <span>粒子 <b id="particle-value">0</b></span>
           <span>画质 <b id="quality-value">均衡</b></span>
+        </div>
+        <div id="stage-toolbar" class="stage-toolbar" role="toolbar" aria-label="烟花快速操作">
+          <div id="toolbar-launch" class="toolbar-group"></div>
+          <div id="toolbar-preset" class="toolbar-group toolbar-preset"><label for="firework-preset">花型</label></div>
+          <div id="toolbar-colors" class="toolbar-group toolbar-colors" aria-label="配色方案"></div>
+          <div id="toolbar-actions" class="toolbar-group"></div>
+          <div id="toolbar-quality" class="toolbar-group toolbar-quality"></div>
+          <button id="panel-reopen" class="toolbar-button" type="button" hidden>⚙ 高级</button>
+          <button id="immersive-toggle" class="toolbar-button" type="button">沉浸</button>
+          <button id="immersive-exit" class="toolbar-button" type="button" hidden>退出沉浸</button>
         </div>
         
         <div class="loading" id="loading">正在点亮三维夜空…</div>
@@ -226,17 +243,56 @@ for (const asset of FIREWORK_MEDIA_ASSETS) {
 }
 
 const stage = document.querySelector<HTMLDivElement>('#stage')!
+const toolbar = document.querySelector<HTMLElement>('#stage-toolbar')!
+const controlPanelElement = document.querySelector<HTMLElement>('#control-panel')!
+const launchToolbarGroup = document.querySelector<HTMLElement>('#toolbar-launch')!
+const presetToolbarGroup = document.querySelector<HTMLElement>('#toolbar-preset')!
+const colorToolbarGroup = document.querySelector<HTMLElement>('#toolbar-colors')!
+const actionsToolbarGroup = document.querySelector<HTMLElement>('#toolbar-actions')!
+const qualityToolbarGroup = document.querySelector<HTMLElement>('#toolbar-quality')!
+function moveToolbarControl(selector: string, target: HTMLElement) {
+  const element = document.querySelector<HTMLElement>(selector)
+  if (element) target.append(element)
+  return element
+}
+const launchButton = moveToolbarControl('#launch', launchToolbarGroup)
+const autoButton = moveToolbarControl('#auto', launchToolbarGroup)
+const presetBlock = document.querySelector<HTMLElement>('#firework-preset')?.closest('.control-block') as HTMLElement | null
+const presetDescription = document.querySelector<HTMLElement>('#firework-description')
+const presetSelectForToolbar = moveToolbarControl('#firework-preset', presetToolbarGroup)
+if (presetBlock) presetBlock.remove()
+const colorsBlock = document.querySelector<HTMLElement>('.colors')?.closest('.control-block') as HTMLElement | null
+const colorsForToolbar = moveToolbarControl('.colors', colorToolbarGroup)
+if (colorsBlock) colorsBlock.remove()
+const qualityBlock = document.querySelector<HTMLElement>('.quality')?.closest('.control-block') as HTMLElement | null
+const qualityForToolbar = moveToolbarControl('.quality', qualityToolbarGroup)
+if (qualityBlock) qualityBlock.remove()
+const pauseButton = moveToolbarControl('#pause', actionsToolbarGroup)
+const clearButton = moveToolbarControl('#clear', actionsToolbarGroup)
+const launchRow = document.querySelector<HTMLElement>('#launch')?.parentElement
+launchRow?.remove()
+document.querySelector<HTMLElement>('.button-row.lower')?.remove()
+const panelReopenButtonForToolbar = document.querySelector<HTMLButtonElement>('#panel-reopen')!
+const oldPanelReopenParent = panelReopenButtonForToolbar.parentElement
+if (oldPanelReopenParent?.classList.contains('top-actions')) panelReopenButtonForToolbar.remove()
+toolbar.append(panelReopenButtonForToolbar)
+
 const scene = new THREE.Scene()
 scene.background = new THREE.Color('#050914')
 scene.fog = new THREE.FogExp2('#080b18', 0.012)
 
-// 观赏背景全部使用真实摄影：内置照片有来源与摄影师署名，用户可上传自己的实景照片。
-const backgroundGeometry = new THREE.PlaneGeometry(150, 100)
-const backgroundMaterial = new THREE.MeshBasicMaterial({ color: 0x080d18, depthWrite: false, toneMapped: false, fog: false })
+// Real-camera background stays inside the Three.js scene and tracks the camera frustum.
+const backgroundGeometry = new THREE.PlaneGeometry(1, 1)
+const backgroundMaterial = new THREE.MeshBasicMaterial({ color: 0x080d18, depthTest: false, depthWrite: false, toneMapped: false, fog: false })
 const viewingBackdrop = new THREE.Mesh(backgroundGeometry, backgroundMaterial)
-viewingBackdrop.position.set(0, 12, -72)
-viewingBackdrop.renderOrder = -20
+viewingBackdrop.renderOrder = -1000
+viewingBackdrop.frustumCulled = false
 scene.add(viewingBackdrop)
+const backgroundOverlayMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, toneMapped: false, fog: false })
+const backgroundOverlay = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backgroundOverlayMaterial)
+backgroundOverlay.renderOrder = -999
+backgroundOverlay.frustumCulled = false
+scene.add(backgroundOverlay)
 
 const backgroundControls = document.createElement('div')
 backgroundControls.className = 'real-background-controls'
@@ -247,7 +303,7 @@ backgroundControls.innerHTML = `
   <input id="real-background-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
   <small id="real-background-credit">背景摄影：加载中</small>
 `
-stage.append(backgroundControls)
+controlPanelElement.prepend(backgroundControls)\nconst backgroundDimmer = document.createElement('div')\nbackgroundDimmer.className = 'background-dimmer'\nbackgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="70" value="45" />'\ncontrolPanelElement.insertBefore(backgroundDimmer, backgroundControls.nextSibling)\nconst backgroundDimmerRange = backgroundDimmer.querySelector<HTMLInputElement>('#background-dimmer-range')!\nconst backgroundDimmerValue = backgroundDimmer.querySelector<HTMLOutputElement>('#background-dimmer-value')!\nbackgroundDimmerRange.addEventListener('input', () => { backgroundOverlayMaterial.opacity = Number(backgroundDimmerRange.value) / 100; backgroundDimmerValue.value = backgroundDimmerRange.value + '%' })
 const backgroundSelect = backgroundControls.querySelector<HTMLSelectElement>('#real-background-select')!
 const backgroundUpload = backgroundControls.querySelector<HTMLButtonElement>('#real-background-upload')!
 const backgroundFile = backgroundControls.querySelector<HTMLInputElement>('#real-background-file')!
@@ -276,7 +332,7 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     texture.magFilter = THREE.LinearFilter
     const image = texture.image as HTMLImageElement
     const imageAspect = image.width / Math.max(1, image.height)
-    const planeAspect = 1.5
+    const planeAspect = stage.clientWidth / Math.max(1, stage.clientHeight)
     const material = backgroundMaterial
     if (imageAspect > planeAspect) {
       texture.repeat.x = planeAspect / imageAspect
@@ -330,7 +386,7 @@ function enterViewingMode() {
   waterSurface.visible = false
   floor.visible = false
   document.documentElement.classList.add('firework-viewing')
-  document.querySelector<HTMLElement>('#stage-hint')!.textContent = '夜空观赏模式 · 点击夜空可继续发射'
+  document.querySelector<HTMLElement>('#stage-hint')!.textContent = '拖动旋转 · 双指缩放 · 点击夜空发射'
   resize()
 }
 function exitViewingMode() {
@@ -344,18 +400,18 @@ function exitViewingMode() {
   }
   waterReflections.length = 0
   document.documentElement.classList.remove('firework-viewing')
-  document.querySelector<HTMLElement>('#stage-hint')!.textContent = '拖动旋转视角 · 双指 / 滚轮缩放 · 点击空白处发射'
+  document.querySelector<HTMLElement>('#stage-hint')!.textContent = '拖动旋转 · 双指缩放 · 点击夜空发射'
   resize()
 }
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
 camera.position.set(0, 8, 34)
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })\nrenderer.autoClear = true
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(max-width: 680px)').matches ? 1.25 : 1.8))
 renderer.setSize(stage.clientWidth, stage.clientHeight)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.08
 const composer = new EffectComposer(renderer)
-composer.addPass(new RenderPass(scene, camera))
+const scenePass = new RenderPass(scene, camera)\nscenePass.clear = true\ncomposer.addPass(scenePass)
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.42, 0.82)
 composer.addPass(bloomPass)
 composer.addPass(new OutputPass())
@@ -694,8 +750,8 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   for (const attribute of Object.values(geometry.attributes)) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
-  const smokeTint = new THREE.Color(0x7b8796).lerp(burstColor, 0.018)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.84, depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true })
+  const smokeTint = new THREE.Color(0x7b8796).lerp(burstColor, 0.12)
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped: false })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -708,7 +764,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
-  const centerMaterial = new THREE.SpriteMaterial({ map: smokeTexture, color: burstColor, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.NormalBlending, toneMapped: false })
+  const centerMaterial = new THREE.SpriteMaterial({ map: smokeTexture, color: burstColor, transparent: true, opacity: 0.10, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
   const centerSprite = new THREE.Sprite(centerMaterial)
   centerSprite.position.copy(origin)
   centerSprite.scale.setScalar(2.2)
@@ -725,12 +781,12 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   }
 }
 
-function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 15, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
+function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
   if (playSound) playBurstSound(presetId)
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
   const preset = getFireworkPreset(presetId)
-  const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
+  const renderProfile = getCurrentRenderProfile()\n  const baseCount = getBurstTargetParticleCount(quality, window.matchMedia('(max-width: 680px)').matches, renderProfile.tier)
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
   if (count === 0) return false
@@ -827,7 +883,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
   const trailCloud = new THREE.Mesh(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   const ribbonTrailsEnabled = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier).ribbonTrails
@@ -838,7 +894,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineTrailColors, 3))
   ;(lineGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(lineGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
   const lineCloud = new THREE.LineSegments(lineGeometry, lineMaterial)
   lineCloud.frustumCulled = false
   lineCloud.visible = !ribbonTrailsEnabled
@@ -868,7 +924,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
   geometry.attributes.color.needsUpdate = true
-  const speed = (5.5 + power * 3.8) * preset.speedScale
+  const speed = (8.5 + power * 4.5) * preset.speedScale
   for (let i = 0; i < count; i++) {
     const d = directions[i]
     const velocityVariation = isCustomBurst
@@ -948,7 +1004,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     sprite.scale.setScalar(1.5)
     sprite.renderOrder = 4
     scene.add(sprite)
-    burstFlashes.push({ sprite, material, age: 0, life: 0.14, baseScale: 1.5 })
+    burstFlashes.push({ sprite, material, age: 0, life: 0.18, baseScale: 1.5 })
     const haloMaterial = new THREE.SpriteMaterial({
       map: burstFlashTexture,
       color,
@@ -963,7 +1019,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
     haloSprite.scale.setScalar(4.2)
     haloSprite.renderOrder = 2
     scene.add(haloSprite)
-    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.19, baseScale: 4.2, intensityScale: 0.28 })
+    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.18, baseScale: 4.2, intensityScale: 0.28 })
     while (burstFlashes.length > MAX_BURST_FLASHES) {
       const oldest = burstFlashes.shift()!
       scene.remove(oldest.sprite)
@@ -979,11 +1035,11 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(selectedColor)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor }))
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
   trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
-  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }))
+  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }))
   group.add(trail)
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)
@@ -992,7 +1048,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   return true
 }
 
-function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 8, -12 - random() * 16)) {
+function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 14, -12 - random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
@@ -1033,30 +1089,62 @@ function launchAt(clientX: number, clientY: number) {
   raycaster.setFromCamera(pointer, camera)
   const target = new THREE.Vector3()
   if (raycaster.ray.intersectPlane(launchPlane, target)) {
-    target.y = THREE.MathUtils.clamp(target.y, -2, 28)
+    target.y = THREE.MathUtils.clamp(target.y, 8, 26)
     target.x = THREE.MathUtils.clamp(target.x, -28, 28)
     launchSelected(target)
   } else launchSelected()
   if (!fireworkSession && hasActiveFireworkObjects()) beginFireworkSession('single')
 }
 
+let previousStageWidth = 0
+let previousStageHeight = 0
+let previousRenderPixelRatio = 0
+function updateBackdrop() {
+  const distance = 180
+  const viewHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
+  const viewWidth = viewHeight * camera.aspect
+  const direction = camera.getWorldDirection(new THREE.Vector3())
+  const center = camera.position.clone().addScaledVector(direction, distance)
+  viewingBackdrop.position.copy(center)
+  viewingBackdrop.quaternion.copy(camera.quaternion)
+  viewingBackdrop.scale.set(viewWidth, viewHeight, 1)
+  backgroundOverlay.position.copy(center).addScaledVector(direction, 0.12)
+  backgroundOverlay.quaternion.copy(camera.quaternion)
+  backgroundOverlay.scale.set(viewWidth, viewHeight, 1)
+}
 function resize() {
-  const w = stage.clientWidth
-  const h = stage.clientHeight
-  camera.aspect = w / h
-  camera.updateProjectionMatrix()
-  renderer.setSize(w, h)
+  const w = Math.max(1, stage.clientWidth)
+  const h = Math.max(1, stage.clientHeight)
+  if (w <= 1 || h <= 1) return
+  const dimensionsChanged = w !== previousStageWidth || h !== previousStageHeight
   const profile = getCurrentRenderProfile()
   const renderPixelRatio = adaptivePixelRatio === null ? profile.pixelRatio : Math.min(profile.pixelRatio, adaptivePixelRatio)
-  renderer.setPixelRatio(renderPixelRatio)
-  composer.setPixelRatio(renderPixelRatio)
-  composer.setSize(w, h)
-  configureVisualPipeline(w, h)
+  if (dimensionsChanged) {
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    renderer.setSize(w, h, false)
+    composer.setSize(w, h)
+    previousStageWidth = w
+    previousStageHeight = h
+  }
+  if (Math.abs(renderPixelRatio - previousRenderPixelRatio) >= 0.01) {
+    renderer.setPixelRatio(renderPixelRatio)
+    composer.setPixelRatio(renderPixelRatio)
+    previousRenderPixelRatio = renderPixelRatio
+  }
+  if (dimensionsChanged || previousRenderPixelRatio === renderPixelRatio) configureVisualPipeline(w, h)
+  updateBackdrop()
   stage.dataset.renderTier = profile.tier
   stage.dataset.renderPixelRatio = String(renderPixelRatio)
   stage.dataset.particleLimit = String(profile.particleLimit)
 }
-new ResizeObserver(resize).observe(stage)
+let resizeFramePending = false
+new ResizeObserver(() => {
+  if (resizeFramePending) return
+  resizeFramePending = true
+  requestAnimationFrame(() => { resizeFramePending = false; resize() })
+}).observe(stage)
+resize()
 
 const SIMULATION_STEP_SECONDS = 1 / 120
 const MAX_FRAME_DELTA_SECONDS = 0.25
@@ -1144,10 +1232,10 @@ function animate() {
     for (let i = smokeClouds.length - 1; i >= 0; i--) {
       const cloud = smokeClouds[i]
       let aliveCount = 0
-      cloud.centerAge += dt
+      cloud.centerAge = safeFinite(cloud.centerAge + dt, cloud.centerLife)
       const centerVisual = getSmokeSpriteVisual(cloud.centerAge, cloud.centerLife, cloud.centerBaseScale)
-      cloud.centerSprite.scale.setScalar(centerVisual.scale)
-      cloud.centerMaterial.opacity = centerVisual.opacity
+      cloud.centerSprite.scale.setScalar(safeFinite(centerVisual.scale, 0))
+      cloud.centerMaterial.opacity = THREE.MathUtils.clamp(safeFinite(centerVisual.opacity), 0, 0.12)
       if (cloud.centerAge >= cloud.centerLife) {
         scene.remove(cloud.centerSprite)
         cloud.centerMaterial.dispose()
@@ -1158,7 +1246,7 @@ function animate() {
       const opacityAttr = cloud.points.geometry.attributes.aSmokeOpacity as THREE.BufferAttribute
       for (let j = 0; j < cloud.puffs.length; j++) {
         const puff = cloud.puffs[j]
-        const alive = stepSmokePuff(puff, dt)
+        const puffValid = isFiniteVector3(puff.position) && isFiniteVector3(puff.velocity) && Number.isFinite(puff.age) && Number.isFinite(puff.life) && puff.life > 0\n        const alive = puffValid ? stepSmokePuff(puff, dt) : false\n        if (!puffValid) puff.age = Math.max(0, safeFinite(puff.life))
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale, smokeVisualScratch)
         if (alive) aliveCount++
         for (let layer = 0; layer < SMOKE_LAYER_COUNT; layer++) {
@@ -1168,8 +1256,8 @@ function animate() {
             puff.position.x + layerVisual.offsetX,
             puff.position.y + layerVisual.offsetY,
             puff.position.z + layerVisual.offsetZ)
-          sizeAttr.setX(index, visual.sizeScale * layerVisual.sizeScale * cloud.profile.sizeScale)
-          opacityAttr.setX(index, visual.opacity * layerVisual.opacityScale * cloud.profile.opacityScale)
+          sizeAttr.setX(index, safeFinite(visual.sizeScale * layerVisual.sizeScale * cloud.profile.sizeScale))
+          opacityAttr.setX(index, THREE.MathUtils.clamp(safeFinite(visual.opacity * layerVisual.opacityScale * cloud.profile.opacityScale), 0, 0.12))
         }
       }
       positionAttr.needsUpdate = true
@@ -1189,15 +1277,29 @@ function animate() {
     const ribbonTrailsEnabled = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier).ribbonTrails
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
-      p.life -= dt
-      p.age += dt
-      stepParticle(p.position, p.velocity, dt, p.custom ? 0.08 : getFireworkGravityScale(p.pattern), p.custom ? 1 : getFireworkAirResistanceScale(p.pattern))
+      const particleInputValid = isFiniteVector3(p.position) && isFiniteVector3(p.velocity) &&
+        Number.isFinite(p.life) && Number.isFinite(p.age) && Number.isFinite(p.maxLife) && p.maxLife > 0 &&
+        Number.isFinite(p.color.r) && Number.isFinite(p.color.g) && Number.isFinite(p.color.b)
+      if (!particleInputValid) {
+        p.life = 0
+        p.position.set(0, -10000, 0)
+        p.velocity.set(0, 0, 0)
+      } else {
+        p.life -= dt
+        p.age += dt
+        stepParticle(p.position, p.velocity, dt, p.custom ? 0.08 : getFireworkGravityScale(p.pattern), p.custom ? 1 : getFireworkAirResistanceScale(p.pattern))
+        if (!isFiniteVector3(p.position) || !isFiniteVector3(p.velocity) || !Number.isFinite(p.life) || !Number.isFinite(p.age)) {
+          p.life = 0
+          p.position.set(0, -10000, 0)
+          p.velocity.set(0, 0, 0)
+        }
+      }
       if (!p.custom) {
         const [lateralX, lateralZ] = getFireworkLateralAcceleration(p.pattern, p.age, p.index)
         p.velocity.x += lateralX * dt
         p.velocity.z += lateralZ * dt
       }
-      p.trailAccumulator += dt
+      p.trailAccumulator = safeFinite(p.trailAccumulator + dt)
       const trailInterval = getFireworkTrailSampleInterval(p.pattern)
       if (p.trailAccumulator >= trailInterval) {
         p.trailAccumulator %= trailInterval
@@ -1216,10 +1318,10 @@ function animate() {
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
       const linePositionAttr = lineCloud.geometry.attributes.position as THREE.BufferAttribute
       const lineColorAttr = lineCloud.geometry.attributes.color as THREE.BufferAttribute
-      let fade = Math.pow(THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1), 1.05)
+      let fade = Math.pow(THREE.MathUtils.clamp(safeFinite(p.life / p.maxLife), 0, 1), 1.05)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
-      fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)
+      fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)\n      fade *= getFireworkStableFlicker(simulationElapsed, p.index)
       const displayColor = p.displayColor.copy(p.color)
       if (p.pattern === 'color-change') {
         const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
@@ -1237,10 +1339,10 @@ function animate() {
         burst(p.position.clone(), 1, p.presetId)
       }
 
-      positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
-      sparkSizeAttr.setX(p.index, p.baseSizeScale * getFireworkStarLifeSizeScale(p.pattern, p.age, p.maxLife))
-      const starBrightness = getFireworkStarBrightness(p.pattern, p.age, p.maxLife)
-      colorAttr.setXYZ(p.index, displayColor.r * fade * starBrightness, displayColor.g * fade * starBrightness, displayColor.b * fade * starBrightness)
+      positionAttr.setXYZ(p.index, safeFinite(p.position.x), safeFinite(p.position.y, -10000), safeFinite(p.position.z))
+      sparkSizeAttr.setX(p.index, safeFinite(p.baseSizeScale * getFireworkStarLifeSizeScale(p.pattern, p.age, p.maxLife), 0))
+      const starBrightness = safeFinite(getFireworkStarBrightness(p.pattern, p.age, p.maxLife), 1)
+      colorAttr.setXYZ(p.index, clampFireworkHdrChannel(displayColor.r * fade * starBrightness), clampFireworkHdrChannel(displayColor.g * fade * starBrightness), clampFireworkHdrChannel(displayColor.b * fade * starBrightness))
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
@@ -1279,7 +1381,7 @@ function animate() {
           trailPositionAttr.setXYZ(vertex + 11, dx, dy, dz)
           for (let k = 0; k < 12; k++) {
             const tint = TRAIL_VERTEX_TINTS[k] * trailFade
-            trailColorAttr.setXYZ(vertex + k, p.color.r * tint, p.color.g * tint, p.color.b * tint)
+            trailColorAttr.setXYZ(vertex + k, clampFireworkHdrChannel(p.color.r * tint), clampFireworkHdrChannel(p.color.g * tint), clampFireworkHdrChannel(p.color.b * tint))
           }
         } else {
           for (let k = 0; k < 12; k++) {
@@ -1291,10 +1393,10 @@ function animate() {
         if (valid) {
           linePositionAttr.setXYZ(lineVertex, a!.x, a!.y, a!.z)
           linePositionAttr.setXYZ(lineVertex + 1, b!.x, b!.y, b!.z)
-          const hotTint = trailFade * 0.78
+          const hotTint = trailFade * 0.68
           const coolTint = trailFade * 0.12
-          lineColorAttr.setXYZ(lineVertex, p.color.r * hotTint, p.color.g * hotTint, p.color.b * hotTint)
-          lineColorAttr.setXYZ(lineVertex + 1, p.color.r * coolTint, p.color.g * coolTint, p.color.b * coolTint)
+          lineColorAttr.setXYZ(lineVertex, clampFireworkHdrChannel(p.color.r * hotTint), clampFireworkHdrChannel(p.color.g * hotTint), clampFireworkHdrChannel(p.color.b * hotTint))
+          lineColorAttr.setXYZ(lineVertex + 1, clampFireworkHdrChannel(p.color.r * coolTint), clampFireworkHdrChannel(p.color.g * coolTint), clampFireworkHdrChannel(p.color.b * coolTint))
         } else {
           linePositionAttr.setXYZ(lineVertex, 0, -10000, 0)
           linePositionAttr.setXYZ(lineVertex + 1, 0, -10000, 0)
@@ -1348,8 +1450,8 @@ function animate() {
       flash.age += frameDelta
       const visual = getBurstFlashVisual(flash.age, flash.life, flash.baseScale)
       flash.sprite.scale.setScalar(visual.scale)
-      flash.material.opacity = visual.opacity * (flash.intensityScale ?? 1)
-      if (flash.age >= flash.life) {
+      flash.material.opacity = THREE.MathUtils.clamp(visual.opacity * (flash.intensityScale ?? 1), 0, 0.72)\n      flash.material.color.setRGB(clampFireworkHdrChannel(flash.material.color.r, 1.5), clampFireworkHdrChannel(flash.material.color.g, 1.5), clampFireworkHdrChannel(flash.material.color.b, 1.5))
+      if (!Number.isFinite(flash.age) || !Number.isFinite(flash.life) || flash.age >= flash.life) {
         scene.remove(flash.sprite)
         flash.material.dispose()
         burstFlashes.splice(i, 1)
@@ -1370,7 +1472,7 @@ function animate() {
   }
   waterUniforms.uPulseAge.value = waterPulseAge
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
-  composer.render()
+  updateBackdrop()\n  const renderEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)\n  if (renderEffects.bloomEnabled) composer.render()\n  else renderer.render(scene, camera)
   if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
   if (fireworkSession && !sessionFinished && !sessionCapturePending && !hasActiveFireworkObjects()) finishFireworkSession()
   fpsFrames++
