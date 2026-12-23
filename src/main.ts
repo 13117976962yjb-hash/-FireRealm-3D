@@ -5,7 +5,7 @@ import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
-import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale } from './firework-visuals'
+import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
@@ -46,6 +46,7 @@ type Particle = {
   trailScale: number
   displayColor: THREE.Color
   custom: boolean
+  baseSizeScale: number
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!
@@ -742,6 +743,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   geometry.setAttribute('aSparkSize', new THREE.BufferAttribute(starSizes, 1))
   ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
+  ;(geometry.attributes.aSparkSize as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   const sparkCanvas = document.createElement('canvas')
   sparkCanvas.width = 64; sparkCanvas.height = 64
   const sparkContext = sparkCanvas.getContext('2d')!
@@ -835,7 +837,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
         : 0.78 + random() * 0.42
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
     const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
-    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst })
+    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] })
   }
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
@@ -1140,6 +1142,7 @@ function animate() {
       const trailCloud = p.group.children[1] as THREE.Mesh
       const positionAttr = cloud.geometry.attributes.position as THREE.BufferAttribute
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
+      const sparkSizeAttr = cloud.geometry.attributes.aSparkSize as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
       let fade = Math.pow(THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1), 1.05)
@@ -1160,6 +1163,7 @@ function animate() {
       }
 
       positionAttr.setXYZ(p.index, p.position.x, p.position.y, p.position.z)
+      sparkSizeAttr.setX(p.index, p.baseSizeScale * getFireworkStarLifeSizeScale(p.pattern, p.age, p.maxLife))
       const starBrightness = getFireworkStarBrightness(p.pattern, p.age, p.maxLife)
       colorAttr.setXYZ(p.index, displayColor.r * fade * starBrightness, displayColor.g * fade * starBrightness, displayColor.b * fade * starBrightness)
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
@@ -1231,6 +1235,7 @@ function animate() {
       const trailCloud = group.children[1] as THREE.Mesh
       ;(cloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
       ;(cloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
+      ;(cloud.geometry.attributes.aSparkSize as THREE.BufferAttribute).needsUpdate = true
       ;(trailCloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
       ;(trailCloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
     }
