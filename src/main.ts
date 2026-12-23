@@ -1503,6 +1503,8 @@ function setControlPanelCollapsed(collapsed: boolean) {
 }
 panelCollapseButton.addEventListener('click', () => setControlPanelCollapsed(true))
 panelReopenButton.addEventListener('click', () => setControlPanelCollapsed(false))
+// 手机端默认收起控制台，首次进入先保留完整绘画/观赏画布；用户可从顶栏重新展开。
+if (window.matchMedia('(max-width: 680px)').matches) setControlPanelCollapsed(true)
 
 document.querySelector('#gallery-close')!.addEventListener('click', () => {
   document.querySelector<HTMLElement>('#gallery-panel')!.hidden = true
