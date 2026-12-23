@@ -1,6 +1,9 @@
 import * as THREE from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { getBurstFlashVisual } from './burst-flash'
-import { getAdaptivePixelRatio, getDeviceRenderProfile } from './render-profile'
+import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
@@ -349,7 +352,11 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerP
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(max-width: 680px)').matches ? 1.25 : 1.8))
 renderer.setSize(stage.clientWidth, stage.clientHeight)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.35
+renderer.toneMappingExposure = 1.08
+const composer = new EffectComposer(renderer)
+composer.addPass(new RenderPass(scene, camera))
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.42, 0.82)
+composer.addPass(bloomPass)
 stage.prepend(renderer.domElement)
 
 scene.add(new THREE.AmbientLight(0x9aa9ff, 0.5))
@@ -588,6 +595,16 @@ function launchCustomDrawing() {
 
 let quality: Quality = '均衡'
 let adaptivePixelRatio: number | null = null
+
+function configureVisualPipeline(width = stage.clientWidth, height = stage.clientHeight) {
+  const profile = getCurrentRenderProfile()
+  const effects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, profile.tier)
+  bloomPass.enabled = effects.bloomEnabled
+  bloomPass.strength = effects.bloomStrength
+  bloomPass.radius = 0.42
+  bloomPass.threshold = 0.82
+  if (effects.bloomEnabled) bloomPass.setSize(Math.max(1, Math.round(width * effects.bloomScale)), Math.max(1, Math.round(height * effects.bloomScale)))
+}
 
 function getCurrentRenderProfile() {
   const nav = navigator as Navigator & { deviceMemory?: number }
@@ -995,6 +1012,9 @@ function resize() {
   const profile = getCurrentRenderProfile()
   const renderPixelRatio = adaptivePixelRatio === null ? profile.pixelRatio : Math.min(profile.pixelRatio, adaptivePixelRatio)
   renderer.setPixelRatio(renderPixelRatio)
+  composer.setPixelRatio(renderPixelRatio)
+  composer.setSize(w, h)
+  configureVisualPipeline(w, h)
   stage.dataset.renderTier = profile.tier
   stage.dataset.renderPixelRatio = String(renderPixelRatio)
   stage.dataset.particleLimit = String(profile.particleLimit)
@@ -1271,7 +1291,7 @@ function animate() {
   }
   waterUniforms.uPulseAge.value = waterPulseAge
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
-  renderer.render(scene, camera)
+  composer.render()
   if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
   if (fireworkSession && !sessionFinished && !sessionCapturePending && !hasActiveFireworkObjects()) finishFireworkSession()
   fpsFrames++
@@ -2063,6 +2083,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => bt
   btn.classList.add('active')
   quality = btn.dataset.quality as Quality
   adaptivePixelRatio = null
+  configureVisualPipeline()
   resize()
 }))
 document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e => {
