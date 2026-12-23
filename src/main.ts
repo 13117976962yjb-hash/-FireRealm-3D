@@ -780,7 +780,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
       positions[index * 3 + 1] = puff.position.y + layerVisual.offsetY
       positions[index * 3 + 2] = puff.position.z + layerVisual.offsetZ
       smokeSizes[index] = visual.sizeScale * layerVisual.sizeScale * profile.sizeScale
-      smokeOpacities[index] = visual.opacity * layerVisual.opacityScale * profile.opacityScale
+      smokeOpacities[index] = THREE.MathUtils.clamp(visual.opacity * layerVisual.opacityScale * profile.opacityScale, 0, 0.22)
       smokePhases[index] = puff.turbulencePhase + layer * 1.73
       const shade = THREE.MathUtils.clamp(0.48 + puff.opacityScale * 0.08 + puff.sizeScale * 0.035 - layer * 0.025, 0.42, 0.66)
       smokeColors[index * 3] = shade
@@ -798,7 +798,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
   const smokeTint = new THREE.Color(0x7b8796).lerp(burstColor, 0.12)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped: false })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped: false })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -1329,13 +1329,13 @@ function animate() {
             safeFinite(puff.position.y + layerVisual.offsetY, -10000),
             safeFinite(puff.position.z + layerVisual.offsetZ))
           sizeAttr.setX(index, safeFinite(visual.sizeScale * layerVisual.sizeScale * cloud.profile.sizeScale))
-          opacityAttr.setX(index, THREE.MathUtils.clamp(safeFinite(visual.opacity * layerVisual.opacityScale * cloud.profile.opacityScale), 0, 0.12))
+          opacityAttr.setX(index, THREE.MathUtils.clamp(safeFinite(visual.opacity * layerVisual.opacityScale * cloud.profile.opacityScale), 0, 0.22))
         }
       }
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.12 : 0
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.36 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
