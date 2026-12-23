@@ -142,11 +142,7 @@ try {
     /THREE\.WebGLProgram|Shader Error|GL_INVALID|WebGL.*error|Uncaught/i.test(message),
   )
   if (pageErrors.length || fatalConsole.length) {
-    throw new Error(`Browser runtime errors:
-page: ${pageErrors.join('
-')}
-console: ${fatalConsole.join('
-')}`)
+    throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\\n')}\nconsole: ${fatalConsole.join('\\n')}`)
   }
 
   console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
