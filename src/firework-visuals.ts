@@ -222,6 +222,18 @@ export function getFireworkStarSizeScale(random: number): number {
   return 0.72 + value * 0.62
 }
 
+/** Burning stars retain their silhouette early, then contract as their fuel is exhausted. */
+export function getFireworkStarLifeSizeScale(pattern: FireworkPattern, age: number, maxLife: number): number {
+  const safeAge = Number.isFinite(age) ? Math.max(0, age) : 0
+  const safeLife = Number.isFinite(maxLife) && maxLife > 0 ? maxLife : 1
+  const remaining = Math.min(1, Math.max(0, 1 - safeAge / safeLife))
+  const start = pattern === 'willow' || pattern === 'kamuro' || pattern === 'horsetail' || pattern === 'brocade' ? 0.16 : 0.24
+  const progress = Math.min(1, Math.max(0, (start - remaining) / start))
+  const eased = progress * progress * (3 - 2 * progress)
+  const contraction = pattern === 'bees' || pattern === 'darting-stars' || pattern === 'crackle' ? 0.24 : 0.32
+  return 1 - eased * contraction
+}
+
 /** Bright but tapered trails retain a hot core and fade naturally toward the tail. */
 export function getFireworkTrailIntensity(trailScale: number, segmentIndex: number, segmentCount: number): number {
   const scale = Number.isFinite(trailScale) ? Math.min(2.6, Math.max(0, trailScale)) : 1
