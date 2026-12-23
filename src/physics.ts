@@ -14,12 +14,13 @@ export function getAllowedParticleCount(requested: number, active: number, limit
  * Integrate one particle step using seconds, not frame counts.
  * The input vectors are mutated to avoid per-frame allocations.
  */
-export function stepParticle(position: Vector3, velocity: Vector3, deltaSeconds: number, gravityScale = 1): void {
+export function stepParticle(position: Vector3, velocity: Vector3, deltaSeconds: number, gravityScale = 1, airResistanceScale = 1): void {
   if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return
   const dt = Math.min(deltaSeconds, MAX_STEP_SECONDS)
   const safeGravityScale = Number.isFinite(gravityScale) ? Math.max(0, Math.min(3, gravityScale)) : 1
+  const safeAirResistance = Number.isFinite(airResistanceScale) ? Math.max(0, Math.min(3, airResistanceScale)) : 1
   velocity.y -= GRAVITY * safeGravityScale * dt
-  velocity.multiplyScalar(Math.pow(FRAME_DRAG, dt * 60))
+  velocity.multiplyScalar(Math.pow(FRAME_DRAG, dt * 60 * safeAirResistance))
   position.addScaledVector(velocity, dt)
 }
 
