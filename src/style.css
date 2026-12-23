@@ -385,7 +385,7 @@ body{min-width:320px}
   #toolbar-actions button{height:34px;min-width:33px;padding:0 5px}
   #toolbar-quality .quality{gap:2px}
   #toolbar-quality .quality button{min-width:26px;height:34px;padding:0 4px;font-size:8px}
-  #control-panel{top:auto;right:7px;bottom:62px;left:7px;width:auto;max-height:calc(100dvh - 160px);padding:12px;border-radius:12px}
+  #control-panel{top:auto;right:7px;bottom:62px;left:7px;width:auto;max-height:17dvh;padding:12px;border-radius:12px}
   #control-panel .panel-heading h1{font-size:17px}
   .real-background-controls{grid-template-columns:auto minmax(0,1fr);gap:6px;padding:8px}
   .real-background-controls button{grid-column:1/-1;width:100%}
