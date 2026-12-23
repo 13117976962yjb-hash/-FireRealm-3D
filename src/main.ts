@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { getBurstFlashVisual } from './burst-flash'
+import { getDeviceRenderProfile } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
@@ -344,7 +345,7 @@ function exitViewingMode() {
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
 camera.position.set(0, 8, 34)
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8))
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(max-width: 680px)').matches ? 1.25 : 1.8))
 renderer.setSize(stage.clientWidth, stage.clientHeight)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.35
@@ -502,7 +503,6 @@ const MAX_PENDING_LAUNCHES = 20
 const MAX_FOUNTAIN_EMITTERS = 2
 // 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
 const groupParticleCounts = new Map<THREE.Group, number>()
-const PARTICLE_LIMIT: Record<Quality, number> = { 省电: 700, 均衡: 1500, 极致: 2600 }
 const TRAIL_POINT_COUNT = 10
 const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
 // Reuse scratch vectors in the 120 Hz trail update; per-segment allocations caused avoidable GC pressure.
@@ -586,6 +586,21 @@ function launchCustomDrawing() {
 }
 
 let quality: Quality = '均衡'
+
+function getCurrentRenderProfile() {
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  return getDeviceRenderProfile({
+    quality,
+    isMobile: window.matchMedia('(max-width: 680px)').matches,
+    hardwareConcurrency: navigator.hardwareConcurrency || 4,
+    deviceMemory: nav.deviceMemory || 4,
+    devicePixelRatio: window.devicePixelRatio || 1,
+  })
+}
+
+function getParticleLimit() {
+  return getCurrentRenderProfile().particleLimit
+}
 let power = 1
 let paused = false
 let auto = false
@@ -681,7 +696,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const preset = getFireworkPreset(presetId)
   const baseCount = quality === '省电' ? 72 : quality === '均衡' ? 145 : 250
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
-  const count = getAllowedParticleCount(requestedCount, particles.length, PARTICLE_LIMIT[quality])
+  const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
   if (count === 0) return false
   // Multi-break is a shell-level delayed second burst, not dozens of unrelated
   // per-star splits. Reserve a bounded secondary burst at the same break center.
@@ -967,7 +982,11 @@ function resize() {
   camera.aspect = w / h
   camera.updateProjectionMatrix()
   renderer.setSize(w, h)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === '极致' ? 2 : quality === '均衡' ? 1.6 : 1))
+  const profile = getCurrentRenderProfile()
+  renderer.setPixelRatio(profile.pixelRatio)
+  stage.dataset.renderTier = profile.tier
+  stage.dataset.renderPixelRatio = String(profile.pixelRatio)
+  stage.dataset.particleLimit = String(profile.particleLimit)
 }
 new ResizeObserver(resize).observe(stage)
 
@@ -985,7 +1004,7 @@ function animate() {
       const dt = SIMULATION_STEP_SECONDS
       simulationAccumulator -= SIMULATION_STEP_SECONDS
       simulationElapsed += dt
-      const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + pendingBursts.length * 90 + fountainEmitters.length * 120 + showQueue.length * 90) / PARTICLE_LIMIT[quality])
+      const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + pendingBursts.length * 90 + fountainEmitters.length * 120 + showQueue.length * 90) / getParticleLimit())
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && !showRunning && occupancy < 0.92 && simulationElapsed - lastLaunch > launchInterval) {
       launchSelected()
