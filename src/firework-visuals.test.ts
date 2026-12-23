@@ -241,3 +241,34 @@ describe('烟花品种空气阻力分化', () => {
     expect(getFireworkAirResistanceScale('peony')).toBe(1)
   })
 })
+
+
+describe('粒子燃烧色温与末段闪烁', () => {
+  it('从白热核心过渡到主色，再进入暗红余烬', async () => {
+    const { getFireworkThermalMix } = await import('./firework-visuals')
+    const early = getFireworkThermalMix(0, 3)
+    const middle = getFireworkThermalMix(1.2, 3)
+    const ember = getFireworkThermalMix(2.85, 3)
+    expect(early.whiteCore).toBeGreaterThan(0.6)
+    expect(middle.whiteCore).toBeLessThan(early.whiteCore)
+    expect(middle.ember).toBe(0)
+    expect(ember.ember).toBeGreaterThan(0.7)
+    expect(getFireworkThermalMix(Number.NaN, 0)).toEqual({ whiteCore: 0.72, ember: 0 })
+  })
+  it('主燃烧阶段稳定，燃料末段出现可复现的随机感闪烁', async () => {
+    const { getFireworkEndFlicker } = await import('./firework-visuals')
+    expect(getFireworkEndFlicker('peony', 1, 3, 7)).toBe(1)
+    const a = getFireworkEndFlicker('peony', 2.8, 3, 7)
+    expect(a).toBe(getFireworkEndFlicker('peony', 2.8, 3, 7))
+    expect(a).toBeGreaterThanOrEqual(0.24)
+    expect(a).toBeLessThan(1)
+  })
+  it('不同品种的初速度离散范围不同且输入异常安全', async () => {
+    const { getFireworkVelocityVariation } = await import('./firework-visuals')
+    const values = Array.from({ length: 20 }, (_, i) => getFireworkVelocityVariation('bees', i / 19, (i * 7 % 20) / 19))
+    expect(Math.min(...values)).toBeGreaterThanOrEqual(0.72)
+    expect(Math.max(...values)).toBeLessThanOrEqual(1.28)
+    expect(new Set(values).size).toBeGreaterThan(10)
+    expect(getFireworkVelocityVariation('peony', Number.NaN, Infinity)).toBe(1)
+  })
+})
