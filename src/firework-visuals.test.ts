@@ -19,6 +19,15 @@ describe('spark size shader injection', () => {
 import { getFireworkBurnFlicker, getFireworkLateralAcceleration, getFireworkStarBrightness } from './firework-visuals'
 
 describe('pattern-specific firework motion and burn', () => {
+  it('keeps star size stable early and contracts it near fuel exhaustion', async () => {
+    const { getFireworkStarLifeSizeScale } = await import('./firework-visuals')
+    expect(getFireworkStarLifeSizeScale('peony', 0, 3)).toBe(1)
+    expect(getFireworkStarLifeSizeScale('peony', 1.5, 3)).toBe(1)
+    expect(getFireworkStarLifeSizeScale('peony', 2.9, 3)).toBeLessThan(0.72)
+    expect(getFireworkStarLifeSizeScale('willow', 2.9, 3)).toBeGreaterThan(getFireworkStarLifeSizeScale('peony', 2.9, 3))
+    expect(getFireworkStarLifeSizeScale('peony', Number.NaN, 0)).toBe(1)
+  })
+
   it('keeps the burning core bright and bounds its intensity over the full lifetime', () => {
     const fresh = getFireworkStarBrightness('peony', 0, 3)
     const late = getFireworkStarBrightness('peony', 2.8, 3)
