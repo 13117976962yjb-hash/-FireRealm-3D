@@ -2050,6 +2050,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => bt
   document.querySelector('[data-quality].active')?.classList.remove('active')
   btn.classList.add('active')
   quality = btn.dataset.quality as Quality
+  adaptivePixelRatio = null
   resize()
 }))
 document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e => {
