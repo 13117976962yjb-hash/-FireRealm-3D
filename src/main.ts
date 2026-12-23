@@ -255,22 +255,20 @@ function moveToolbarControl(selector: string, target: HTMLElement) {
   if (element) target.append(element)
   return element
 }
-const launchButton = moveToolbarControl('#launch', launchToolbarGroup)
-const autoButton = moveToolbarControl('#auto', launchToolbarGroup)
+moveToolbarControl('#launch', launchToolbarGroup)
+moveToolbarControl('#auto', launchToolbarGroup)
 const presetBlock = document.querySelector<HTMLElement>('#firework-preset')?.closest('.control-block') as HTMLElement | null
-const presetDescription = document.querySelector<HTMLElement>('#firework-description')
-const presetSelectForToolbar = moveToolbarControl('#firework-preset', presetToolbarGroup)
+moveToolbarControl('#firework-preset', presetToolbarGroup)
 if (presetBlock) presetBlock.remove()
 const colorsBlock = document.querySelector<HTMLElement>('.colors')?.closest('.control-block') as HTMLElement | null
-const colorsForToolbar = moveToolbarControl('.colors', colorToolbarGroup)
+moveToolbarControl('.colors', colorToolbarGroup)
 if (colorsBlock) colorsBlock.remove()
 const qualityBlock = document.querySelector<HTMLElement>('.quality')?.closest('.control-block') as HTMLElement | null
-const qualityForToolbar = moveToolbarControl('.quality', qualityToolbarGroup)
+moveToolbarControl('.quality', qualityToolbarGroup)
 if (qualityBlock) qualityBlock.remove()
-const pauseButton = moveToolbarControl('#pause', actionsToolbarGroup)
-const clearButton = moveToolbarControl('#clear', actionsToolbarGroup)
-const launchRow = document.querySelector<HTMLElement>('#launch')?.parentElement
-launchRow?.remove()
+moveToolbarControl('#pause', actionsToolbarGroup)
+moveToolbarControl('#clear', actionsToolbarGroup)
+document.querySelector<HTMLElement>('.button-row')?.remove()
 document.querySelector<HTMLElement>('.button-row.lower')?.remove()
 const panelReopenButtonForToolbar = document.querySelector<HTMLButtonElement>('#panel-reopen')!
 const oldPanelReopenParent = panelReopenButtonForToolbar.parentElement
@@ -303,7 +301,14 @@ backgroundControls.innerHTML = `
   <input id="real-background-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
   <small id="real-background-credit">背景摄影：加载中</small>
 `
-controlPanelElement.prepend(backgroundControls)\nconst backgroundDimmer = document.createElement('div')\nbackgroundDimmer.className = 'background-dimmer'\nbackgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="70" value="45" />'\ncontrolPanelElement.insertBefore(backgroundDimmer, backgroundControls.nextSibling)\nconst backgroundDimmerRange = backgroundDimmer.querySelector<HTMLInputElement>('#background-dimmer-range')!\nconst backgroundDimmerValue = backgroundDimmer.querySelector<HTMLOutputElement>('#background-dimmer-value')!\nbackgroundDimmerRange.addEventListener('input', () => { backgroundOverlayMaterial.opacity = Number(backgroundDimmerRange.value) / 100; backgroundDimmerValue.value = backgroundDimmerRange.value + '%' })
+controlPanelElement.prepend(backgroundControls)
+const backgroundDimmer = document.createElement('div')
+backgroundDimmer.className = 'background-dimmer'
+backgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="70" value="45" />'
+controlPanelElement.insertBefore(backgroundDimmer, backgroundControls.nextSibling)
+const backgroundDimmerRange = backgroundDimmer.querySelector<HTMLInputElement>('#background-dimmer-range')!
+const backgroundDimmerValue = backgroundDimmer.querySelector<HTMLOutputElement>('#background-dimmer-value')!
+backgroundDimmerRange.addEventListener('input', () => { backgroundOverlayMaterial.opacity = Number(backgroundDimmerRange.value) / 100; backgroundDimmerValue.value = backgroundDimmerRange.value + '%' })
 const backgroundSelect = backgroundControls.querySelector<HTMLSelectElement>('#real-background-select')!
 const backgroundUpload = backgroundControls.querySelector<HTMLButtonElement>('#real-background-upload')!
 const backgroundFile = backgroundControls.querySelector<HTMLInputElement>('#real-background-file')!
@@ -1099,12 +1104,14 @@ function launchAt(clientX: number, clientY: number) {
 let previousStageWidth = 0
 let previousStageHeight = 0
 let previousRenderPixelRatio = 0
+const backdropDirectionScratch = new THREE.Vector3()
+const backdropCenterScratch = new THREE.Vector3()
 function updateBackdrop() {
   const distance = 180
   const viewHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
   const viewWidth = viewHeight * camera.aspect
-  const direction = camera.getWorldDirection(new THREE.Vector3())
-  const center = camera.position.clone().addScaledVector(direction, distance)
+  const direction = camera.getWorldDirection(backdropDirectionScratch)
+  const center = backdropCenterScratch.copy(camera.position).addScaledVector(direction, distance)
   viewingBackdrop.position.copy(center)
   viewingBackdrop.quaternion.copy(camera.quaternion)
   viewingBackdrop.scale.set(viewWidth, viewHeight, 1)
