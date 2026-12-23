@@ -117,3 +117,29 @@ describe('火箭升空与顶点判定', () => {
     expect(velocity.y).toBe(20)
   })
 })
+
+
+describe('品种空气阻力参数', () => {
+  it('较高阻力会比基准阻力更快降低水平速度', () => {
+    const baselinePosition = new Vector3()
+    const baselineVelocity = new Vector3(10, 0, 0)
+    const highDragPosition = new Vector3()
+    const highDragVelocity = new Vector3(10, 0, 0)
+    for (let i = 0; i < 120; i++) {
+      stepParticle(baselinePosition, baselineVelocity, 1 / 120, 0, 1)
+      stepParticle(highDragPosition, highDragVelocity, 1 / 120, 0, 1.4)
+    }
+    expect(highDragVelocity.x).toBeLessThan(baselineVelocity.x)
+    expect(highDragPosition.x).toBeLessThan(baselinePosition.x)
+  })
+
+  it('异常阻力系数回退到安全默认值', () => {
+    const a = new Vector3()
+    const va = new Vector3(10, 0, 0)
+    const b = new Vector3()
+    const vb = new Vector3(10, 0, 0)
+    stepParticle(a, va, 1 / 60, 0, Number.NaN)
+    stepParticle(b, vb, 1 / 60, 0, 1)
+    expect(va.distanceTo(vb)).toBeLessThan(1e-10)
+  })
+})
