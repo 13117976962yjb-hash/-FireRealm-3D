@@ -239,15 +239,45 @@ export function injectSmokeAttributes(vertexShader: string, fragmentShader: stri
       .replace('#include <common>', '#include <common>\nattribute float aSmokeSize;\nattribute float aSmokeOpacity;\nattribute float aSmokePhase;\nvarying float vSmokeOpacity;\nvarying float vSmokePhase;')
       .replace('gl_PointSize = size;', 'gl_PointSize = size * aSmokeSize;\n vSmokeOpacity = aSmokeOpacity;\n vSmokePhase = aSmokePhase;'),
     fragmentShader: fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSmokeOpacity;\nvarying float vSmokePhase;\nuniform float uSmokeTime;')
+      .replace('#include <common>', `#include <common>
+varying float vSmokeOpacity;
+varying float vSmokePhase;
+uniform float uSmokeTime;
+float smokeHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float smokeNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = smokeHash(i);
+  float b = smokeHash(i + vec2(1.0, 0.0));
+  float c = smokeHash(i + vec2(0.0, 1.0));
+  float d = smokeHash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float smokeFbm(vec2 p) {
+  float value = 0.0;
+  float amplitude = 0.5;
+  for (int octave = 0; octave < 3; octave++) {
+    value += smokeNoise(p) * amplitude;
+    p = p * 2.03 + vec2(17.1, 9.2);
+    amplitude *= 0.5;
+  }
+  return value / 0.875;
+}`)
       .replace('#include <map_particle_fragment>', `#ifdef USE_MAP
   vec2 smokeUv = gl_PointCoord;
-  float smokePhase = vSmokePhase + uSmokeTime * 0.35;
-  float smokeWarp = sin(smokeUv.y * 10.0 + smokePhase) * 0.044
-    + sin(smokeUv.x * 7.0 - smokePhase * 1.21) * 0.032
-    + sin((smokeUv.x + smokeUv.y) * 15.0 + smokePhase * 0.67) * 0.012;
-  smokeUv += vec2(smokeWarp, cos(smokeUv.y * 8.0 + smokePhase * 0.83) * 0.052
-    + sin(smokeUv.x * 12.0 - smokePhase) * 0.018);
+  float smokePhase = vSmokePhase + uSmokeTime * 0.22;
+  vec2 flowUv = smokeUv * 3.2 + vec2(smokePhase * 0.17, -smokePhase * 0.11);
+  float broadFlow = smokeFbm(flowUv);
+  float fineFlow = smokeFbm(flowUv * 2.7 + vec2(5.3, 11.7));
+  vec2 domainWarp = vec2(
+    smokeFbm(flowUv + vec2(8.1, 2.4)),
+    smokeFbm(flowUv + vec2(-3.7, 6.8))
+  ) - 0.5;
+  vec2 fineWarp = vec2(fineFlow - 0.5, broadFlow - 0.5);
+  smokeUv += domainWarp * 0.105 + fineWarp * 0.032;
   diffuseColor *= texture2D(map, clamp(smokeUv, 0.001, 0.999));
 #endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmokeOpacity;'),
