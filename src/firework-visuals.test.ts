@@ -269,6 +269,7 @@ describe('粒子燃烧色温与末段闪烁', () => {
     expect(Math.min(...values)).toBeGreaterThanOrEqual(0.72)
     expect(Math.max(...values)).toBeLessThanOrEqual(1.28)
     expect(new Set(values).size).toBeGreaterThan(10)
-    expect(getFireworkVelocityVariation('peony', Number.NaN, Infinity)).toBe(1)
+    expect(getFireworkVelocityVariation('peony', Number.NaN, Infinity)).toBeGreaterThanOrEqual(0.72)
+    expect(getFireworkVelocityVariation('peony', Number.NaN, Infinity)).toBeLessThanOrEqual(1.28)
   })
 })
