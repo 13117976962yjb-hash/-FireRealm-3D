@@ -399,3 +399,6 @@ body{min-width:320px}
   #toolbar-launch #launch{min-width:54px;padding:0 6px}
 }
 [hidden]{display:none!important}
+
+.firework-viewing .stage-hint{bottom:76px}
+@media(max-width:680px){.firework-viewing .stage-hint{bottom:65px}}
