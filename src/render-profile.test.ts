@@ -64,3 +64,17 @@ describe('档位相关视觉后处理策略', () => {
     expect(getVisualEffectsProfile('均衡', false, 'desktop').ribbonTrails).toBe(true)
   })
 })
+
+
+describe('单发烟花目标密度', () => {
+  it('将单发密度按档位设置，同时不替代设备总预算', async () => {
+    const { getBurstTargetParticleCount } = await import('./render-profile')
+    expect(getBurstTargetParticleCount('省电', false, 'desktop')).toBeGreaterThanOrEqual(250)
+    expect(getBurstTargetParticleCount('省电', false, 'desktop')).toBeLessThanOrEqual(400)
+    expect(getBurstTargetParticleCount('均衡', false, 'desktop')).toBeGreaterThanOrEqual(700)
+    expect(getBurstTargetParticleCount('均衡', false, 'desktop')).toBeLessThanOrEqual(1200)
+    expect(getBurstTargetParticleCount('极致', false, 'desktop')).toBeGreaterThanOrEqual(1500)
+    expect(getBurstTargetParticleCount('极致', false, 'desktop')).toBeLessThanOrEqual(2800)
+    expect(getBurstTargetParticleCount('极致', true, 'mobile-low')).toBeLessThanOrEqual(1200)
+  })
+})
