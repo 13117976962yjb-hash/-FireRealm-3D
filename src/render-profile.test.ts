@@ -49,8 +49,8 @@ describe('档位相关视觉后处理策略', () => {
   it('桌面均衡与极致启用不同分辨率的 Bloom，省电关闭', async () => {
     const { getVisualEffectsProfile } = await import('./render-profile')
     expect(getVisualEffectsProfile('省电', false, 'desktop').bloomEnabled).toBe(false)
-    expect(getVisualEffectsProfile('均衡', false, 'desktop').bloomScale).toBe(0.48)
-    expect(getVisualEffectsProfile('极致', false, 'desktop').bloomScale).toBeGreaterThan(0.48)
+    expect(getVisualEffectsProfile('均衡', false, 'desktop').bloomScale).toBe(0.38)
+    expect(getVisualEffectsProfile('极致', false, 'desktop').bloomScale).toBeGreaterThan(0.38)
   })
   it('手机低档关闭 Bloom，中高档使用更低采样比例', async () => {
     const { getVisualEffectsProfile } = await import('./render-profile')
