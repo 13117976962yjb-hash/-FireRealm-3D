@@ -6,7 +6,7 @@ import { getBurstFlashVisual } from './burst-flash'
 import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
-import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
+import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, getSmokeSpriteVisual, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
 import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
@@ -26,7 +26,7 @@ type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
 type PendingBurst = { delay: number; origin: THREE.Vector3; presetId: string; count: number }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
-type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; shader?: { uniforms: { uSmokeTime: { value: number } } } }
+type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; centerSprite: THREE.Sprite; centerMaterial: THREE.SpriteMaterial; centerAge: number; centerLife: number; centerBaseScale: number; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
 type BurstFlash = { sprite: THREE.Sprite; material: THREE.SpriteMaterial; age: number; life: number; baseScale: number; intensityScale?: number }
 type Particle = {
@@ -706,12 +706,20 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   const points = new THREE.Points(geometry, material)
   points.frustumCulled = false
   scene.add(points)
-  smokeClouds.push({ points, puffs, profile, shader: smokeShader })
+  const centerMaterial = new THREE.SpriteMaterial({ map: smokeTexture, color: burstColor, transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.NormalBlending, toneMapped: false })
+  const centerSprite = new THREE.Sprite(centerMaterial)
+  centerSprite.position.copy(origin)
+  centerSprite.scale.setScalar(2.2)
+  centerSprite.renderOrder = 0
+  scene.add(centerSprite)
+  smokeClouds.push({ points, puffs, profile, centerSprite, centerMaterial, centerAge: 0, centerLife: 0.62, centerBaseScale: 2.2, shader: smokeShader })
   while (smokeClouds.length > MAX_SMOKE_CLOUDS) {
     const oldest = smokeClouds.shift()!
     scene.remove(oldest.points)
     oldest.points.geometry.dispose()
     ;(oldest.points.material as THREE.Material).dispose()
+    scene.remove(oldest.centerSprite)
+    oldest.centerMaterial.dispose()
   }
 }
 
@@ -750,7 +758,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   // 每个粒子保留 10 个轨迹点，长尾烟花降低采样频率以保留更长的运动轨迹。
   const trailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 12 * 3)
   const trailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 12 * 3)
+  const lineTrailPositions = new Float32Array(count * TRAIL_SEGMENT_COUNT * 2 * 3)
+  const lineTrailColors = new Float32Array(count * TRAIL_SEGMENT_COUNT * 2 * 3)
   for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 12; i++) trailPositions[i * 3 + 1] = -10000
+  for (let i = 0; i < count * TRAIL_SEGMENT_COUNT * 2; i++) lineTrailPositions[i * 3 + 1] = -10000
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
@@ -817,9 +828,20 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 5 + random() * 
   const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
   const trailCloud = new THREE.Mesh(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
+  const ribbonTrailsEnabled = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier).ribbonTrails
+  trailCloud.visible = ribbonTrailsEnabled
   group.add(trailCloud)
-  // 保持 children[0]/children[1] 分别为核心星点和尾迹，供固定步长更新逻辑使用。
+  const lineGeometry = new THREE.BufferGeometry()
+  lineGeometry.setAttribute('position', new THREE.BufferAttribute(lineTrailPositions, 3))
+  lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineTrailColors, 3))
+  ;(lineGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
+  ;(lineGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
+  const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  const lineCloud = new THREE.LineSegments(lineGeometry, lineMaterial)
+  lineCloud.frustumCulled = false
+  lineCloud.visible = !ribbonTrailsEnabled
   group.add(halo)
+  group.add(lineCloud)
 
   const particleColors: THREE.Color[] = []
   const directions: THREE.Vector3[] = []
@@ -1120,6 +1142,14 @@ function animate() {
     for (let i = smokeClouds.length - 1; i >= 0; i--) {
       const cloud = smokeClouds[i]
       let aliveCount = 0
+      cloud.centerAge += dt
+      const centerVisual = getSmokeSpriteVisual(cloud.centerAge, cloud.centerLife, cloud.centerBaseScale)
+      cloud.centerSprite.scale.setScalar(centerVisual.scale)
+      cloud.centerMaterial.opacity = centerVisual.opacity
+      if (cloud.centerAge >= cloud.centerLife) {
+        scene.remove(cloud.centerSprite)
+        cloud.centerMaterial.dispose()
+      }
       if (cloud.shader) cloud.shader.uniforms.uSmokeTime.value = simulationElapsed
       const positionAttr = cloud.points.geometry.attributes.position as THREE.BufferAttribute
       const sizeAttr = cloud.points.geometry.attributes.aSmokeSize as THREE.BufferAttribute
@@ -1148,10 +1178,13 @@ function animate() {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
         ;(cloud.points.material as THREE.Material).dispose()
+        if (cloud.centerAge < cloud.centerLife) scene.remove(cloud.centerSprite)
+        cloud.centerMaterial.dispose()
         smokeClouds.splice(i, 1)
       }
     }
     const dirtyGroups = new Set<THREE.Group>()
+    const ribbonTrailsEnabled = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier).ribbonTrails
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
       p.life -= dt
@@ -1173,11 +1206,14 @@ function animate() {
 
       const cloud = p.group.children[0] as THREE.Points
       const trailCloud = p.group.children[1] as THREE.Mesh
+      const lineCloud = p.group.children[3] as THREE.LineSegments
       const positionAttr = cloud.geometry.attributes.position as THREE.BufferAttribute
       const colorAttr = cloud.geometry.attributes.color as THREE.BufferAttribute
       const sparkSizeAttr = cloud.geometry.attributes.aSparkSize as THREE.BufferAttribute
       const trailPositionAttr = trailCloud.geometry.attributes.position as THREE.BufferAttribute
       const trailColorAttr = trailCloud.geometry.attributes.color as THREE.BufferAttribute
+      const linePositionAttr = lineCloud.geometry.attributes.position as THREE.BufferAttribute
+      const lineColorAttr = lineCloud.geometry.attributes.color as THREE.BufferAttribute
       let fade = Math.pow(THREE.MathUtils.clamp(p.life / p.maxLife, 0, 1), 1.05)
       if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
       if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
@@ -1209,7 +1245,7 @@ function animate() {
         const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
         const valid = Boolean(a && b) && a!.distanceToSquared(b!) > 1e-10
         const trailFade = valid ? fade * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
-        if (valid) {
+        if (valid && ribbonTrailsEnabled) {
           // No per-segment Vector3/array allocations: this loop runs for every particle at 120 Hz.
           trailTangentScratch.subVectors(a!, b!)
           trailViewScratch.copy(camera.position).sub(a!).sub(b!).multiplyScalar(0.5)
@@ -1249,6 +1285,20 @@ function animate() {
             trailColorAttr.setXYZ(vertex + k, 0, 0, 0)
           }
         }
+        const lineVertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 2
+        if (valid) {
+          linePositionAttr.setXYZ(lineVertex, a!.x, a!.y, a!.z)
+          linePositionAttr.setXYZ(lineVertex + 1, b!.x, b!.y, b!.z)
+          const hotTint = trailFade * 0.78
+          const coolTint = trailFade * 0.12
+          lineColorAttr.setXYZ(lineVertex, p.color.r * hotTint, p.color.g * hotTint, p.color.b * hotTint)
+          lineColorAttr.setXYZ(lineVertex + 1, p.color.r * coolTint, p.color.g * coolTint, p.color.b * coolTint)
+        } else {
+          linePositionAttr.setXYZ(lineVertex, 0, -10000, 0)
+          linePositionAttr.setXYZ(lineVertex + 1, 0, -10000, 0)
+          lineColorAttr.setXYZ(lineVertex, 0, 0, 0)
+          lineColorAttr.setXYZ(lineVertex + 1, 0, 0, 0)
+        }
       }
       if (p.life <= 0) {
         const group = p.group
@@ -1258,6 +1308,11 @@ function animate() {
           const trailIndex = p.index * TRAIL_SEGMENT_COUNT * 12 + j
           trailPositionAttr.setXYZ(trailIndex, 0, -10000, 0)
           trailColorAttr.setXYZ(trailIndex, 0, 0, 0)
+        }
+        for (let j = 0; j < TRAIL_SEGMENT_COUNT * 2; j++) {
+          const lineIndex = p.index * TRAIL_SEGMENT_COUNT * 2 + j
+          linePositionAttr.setXYZ(lineIndex, 0, -10000, 0)
+          lineColorAttr.setXYZ(lineIndex, 0, 0, 0)
         }
         particles.splice(i, 1)
         const remaining = (groupParticleCounts.get(group) ?? 1) - 1
@@ -1270,11 +1325,16 @@ function animate() {
       if (!groupParticleCounts.has(group)) continue
       const cloud = group.children[0] as THREE.Points
       const trailCloud = group.children[1] as THREE.Mesh
+      const lineCloud = group.children[3] as THREE.LineSegments
+      trailCloud.visible = ribbonTrailsEnabled
+      lineCloud.visible = !ribbonTrailsEnabled
       ;(cloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
       ;(cloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
       ;(cloud.geometry.attributes.aSparkSize as THREE.BufferAttribute).needsUpdate = true
       ;(trailCloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
       ;(trailCloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
+      ;(lineCloud.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true
+      ;(lineCloud.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true
     }
     }
   }
@@ -2040,6 +2100,8 @@ document.querySelector('#clear')!.addEventListener('click', () => {
     scene.remove(cloud.points)
     cloud.points.geometry.dispose()
     ;(cloud.points.material as THREE.Material).dispose()
+    scene.remove(cloud.centerSprite)
+    cloud.centerMaterial.dispose()
   }
   smokeClouds.length = 0
   pendingLaunches.length = 0
