@@ -268,7 +268,7 @@ if (presetBlock) {
     const descriptionLabel = document.createElement('label')
     descriptionLabel.textContent = '当前花型说明'
     descriptionBlock.append(descriptionLabel, presetDescriptionForPanel)
-    controlPanelElement.append(descriptionBlock)
+    controlPanelElement.insertBefore(descriptionBlock, controlPanelElement.querySelector('.panel-foot'))
   }
 }
 const colorsBlock = document.querySelector<HTMLElement>('.colors')?.closest('.control-block') as HTMLElement | null
