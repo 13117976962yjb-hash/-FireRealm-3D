@@ -368,3 +368,14 @@ export function shouldTriggerParticleSplit(
   const remaining = Number.isFinite(remainingLifeRatio) ? Math.min(1, Math.max(0, remainingLifeRatio)) : 1
   return pattern === 'crossette' && depth === 0 && !hasSplit && remaining <= 0.52
 }
+
+
+/** Offset the delayed multi-break shell into a visibly lower second layer. */
+export function getMultiBreakSecondaryOffset(u: number, v: number, w: number): [number, number, number] {
+  const sample = (value: number) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5
+  return [
+    (sample(u) - 0.5) * 0.9,
+    -1.35 + (sample(v) - 0.5) * 0.4,
+    (sample(w) - 0.5) * 0.9,
+  ]
+}
