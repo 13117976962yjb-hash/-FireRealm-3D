@@ -15,6 +15,11 @@ export function getAllowedParticleCount(requested: number, active: number, limit
  */
 export function stepParticle(position: Vector3, velocity: Vector3, deltaSeconds: number, gravityScale = 1, airResistanceScale = 1): void {
   if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return
+  if (![position.x, position.y, position.z, velocity.x, velocity.y, velocity.z].every(Number.isFinite)) {
+    position.set(0, -10000, 0)
+    velocity.set(0, 0, 0)
+    return
+  }
   const dt = Math.min(deltaSeconds, MAX_STEP_SECONDS)
   const safeGravityScale = Number.isFinite(gravityScale) ? Math.max(0, Math.min(3, gravityScale)) : 1
   const safeAirResistance = Number.isFinite(airResistanceScale) ? Math.max(0, Math.min(3, airResistanceScale)) : 1
@@ -25,6 +30,10 @@ export function stepParticle(position: Vector3, velocity: Vector3, deltaSeconds:
   const dragRate = 0.907 * safeAirResistance * (0.7 + Math.min(speed, 32) * 0.018)
   velocity.multiplyScalar(Math.exp(-dragRate * dt))
   position.addScaledVector(velocity, dt)
+  if (![position.x, position.y, position.z, velocity.x, velocity.y, velocity.z].every(Number.isFinite)) {
+    position.set(0, -10000, 0)
+    velocity.set(0, 0, 0)
+  }
 }
 
 /** Calculate the vertical launch speed needed to reach the requested burst altitude. */
@@ -38,8 +47,18 @@ export function getRocketLaunchSpeed(startY: number, targetY: number, gravity = 
 /** Advance a launch rocket under gravity and report when it reaches its apex. */
 export function stepRocket(position: Vector3, velocity: Vector3, deltaSeconds: number): boolean {
   if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return false
+  if (![position.x, position.y, position.z, velocity.x, velocity.y, velocity.z].every(Number.isFinite)) {
+    position.set(0, -10000, 0)
+    velocity.set(0, 0, 0)
+    return true
+  }
   const dt = Math.min(deltaSeconds, MAX_STEP_SECONDS)
   velocity.y -= GRAVITY * dt
   position.addScaledVector(velocity, dt)
+  if (![position.x, position.y, position.z, velocity.x, velocity.y, velocity.z].every(Number.isFinite)) {
+    position.set(0, -10000, 0)
+    velocity.set(0, 0, 0)
+    return true
+  }
   return velocity.y <= 0
 }
