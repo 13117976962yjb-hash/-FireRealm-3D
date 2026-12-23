@@ -166,3 +166,23 @@ describe('速度相关空气阻力与下垂', () => {
     expect(velocity.length()).toBeLessThan(8)
   })
 })
+
+
+describe('物理输入有限值防护', () => {
+  it('将异常粒子位置与速度隔离在 GPU 场景之外', () => {
+    const position = new Vector3(Number.NaN, 2, 0)
+    const velocity = new Vector3(3, Number.POSITIVE_INFINITY, 0)
+    stepParticle(position, velocity, 1 / 60)
+    expect(position.toArray().every(Number.isFinite)).toBe(true)
+    expect(velocity.toArray().every(Number.isFinite)).toBe(true)
+    expect(position.y).toBe(-10000)
+    expect(velocity.length()).toBe(0)
+  })
+  it('火箭异常向量会被安全终止', () => {
+    const position = new Vector3(0, 1, 0)
+    const velocity = new Vector3(0, Number.NaN, 0)
+    expect(stepRocket(position, velocity, 1 / 60)).toBe(true)
+    expect(position.toArray().every(Number.isFinite)).toBe(true)
+    expect(velocity.toArray().every(Number.isFinite)).toBe(true)
+  })
+})
