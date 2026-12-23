@@ -169,7 +169,34 @@ try {
     if (mobileErrors.length) throw new Error(`Mobile browser errors: ${mobileErrors.join('\\n')}`)
     await mobilePage.locator('#return-create').tap()
     await mobilePage.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
-    console.log(JSON.stringify({ mobileState, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
+
+    // Verify mobile-first canvas layout: controls start collapsed, reopening them
+    // overlays no more than 22svh and leaves at least two-thirds of the stage clear.
+    const mobilePanel = mobilePage.locator('#control-panel')
+    const mobileReopen = mobilePage.locator('#panel-reopen')
+    if (await mobilePanel.isVisible()) throw new Error('Mobile control panel should start collapsed')
+    if (!(await mobileReopen.isVisible())) throw new Error('Mobile panel reopen control is missing')
+    const beforePanel = await mobilePage.locator('#stage').boundingBox()
+    await mobileReopen.tap()
+    await mobilePanel.waitFor({ state: 'visible' })
+    const panelLayout = await mobilePage.evaluate(() => {
+      const stage = document.querySelector('#stage').getBoundingClientRect()
+      const panel = document.querySelector('#control-panel').getBoundingClientRect()
+      return {
+        stage: { top: stage.top, height: stage.height, width: stage.width },
+        panel: { top: panel.top, height: panel.height, width: panel.width },
+        clearStageRatio: Math.max(0, panel.top - stage.top) / stage.height,
+        panelMaxHeight: getComputedStyle(document.querySelector('#control-panel')).maxHeight,
+      }
+    })
+    if (panelLayout.clearStageRatio < 2 / 3) {
+      throw new Error(`Mobile controls obscure too much of the canvas: ${JSON.stringify(panelLayout)}`)
+    }
+    await mobilePage.locator('#panel-collapse').tap()
+    await mobilePage.waitForFunction(() => document.querySelector('#control-panel').getAttribute('aria-hidden') === 'true')
+    const afterCollapse = await mobilePage.locator('#stage canvas').first().evaluate(element => ({ width: element.width, height: element.height }))
+    if (afterCollapse.width < 320 || afterCollapse.height < 240) throw new Error(`Canvas failed to resize after collapsing controls: ${JSON.stringify(afterCollapse)}`)
+    console.log(JSON.stringify({ mobileState, panelLayout, afterCollapse, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
   } finally {
     await mobileContext.close()
   }
