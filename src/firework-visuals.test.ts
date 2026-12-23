@@ -32,10 +32,10 @@ describe('pattern-specific firework motion and burn', () => {
     const fresh = getFireworkStarBrightness('peony', 0, 3)
     const late = getFireworkStarBrightness('peony', 2.8, 3)
     expect(fresh).toBeGreaterThan(late)
-    expect(fresh).toBeLessThanOrEqual(1.62)
+    expect(fresh).toBeLessThanOrEqual(1.45)
     expect(late).toBeGreaterThanOrEqual(1.15)
     expect(getFireworkStarBrightness('bees', 0, 3)).toBeLessThan(fresh)
-    expect(getFireworkStarBrightness('peony', Number.NaN, 0)).toBe(1.6)
+    expect(getFireworkStarBrightness('peony', Number.NaN, 0)).toBe(1.4)
   })
 
   it('adds deterministic drift while preserving the shell silhouette', () => {
@@ -253,7 +253,7 @@ describe('粒子燃烧色温与末段闪烁', () => {
     expect(middle.whiteCore).toBeLessThan(early.whiteCore)
     expect(middle.ember).toBe(0)
     expect(ember.ember).toBeGreaterThan(0.7)
-    expect(getFireworkThermalMix(Number.NaN, 0)).toEqual({ whiteCore: 0.72, ember: 0 })
+    expect(getFireworkThermalMix(Number.NaN, 0)).toEqual({ whiteCore: 0.68, ember: 0 })
   })
   it('主燃烧阶段稳定，燃料末段出现可复现的随机感闪烁', async () => {
     const { getFireworkEndFlicker } = await import('./firework-visuals')
