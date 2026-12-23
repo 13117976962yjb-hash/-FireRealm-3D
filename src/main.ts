@@ -1091,7 +1091,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       opacity: 0.28,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      toneMapped: false,
+      toneMapped,
     })
     const haloSprite = new THREE.Sprite(haloMaterial)
     haloSprite.position.copy(origin)
