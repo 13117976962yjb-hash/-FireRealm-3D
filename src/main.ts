@@ -694,8 +694,8 @@ function configureVisualPipeline(width = stage.clientWidth, height = stage.clien
   const effects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, profile.tier)
   bloomPass.enabled = effects.bloomEnabled
   bloomPass.strength = effects.bloomStrength
-  bloomPass.radius = 0.42
-  bloomPass.threshold = 0.82
+  bloomPass.radius = 0.34
+  bloomPass.threshold = 1.05
   if (effects.bloomEnabled) bloomPass.setSize(Math.max(1, Math.round(width * effects.bloomScale)), Math.max(1, Math.round(height * effects.bloomScale)))
 }
 
@@ -879,7 +879,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     size: quality === '极致' ? 0.82 : 0.68,
     vertexColors: true,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.24,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -898,7 +898,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     size: quality === '极致' ? 0.19 : 0.16,
     vertexColors: true,
     transparent: true,
-    opacity: 0.96,
+    opacity: 0.82,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -917,7 +917,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3))
   ;(trailGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(trailGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+  const trailMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
   const trailCloud = new THREE.Mesh(trailGeometry, trailMaterial)
   trailCloud.frustumCulled = false
   const ribbonTrailsEnabled = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier).ribbonTrails
@@ -928,7 +928,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   lineGeometry.setAttribute('color', new THREE.BufferAttribute(lineTrailColors, 3))
   ;(lineGeometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(lineGeometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  const lineMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.50, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
   const lineCloud = new THREE.LineSegments(lineGeometry, lineMaterial)
   lineCloud.frustumCulled = false
   lineCloud.visible = !ribbonTrailsEnabled
