@@ -212,8 +212,8 @@ export function getFireworkStarBrightness(pattern: FireworkPattern, age: number,
   const remaining = Math.min(1, Math.max(0, 1 - safeAge / safeLife))
   const fastBurn = pattern === 'bees' || pattern === 'darting-stars' || pattern === 'crackle' || pattern === 'strobe'
   const brightness = fastBurn
-    ? 1.18 + 0.3 * Math.sqrt(remaining)
-    : 1.28 + 0.32 * Math.sqrt(remaining)
+    ? 1.12 + 0.18 * Math.sqrt(remaining)
+    : 1.22 + 0.18 * Math.sqrt(remaining)
   return Math.min(1.45, Math.max(1.05, brightness))
 }
 
@@ -415,7 +415,7 @@ export function getFireworkThermalMix(age: number, maxLife: number): FireworkThe
   const smooth = (value: number) => value * value * (3 - 2 * value)
   return {
     // A very short incandescent core, a long saturated body, then orange-red embers.
-    whiteCore: 0.58 * (1 - smooth(Math.min(1, progress / 0.16))),
+    whiteCore: 0.68 * (1 - smooth(Math.min(1, progress / 0.16))),
     ember: 0.88 * smooth(Math.max(0, Math.min(1, (progress - 0.72) / 0.28))),
   }
 }
