@@ -297,6 +297,6 @@ export function getSmokeSpriteVisual(age: number, life: number, baseScale: numbe
   const fadeOut = Math.pow(1 - progress, 1.7)
   return {
     scale: safeBase * (0.72 + 1.45 * progress),
-    opacity: Math.max(0, Math.min(0.18, 0.14 * fadeIn * fadeOut)),
+    opacity: Math.max(0, Math.min(0.12, 0.10 * fadeIn * fadeOut)),
   }
 }
