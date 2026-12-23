@@ -51,6 +51,23 @@ try {
   await page.waitForSelector('#stage canvas', { timeout: 15_000 })
   await page.waitForFunction(() => !document.querySelector('#loading'), { timeout: 15_000 })
 
+  // Desktop controls must float over, not shrink, the main drawing stage.
+  const desktopStageBefore = await page.locator('#stage').boundingBox()
+  const desktopPanel = page.locator('#control-panel')
+  const desktopPanelRect = await desktopPanel.boundingBox()
+  if (!desktopStageBefore || !desktopPanelRect || desktopStageBefore.width < 1200) {
+    throw new Error(`Desktop canvas was unexpectedly narrowed by controls: ${JSON.stringify({ desktopStageBefore, desktopPanelRect })}`)
+  }
+  await page.locator('#panel-collapse').click()
+  await desktopPanel.waitFor({ state: 'hidden' })
+  if (!(await page.locator('#panel-reopen').isVisible())) throw new Error('Desktop panel reopen control is missing')
+  await page.locator('#panel-reopen').click()
+  await desktopPanel.waitFor({ state: 'visible' })
+  const desktopStageAfter = await page.locator('#stage').boundingBox()
+  if (!desktopStageAfter || Math.abs(desktopStageAfter.width - desktopStageBefore.width) > 2) {
+    throw new Error(`Desktop stage width changed when toggling controls: ${JSON.stringify({ desktopStageBefore, desktopStageAfter })}`)
+  }
+
   const canvas = page.locator('#stage canvas').first()
   const dimensions = await canvas.evaluate(element => ({ width: element.width, height: element.height }))
   if (dimensions.width < 320 || dimensions.height < 240) {
