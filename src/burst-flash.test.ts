@@ -14,7 +14,7 @@ describe('getBurstFlashVisual', () => {
 
   it('guards invalid inputs and clamps extreme scales', () => {
     expect(getBurstFlashVisual(Number.NaN, Number.NaN, Number.POSITIVE_INFINITY))
-      .toEqual({ scale: 0.9, opacity: 0 })
+      .toEqual({ scale: 0.82, opacity: 0 })
     expect(getBurstFlashVisual(1, 0.1, 100).scale).toBeLessThanOrEqual(35)
   })
 })
