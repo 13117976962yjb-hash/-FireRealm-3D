@@ -615,6 +615,13 @@ let cameraDistance = 35
 const clock = new THREE.Clock()
 let fpsFrames = 0
 let fpsLastTime = performance.now()
+// Background-tab throttling and phone screen locks are not GPU slowdowns.
+// Reset the sampling window on resume so they cannot force a false quality downgrade.
+document.addEventListener('visibilitychange', () => {
+  fpsFrames = 0
+  fpsLastTime = performance.now()
+  if (document.visibilityState === 'visible') clock.getDelta()
+})
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
 const launchPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
@@ -1265,7 +1272,7 @@ function animate() {
   fpsFrames++
   const now = performance.now()
   const sampleDuration = now - fpsLastTime
-  if (sampleDuration >= 500) {
+  if (sampleDuration >= 500 && document.visibilityState === 'visible') {
     const fps = Math.round((fpsFrames * 1000) / sampleDuration)
     const fpsElement = document.querySelector<HTMLElement>("#fps-value")
     const particleElement = document.querySelector<HTMLElement>("#particle-value")
