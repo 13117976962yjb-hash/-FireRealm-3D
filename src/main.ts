@@ -1764,8 +1764,17 @@ function setControlPanelCollapsed(collapsed: boolean) {
 }
 panelCollapseButton.addEventListener('click', () => setControlPanelCollapsed(true))
 panelReopenButton.addEventListener('click', () => setControlPanelCollapsed(false))
-// 手机端默认收起控制台，首次进入先保留完整绘画/观赏画布；用户可从顶栏重新展开。
-if (window.matchMedia('(max-width: 680px)').matches) setControlPanelCollapsed(true)
+// 桌面与手机统一采用单层高级抽屉；高频操作始终留在画布底部工具栏。
+setControlPanelCollapsed(true)
+const immersiveToggle = document.querySelector<HTMLButtonElement>('#immersive-toggle')!
+const immersiveExit = document.querySelector<HTMLButtonElement>('#immersive-exit')!
+function setImmersiveMode(enabled: boolean) {
+  document.documentElement.classList.toggle('firework-immersive', enabled)
+  immersiveExit.hidden = !enabled
+  immersiveToggle.hidden = enabled
+}
+immersiveToggle.addEventListener('click', () => setImmersiveMode(true))
+immersiveExit.addEventListener('click', () => setImmersiveMode(false))
 
 document.querySelector('#gallery-close')!.addEventListener('click', () => {
   document.querySelector<HTMLElement>('#gallery-panel')!.hidden = true
