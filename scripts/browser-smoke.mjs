@@ -147,6 +147,11 @@ try {
 
   console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
 
+  // Release the desktop WebGL context before creating mobile contexts. SwiftShader
+  // has a small context budget in CI; keeping three canvases alive can make the
+  // final 320px regression page fail before its renderer is initialized.
+  await page.close()
+
   // Emulate a touch-first Android-sized viewport as a responsive/input regression check.
   const mobileContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
