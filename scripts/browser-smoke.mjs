@@ -1,9 +1,18 @@
 import { spawn } from 'node:child_process'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const port = 4173
 const baseUrl = `http://127.0.0.1:${port}`
+const mainSource = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')
+const composerRenderCalls = (mainSource.match(/composer\\.render\\(\\)/g) ?? []).length
+const directRenderCalls = (mainSource.match(/renderer\\.render\\(scene, camera\\)/g) ?? []).length
+if (composerRenderCalls !== 1 || directRenderCalls !== 1) {
+  throw new Error(`Expected one composer render path and one low-quality direct render path; got composer=${composerRenderCalls}, direct=${directRenderCalls}`)
+}
+if (!mainSource.includes('renderer.autoClear = true') || !mainSource.includes('alpha: false') || !mainSource.includes('new OutputPass()')) {
+  throw new Error('Renderer clear, opaque canvas, or final OutputPass configuration is missing')
+}
 // Launch Vite directly rather than through npm/sh so cleanup cannot leave orphan child processes.
 const server = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -51,6 +60,18 @@ try {
   await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
   await page.waitForSelector('#stage canvas', { timeout: 15_000 })
   await page.waitForFunction(() => !document.querySelector('#loading'), { timeout: 15_000 })
+  const toolbarReady = await page.evaluate(() => {
+    const toolbar = document.querySelector('#stage-toolbar')
+    return Boolean(toolbar &&
+      toolbar.contains(document.querySelector('#launch')) &&
+      toolbar.contains(document.querySelector('#auto')) &&
+      toolbar.contains(document.querySelector('#firework-preset')) &&
+      toolbar.contains(document.querySelector('.colors')) &&
+      toolbar.contains(document.querySelector('.quality')) &&
+      toolbar.contains(document.querySelector('#pause')) &&
+      toolbar.contains(document.querySelector('#clear')))
+  })
+  if (!toolbarReady) throw new Error('High-frequency firework controls are not all in the bottom toolbar')
 
   // Desktop controls must float over, not shrink, the main drawing stage.
   const desktopStageBefore = await page.locator('#stage').boundingBox()
@@ -64,6 +85,11 @@ try {
   if (!(await page.locator('#panel-reopen').isVisible())) throw new Error('Desktop panel reopen control is missing')
   await page.locator('#panel-reopen').click()
   await desktopPanel.waitFor({ state: 'visible' })
+  await page.locator('#immersive-toggle').click()
+  if (!(await page.evaluate(() => document.documentElement.classList.contains('firework-immersive')))) throw new Error('Immersive mode did not hide the interface')
+  if (!(await page.locator('#immersive-exit').isVisible())) throw new Error('Immersive restore control is missing')
+  await page.locator('#immersive-exit').click()
+  if (await page.evaluate(() => document.documentElement.classList.contains('firework-immersive'))) throw new Error('Immersive mode did not restore the interface')
   const desktopStageAfter = await page.locator('#stage').boundingBox()
   if (!desktopStageAfter || Math.abs(desktopStageAfter.width - desktopStageBefore.width) > 2) {
     throw new Error(`Desktop stage width changed when toggling controls: ${JSON.stringify({ desktopStageBefore, desktopStageAfter })}`)
