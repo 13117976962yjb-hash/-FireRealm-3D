@@ -379,3 +379,15 @@ export function getMultiBreakSecondaryOffset(u: number, v: number, w: number): [
     (sample(w) - 0.5) * 0.9,
   ]
 }
+
+
+/** Pattern-specific aerodynamic damping: heavy hanging stars settle differently from fast inserts. */
+export function getFireworkAirResistanceScale(pattern: FireworkPattern): number {
+  if (pattern === 'falling-leaves') return 1.42
+  if (pattern === 'kamuro') return 1.24
+  if (pattern === 'brocade' || pattern === 'willow' || pattern === 'horsetail') return 1.12
+  if (pattern === 'bees') return 0.78
+  if (pattern === 'darting-stars') return 0.68
+  if (pattern === 'crackle') return 1.28
+  return 1
+}
