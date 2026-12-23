@@ -144,11 +144,11 @@ root.innerHTML = `
         <div class="control-block media-library-block">
           <div class="label-row"><label>真实烟花高清素材库</label><span class="subtle">逐条核验，未达标不入库</span></div>
           <div id="media-library-summary" class="media-library-summary"></div>
-          <details class="media-library-details">
-            <summary>查看分类目录与候选来源</summary>
+          <div class="media-library-details">
+            <h4>分类目录与候选来源</h4>
             <div id="media-library-categories" class="media-library-categories"></div>
             <div id="media-library-candidates" class="media-library-candidates"></div>
-          </details>
+          </div>
           <p class="scene-description">候选来源不等于已导入素材。只有完成授权核验、4K画质检查、完整时间轴和独立音效匹配后，才会标记为可用。</p>
         </div>
         <div class="control-block">
