@@ -214,7 +214,7 @@ describe('爆心轻量烟雾 Sprite', () => {
     expect(early.scale).toBeGreaterThan(0)
     expect(late.scale).toBeGreaterThan(early.scale)
     expect(early.opacity).toBeGreaterThan(late.opacity)
-    expect(early.opacity).toBeLessThanOrEqual(0.18)
+    expect(early.opacity).toBeLessThanOrEqual(0.12)
     expect(getSmokeSpriteVisual(0.6, 0.6, 2).opacity).toBe(0)
   })
 })
