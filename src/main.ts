@@ -483,17 +483,28 @@ smokeTexture.minFilter = THREE.LinearMipmapLinearFilter
 smokeTexture.magFilter = THREE.LinearFilter
 
 // A visible additive sprite is required: PointLights do not illuminate PointsMaterial stars.
+function paintExponentialGlow(context: CanvasRenderingContext2D, size: number, edgeColor: [number, number, number]) {
+  const image = context.createImageData(size, size)
+  const center = (size - 1) * 0.5
+  const radiusScale = Math.max(1, center)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const radius = Math.min(1, Math.hypot((x - center) / radiusScale, (y - center) / radiusScale))
+      const falloff = Math.exp(-radius * 5.2) * Math.pow(Math.max(0, 1 - radius), 1.65)
+      const warm = Math.min(1, radius * 1.35)
+      const index = (y * size + x) * 4
+      image.data[index] = Math.round(255 + (edgeColor[0] - 255) * warm)
+      image.data[index + 1] = Math.round(255 + (edgeColor[1] - 255) * warm)
+      image.data[index + 2] = Math.round(255 + (edgeColor[2] - 255) * warm)
+      image.data[index + 3] = Math.round(255 * falloff)
+    }
+  }
+  context.putImageData(image, 0, 0)
+}
 const burstFlashCanvas = document.createElement('canvas')
 burstFlashCanvas.width = 128; burstFlashCanvas.height = 128
 const burstFlashContext = burstFlashCanvas.getContext('2d')!
-const burstFlashGradient = burstFlashContext.createRadialGradient(64, 64, 0, 64, 64, 64)
-burstFlashGradient.addColorStop(0, 'rgba(255,255,255,1)')
-burstFlashGradient.addColorStop(0.12, 'rgba(255,248,224,0.92)')
-burstFlashGradient.addColorStop(0.34, 'rgba(255,210,145,0.34)')
-burstFlashGradient.addColorStop(0.68, 'rgba(255,150,75,0.08)')
-burstFlashGradient.addColorStop(1, 'rgba(255,120,50,0)')
-burstFlashContext.fillStyle = burstFlashGradient
-burstFlashContext.fillRect(0, 0, 128, 128)
+paintExponentialGlow(burstFlashContext, 128, [255, 125, 48])
 const burstFlashTexture = new THREE.CanvasTexture(burstFlashCanvas)
 burstFlashTexture.generateMipmaps = true
 burstFlashTexture.minFilter = THREE.LinearMipmapLinearFilter
@@ -858,9 +869,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const sparkCanvas = document.createElement('canvas')
   sparkCanvas.width = 64; sparkCanvas.height = 64
   const sparkContext = sparkCanvas.getContext('2d')!
-  const sparkGradient = sparkContext.createRadialGradient(32, 32, 0, 32, 32, 32)
-  sparkGradient.addColorStop(0, 'rgba(255,255,255,1)'); sparkGradient.addColorStop(0.16, 'rgba(255,255,255,0.72)'); sparkGradient.addColorStop(0.48, 'rgba(255,255,255,0.16)'); sparkGradient.addColorStop(1, 'rgba(255,255,255,0)')
-  sparkContext.fillStyle = sparkGradient; sparkContext.fillRect(0, 0, 64, 64)
+  paintExponentialGlow(sparkContext, 64, [255, 205, 145])
   const sparkTexture = new THREE.CanvasTexture(sparkCanvas)
   // 双层星点：外围光晕负责柔和扩散，内层燃烧核心保持清晰亮度。
   // 两层共享动态几何数据，避免每帧重复写入两份 position/color buffer。
@@ -1019,7 +1028,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       map: burstFlashTexture,
       color,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
@@ -1231,7 +1240,7 @@ function animate() {
     }
     for (let i = rockets.length - 1; i >= 0; i--) {
       const rocket = rockets[i]
-      rocket.age += dt
+      rocket.age = safeFinite(rocket.age + dt, 4.1)
       const reachedApogee = stepRocket(rocket.position, rocket.velocity, dt)
       if (!isFiniteVector3(rocket.position) || !isFiniteVector3(rocket.velocity) || rocket.position.y < -1000) {
         rocket.group.traverse(object => {
@@ -1289,16 +1298,24 @@ function animate() {
         const puff = cloud.puffs[j]
         const puffValid = isFiniteVector3(puff.position) && isFiniteVector3(puff.velocity) && Number.isFinite(puff.age) && Number.isFinite(puff.life) && puff.life > 0
         const alive = puffValid ? stepSmokePuff(puff, dt) : false
-        if (!puffValid) puff.age = Math.max(0, safeFinite(puff.life))
+        if (!puffValid) {
+          puff.position.set(0, -10000, 0)
+          puff.velocity.set(0, 0, 0)
+          puff.life = Number.isFinite(puff.life) && puff.life > 0 ? puff.life : 0.01
+          puff.age = puff.life
+          puff.turbulencePhase = safeFinite(puff.turbulencePhase)
+          puff.sizeScale = safeFinite(puff.sizeScale)
+          puff.opacityScale = safeFinite(puff.opacityScale)
+        }
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale, smokeVisualScratch)
         if (alive) aliveCount++
         for (let layer = 0; layer < SMOKE_LAYER_COUNT; layer++) {
           const index = j * SMOKE_LAYER_COUNT + layer
           const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer, smokeLayerScratch)
           positionAttr.setXYZ(index,
-            puff.position.x + layerVisual.offsetX,
-            puff.position.y + layerVisual.offsetY,
-            puff.position.z + layerVisual.offsetZ)
+            safeFinite(puff.position.x + layerVisual.offsetX),
+            safeFinite(puff.position.y + layerVisual.offsetY, -10000),
+            safeFinite(puff.position.z + layerVisual.offsetZ))
           sizeAttr.setX(index, safeFinite(visual.sizeScale * layerVisual.sizeScale * cloud.profile.sizeScale))
           opacityAttr.setX(index, THREE.MathUtils.clamp(safeFinite(visual.opacity * layerVisual.opacityScale * cloud.profile.opacityScale), 0, 0.12))
         }
@@ -1306,7 +1323,7 @@ function animate() {
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
-      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.9 : 0
+      ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.12 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
         cloud.points.geometry.dispose()
