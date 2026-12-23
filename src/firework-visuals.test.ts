@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { getMultiBreakSecondaryOffset,  describe, expect, it } from 'vitest'
 import { injectSparkSizeAttribute } from './firework-visuals'
 
 describe('spark size shader injection', () => {
@@ -203,5 +203,19 @@ describe('double-ring, pistil, and glitter presets', () => {
     expect(Math.min(...flickers)).toBeGreaterThanOrEqual(0.42)
     expect(Math.max(...flickers)).toBeLessThanOrEqual(1)
     expect(new Set(flickers.map(value => value.toFixed(3))).size).toBeGreaterThan(3)
+  })
+})
+
+
+describe('多段礼花分层偏移', () => {
+  it('第二次爆发位于主爆点下方，并保留有限的横向错位', () => {
+    const offset = getMultiBreakSecondaryOffset(0.5, 0.5, 0.5)
+    expect(offset[1]).toBe(-1.35)
+    expect(Math.abs(offset[0])).toBeLessThanOrEqual(0.45)
+    expect(Math.abs(offset[2])).toBeLessThanOrEqual(0.45)
+  })
+
+  it('异常随机输入不会产生非有限坐标', () => {
+    expect(getMultiBreakSecondaryOffset(Number.NaN, Infinity, -Infinity)).toEqual([0, -1.35, 0])
   })
 })
