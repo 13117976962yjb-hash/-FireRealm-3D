@@ -403,3 +403,45 @@ export function getFireworkAirResistanceScale(pattern: FireworkPattern): number 
   if (pattern === 'crackle') return 1.28
   return 1
 }
+
+
+export type FireworkThermalMix = { whiteCore: number; ember: number }
+
+/** White-hot fuel core cools into the shell color, then a dim red ember. */
+export function getFireworkThermalMix(age: number, maxLife: number): FireworkThermalMix {
+  const life = Number.isFinite(maxLife) && maxLife > 0 ? maxLife : 1
+  const time = Number.isFinite(age) ? Math.max(0, age) : 0
+  const progress = Math.min(1, time / life)
+  const smooth = (value: number) => value * value * (3 - 2 * value)
+  return {
+    whiteCore: 0.72 * (1 - smooth(Math.min(1, progress / 0.22))),
+    ember: 0.82 * smooth(Math.max(0, Math.min(1, (progress - 0.68) / 0.30))),
+  }
+}
+
+/** Deterministic, irregular late-fuel shimmer; zero during the stable main burn. */
+export function getFireworkEndFlicker(pattern: FireworkPattern, age: number, maxLife: number, index: number): number {
+  const life = Number.isFinite(maxLife) && maxLife > 0 ? maxLife : 1
+  const time = Number.isFinite(age) ? Math.max(0, age) : 0
+  const star = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0
+  const progress = Math.min(1, time / life)
+  const envelope = Math.max(0, Math.min(1, (progress - 0.66) / 0.34))
+  if (envelope <= 0) return 1
+  const fast = pattern === 'bees' || pattern === 'darting-stars' || pattern === 'crackle' || pattern === 'glitter'
+  const phase = time * (fast ? 43 : 27) + star * 2.399
+  const noise = 0.5 + 0.28 * Math.sin(phase) + 0.22 * Math.sin(phase * 1.73 + star * 0.61)
+  const amplitude = fast ? 0.58 : 0.38
+  return Math.max(0.24, 1 - envelope * amplitude * (1 - Math.max(0, Math.min(1, noise))))
+}
+
+/** Breaks uniform launch energy while retaining pattern-specific velocity character. */
+export function getFireworkVelocityVariation(pattern: FireworkPattern, u: number, v: number): number {
+  const a = Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0.5
+  const b = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5
+  const spread = pattern === 'chrysanthemum' ? 0.16
+    : pattern === 'willow' || pattern === 'kamuro' || pattern === 'brocade' ? 0.34
+      : pattern === 'bees' || pattern === 'darting-stars' ? 0.48
+        : pattern === 'crackle' ? 0.38 : 0.42
+  const variation = (a - 0.5) * spread + Math.sin((b + 0.13) * Math.PI * 2) * spread * 0.22
+  return Math.min(1.28, Math.max(0.72, 1 + variation))
+}
