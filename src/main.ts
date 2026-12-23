@@ -1391,9 +1391,9 @@ function animate() {
       const linePositionAttr = lineCloud.geometry.attributes.position as THREE.BufferAttribute
       const lineColorAttr = lineCloud.geometry.attributes.color as THREE.BufferAttribute
       let fade = Math.pow(THREE.MathUtils.clamp(safeFinite(p.life / p.maxLife), 0, 1), 1.05)
-      if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.index))
-      if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.index * 2.1))
-      fade *= getFireworkBurnFlicker(p.pattern, p.age, p.index)
+      if (p.pattern === 'strobe') fade *= 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.age * 25 + p.flickerId))
+      if (p.pattern === 'crackle') fade *= 0.55 + 0.45 * Math.abs(Math.sin(p.age * 37 + p.flickerId * 2.1))
+      fade *= getFireworkBurnFlicker(p.pattern, p.age, p.flickerId)
       fade *= getFireworkStableFlicker(simulationElapsed, p.flickerId)
       fade = THREE.MathUtils.clamp(safeFinite(fade), 0, 1)
       const displayColor = p.displayColor.copy(p.color)
@@ -1404,7 +1404,7 @@ function animate() {
       const thermal = getFireworkThermalMix(p.age, p.maxLife)
       if (thermal.whiteCore > 0) displayColor.lerp(new THREE.Color(0xfff2d6), thermal.whiteCore)
       if (thermal.ember > 0) displayColor.lerp(new THREE.Color(0x641b12), thermal.ember)
-      fade *= getFireworkEndFlicker(p.pattern, p.age, p.maxLife, p.index)
+      fade *= getFireworkEndFlicker(p.pattern, p.age, p.maxLife, p.flickerId)
       dirtyGroups.add(p.group)
 
       // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
