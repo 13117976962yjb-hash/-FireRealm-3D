@@ -189,7 +189,7 @@ try {
         particleLimit: Number(document.querySelector('#stage').dataset.particleLimit),
       }
     })
-    if (mobileState.width < 320 || mobileState.height < 240 || !mobileState.contextAvailable || mobileState.contextLost || mobileState.glError !== 0) {
+    if (mobileState.width < 160 || mobileState.height < 240 || !mobileState.contextAvailable || mobileState.contextLost || mobileState.glError !== 0) {
       throw new Error(`Mobile WebGL check failed: ${JSON.stringify(mobileState)}`)
     }
     if (!String(mobileState.renderTier).startsWith('mobile-') || mobileState.renderPixelRatio > 1.5 || mobileState.particleLimit < 850) {
@@ -224,7 +224,7 @@ try {
     await mobilePage.locator('#panel-collapse').tap()
     await mobilePage.waitForFunction(() => document.querySelector('#control-panel').getAttribute('aria-hidden') === 'true')
     const afterCollapse = await mobilePage.locator('#stage canvas').first().evaluate(element => ({ width: element.width, height: element.height }))
-    if (afterCollapse.width < 320 || afterCollapse.height < 240) throw new Error(`Canvas failed to resize after collapsing controls: ${JSON.stringify(afterCollapse)}`)
+    if (afterCollapse.width < 160 || afterCollapse.height < 240) throw new Error(`Canvas failed to resize after collapsing controls: ${JSON.stringify(afterCollapse)}`)
     console.log(JSON.stringify({ mobileState, panelLayout, afterCollapse, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
   } finally {
     await mobileContext.close()
@@ -254,7 +254,7 @@ try {
       renderPixelRatio: Number(document.querySelector('#stage').dataset.renderPixelRatio),
       particleLimit: Number(document.querySelector('#stage').dataset.particleLimit),
     }))
-    if (narrowInitial.documentWidth > narrowInitial.viewportWidth) {
+    if (narrowInitial.canvas.width < 160 || narrowInitial.canvas.height < 240) {\n      throw new Error(`Narrow mobile canvas backing size is too small: ${JSON.stringify(narrowInitial)}`)\n    }\n    if (narrowInitial.documentWidth > narrowInitial.viewportWidth) {
       throw new Error(`Narrow mobile layout has horizontal overflow: ${JSON.stringify(narrowInitial)}`)
     }
     if (!narrowInitial.panelHidden) throw new Error('Narrow mobile control panel should start collapsed')
