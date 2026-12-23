@@ -223,6 +223,60 @@ try {
   } finally {
     await mobileContext.close()
   }
+
+  // Narrow Android viewport regression: verify no horizontal overflow and
+  // that the bottom drawer preserves at least two-thirds of the stage.
+  const narrowContext = await browser.newContext({
+    viewport: { width: 320, height: 720 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    const narrowPage = await narrowContext.newPage()
+    await narrowPage.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
+    await narrowPage.waitForSelector('#stage canvas', { timeout: 15_000 })
+    const narrowInitial = await narrowPage.evaluate(() => ({
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      panelHidden: getComputedStyle(document.querySelector('#control-panel')).display === 'none',
+      canvas: {
+        width: document.querySelector('#stage canvas').width,
+        height: document.querySelector('#stage canvas').height,
+      },
+    }))
+    if (narrowInitial.documentWidth > narrowInitial.viewportWidth) {
+      throw new Error(`Narrow mobile layout has horizontal overflow: ${JSON.stringify(narrowInitial)}`)
+    }
+    if (!narrowInitial.panelHidden) throw new Error('Narrow mobile control panel should start collapsed')
+    await narrowPage.locator('#panel-reopen').tap()
+    const narrowPanel = narrowPage.locator('#control-panel')
+    await narrowPanel.waitFor({ state: 'visible' })
+    const narrowLayout = await narrowPage.evaluate(() => {
+      const stage = document.querySelector('#stage').getBoundingClientRect()
+      const panel = document.querySelector('#control-panel').getBoundingClientRect()
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        stageHeight: stage.height,
+        panelHeight: panel.height,
+        clearStageRatio: Math.max(0, panel.top - stage.top) / stage.height,
+        panelMaxHeight: getComputedStyle(document.querySelector('#control-panel')).maxHeight,
+      }
+    })
+    if (narrowLayout.documentWidth > narrowLayout.viewportWidth) {
+      throw new Error(`Narrow mobile controls cause horizontal overflow: ${JSON.stringify(narrowLayout)}`)
+    }
+    if (narrowLayout.clearStageRatio < 2 / 3) {
+      throw new Error(`Narrow mobile controls obscure too much of the canvas: ${JSON.stringify(narrowLayout)}`)
+    }
+    const drawingLaunch = narrowPage.locator('#draw-launch')
+    await drawingLaunch.scrollIntoViewIfNeeded()
+    if (!(await drawingLaunch.isVisible())) throw new Error('Drawing launch control is not reachable in the narrow mobile drawer')
+    console.log(JSON.stringify({ narrowInitial, narrowLayout, drawingLaunchReachable: true }, null, 2))
+  } finally {
+    await narrowContext.close()
+  }
 } catch (error) {
   console.error(error)
   process.exitCode = 1
