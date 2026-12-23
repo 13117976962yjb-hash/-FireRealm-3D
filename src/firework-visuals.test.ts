@@ -1,5 +1,5 @@
-import { getMultiBreakSecondaryOffset,  describe, expect, it } from 'vitest'
-import { injectSparkSizeAttribute } from './firework-visuals'
+import { describe, expect, it } from 'vitest'
+import { getMultiBreakSecondaryOffset, injectSparkSizeAttribute } from './firework-visuals'
 
 describe('spark size shader injection', () => {
   it('uses a real newline after the common include', () => {
