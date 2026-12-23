@@ -66,7 +66,7 @@ root.innerHTML = `
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark">焰</span><span><b>焰界</b><small>三维烟花创作引擎</small></span></a>
       <div class="top-actions">
-        <span class="status"><i></i> 本地实时渲染</span><button id="panel-reopen" class="sound-toggle panel-reopen" type="button" hidden>展开控制台</button><button id="gallery-open" class="sound-toggle" type="button">作品库</button><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
+        <span class="status"><i></i> 本地实时渲染</span><button id="gallery-open" class="sound-toggle" type="button">作品库</button><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
         <button id="fullscreen" class="icon-btn" aria-label="全屏">⛶</button>
       </div>
     </header>
@@ -1205,6 +1205,19 @@ function animate() {
       const rocket = rockets[i]
       rocket.age += dt
       const reachedApogee = stepRocket(rocket.position, rocket.velocity, dt)
+      if (!isFiniteVector3(rocket.position) || !isFiniteVector3(rocket.velocity) || rocket.position.y < -1000) {
+        rocket.group.traverse(object => {
+          if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+            object.geometry.dispose()
+            const material = object.material
+            if (Array.isArray(material)) material.forEach(item => item.dispose())
+            else material.dispose()
+          }
+        })
+        scene.remove(rocket.group)
+        rockets.splice(i, 1)
+        continue
+      }
       rocket.trail.shift(); rocket.trail.push(rocket.position.clone())
       rocket.group.position.copy(rocket.position)
       const trail = rocket.group.children[1] as THREE.Line
