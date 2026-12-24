@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getFireworkAirResistanceScale, getMultiBreakSecondaryOffset, injectSparkSizeAttribute, getFireworkLateralAcceleration, getFireworkThermalMix } from './firework-visuals'
+import { getFireworkAirResistanceScale, getMultiBreakSecondaryOffset, injectSparkSizeAttribute, getFireworkThermalMix } from './firework-visuals'
 
 describe('spark size shader injection', () => {
   it('uses a real newline after the common include', () => {
