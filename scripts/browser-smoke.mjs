@@ -297,6 +297,14 @@ try {
       throw new Error(`Narrow mobile layout has horizontal overflow: ${JSON.stringify(narrowInitial)}`)
     }
     if (!narrowInitial.panelHidden) throw new Error('Narrow mobile control panel should start collapsed')
+    const settingsButton = narrowPage.locator('#settings-open')
+    if (!(await settingsButton.isVisible())) throw new Error('Topbar settings entry is missing on narrow mobile')
+    await settingsButton.tap()
+    await narrowPage.locator('#control-panel').waitFor({ state: 'visible' })
+    const advancedControlsVisible = await narrowPage.locator('#physics-scale').isVisible() && await narrowPage.locator('#bloom-strength').isVisible()
+    if (!advancedControlsVisible) throw new Error('Physics/Bloom advanced controls are missing from the settings drawer')
+    await narrowPage.locator('#panel-collapse').tap()
+    await narrowPage.locator('#control-panel').waitFor({ state: 'hidden' })
     if (!String(narrowInitial.renderTier).startsWith('mobile-') || narrowInitial.renderPixelRatio > 1.5 || narrowInitial.particleLimit < 850) {
       throw new Error(`Narrow mobile adaptive render profile failed: ${JSON.stringify(narrowInitial)}`)
     }
@@ -324,13 +332,37 @@ try {
     if (narrowLayout.documentWidth > narrowLayout.viewportWidth) {
       throw new Error(`Narrow mobile controls cause horizontal overflow: ${JSON.stringify(narrowLayout)}`)
     }
+    const toolbarLayout = await narrowPage.locator('#stage-toolbar').evaluate(element => {
+      const root = element.getBoundingClientRect()
+      const ids = ['#toolbar-launch', '#toolbar-preset', '#toolbar-colors', '#toolbar-actions', '#toolbar-quality', '#panel-reopen', '#immersive-toggle']
+      const controls = ids.map(id => {
+        const node = document.querySelector(id)
+        const rect = node.getBoundingClientRect()
+        return { id, visible: getComputedStyle(node).display !== 'none' && rect.width > 0, inside: rect.left >= root.left - 1 && rect.right <= root.right + 1 }
+      })
+      return { clientWidth: element.clientWidth, scrollWidth: element.scrollWidth, controls }
+    })
+    if (toolbarLayout.scrollWidth > toolbarLayout.clientWidth + 1 || toolbarLayout.controls.some(item => !item.visible || !item.inside)) {
+      throw new Error(`Mobile toolbar controls are clipped: ${JSON.stringify(toolbarLayout)}`)
+    }
     if (narrowLayout.clearStageRatio < 2 / 3) {
       throw new Error(`Narrow mobile controls obscure too much of the canvas: ${JSON.stringify(narrowLayout)}`)
     }
     const drawingLaunch = narrowPage.locator('#draw-launch')
     await drawingLaunch.scrollIntoViewIfNeeded()
     if (!(await drawingLaunch.isVisible())) throw new Error('Drawing launch control is not reachable in the narrow mobile drawer')
-    console.log(JSON.stringify({ narrowInitial, narrowLayout, drawingLaunchReachable: true }, null, 2))
+    await narrowPage.setViewportSize({ width: 800, height: 360 })
+    await narrowPage.waitForTimeout(150)
+    const landscapeState = await narrowPage.locator('#stage').evaluate(element => ({
+      tier: element.dataset.renderTier,
+      pixelRatio: Number(element.dataset.renderPixelRatio),
+      width: element.getBoundingClientRect().width,
+      height: element.getBoundingClientRect().height,
+    }))
+    if (!String(landscapeState.tier).startsWith('mobile-') || landscapeState.pixelRatio > 1.5 || landscapeState.width <= landscapeState.height) {
+      throw new Error(`Touch landscape viewport lost the mobile render cap: ${JSON.stringify(landscapeState)}`)
+    }
+    console.log(JSON.stringify({ narrowInitial, narrowLayout, toolbarLayout, landscapeState, drawingLaunchReachable: true }, null, 2))
   } finally {
     await narrowContext.close()
   }
