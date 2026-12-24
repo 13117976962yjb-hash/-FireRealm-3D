@@ -1824,6 +1824,7 @@ function replayGalleryWork(work: GalleryWork) {
   selectedPresetId = work.presetId
   power = work.power
   quality = work.quality
+  document.querySelector<HTMLSelectElement>('#drawer-quality')!.value = work.quality
   resize()
   document.querySelector<HTMLSelectElement>('#firework-preset')!.value = work.presetId
   document.querySelector<HTMLInputElement>('#power')!.value = String(work.power)
