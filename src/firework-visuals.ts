@@ -268,25 +268,29 @@ export function getFireworkLateralAcceleration(
   pattern: FireworkPattern,
   age: number,
   index: number,
+  out: [number, number] = [0, 0],
 ): [number, number] {
   const t = Number.isFinite(age) ? Math.max(0, age) : 0
   const i = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0
   const phase = i * 2.399
   if (pattern === 'falling-leaves') {
-    return [Math.sin(t * 3.1 + phase) * 0.72, Math.cos(t * 2.4 + phase) * 0.28]
-  }
-  if (pattern === 'peony' || pattern === 'chrysanthemum' || pattern === 'ring' || pattern === 'double-ring' || pattern === 'pistil' || pattern === 'glitter' || pattern === 'rainbow-cloud') {
-    // A restrained crosswind bends long radial paths without destroying the shell silhouette.
+    out[0] = Math.sin(t * 3.1 + phase) * 0.72
+    out[1] = Math.cos(t * 2.4 + phase) * 0.28
+  } else if (pattern === 'peony' || pattern === 'chrysanthemum' || pattern === 'ring' || pattern === 'double-ring' || pattern === 'pistil' || pattern === 'glitter' || pattern === 'rainbow-cloud') {
     const strength = pattern === 'chrysanthemum' ? 0.24 : pattern === 'rainbow-cloud' ? 0.2 : 0.13
-    return [Math.sin(t * 2.7 + phase) * strength, Math.cos(t * 2.15 + phase * 1.31) * strength * 0.72]
+    out[0] = Math.sin(t * 2.7 + phase) * strength
+    out[1] = Math.cos(t * 2.15 + phase * 1.31) * strength * 0.72
+  } else if (pattern === 'bees') {
+    out[0] = Math.sin(t * 17 + phase) * 1.9
+    out[1] = Math.cos(t * 13 + phase * 1.7) * 1.4
+  } else if (pattern === 'darting-stars') {
+    out[0] = Math.sin(t * 10 + phase) * 1.15
+    out[1] = Math.cos(t * 8.5 + phase * 1.3) * 0.9
+  } else {
+    out[0] = 0
+    out[1] = 0
   }
-  if (pattern === 'bees') {
-    return [Math.sin(t * 17 + phase) * 1.9, Math.cos(t * 13 + phase * 1.7) * 1.4]
-  }
-  if (pattern === 'darting-stars') {
-    return [Math.sin(t * 10 + phase) * 1.15, Math.cos(t * 8.5 + phase * 1.3) * 0.9]
-  }
-  return [0, 0]
+  return out
 }
 
 /** A subtle irregular burn is distinct from the stronger dedicated strobe pattern. */
@@ -408,16 +412,18 @@ export function getFireworkAirResistanceScale(pattern: FireworkPattern): number 
 export type FireworkThermalMix = { whiteCore: number; ember: number }
 
 /** White-hot fuel core cools into the shell color, then a dim red ember. */
-export function getFireworkThermalMix(age: number, maxLife: number): FireworkThermalMix {
+export function getFireworkThermalMix(
+  age: number,
+  maxLife: number,
+  out: FireworkThermalMix = { whiteCore: 0, ember: 0 },
+): FireworkThermalMix {
   const life = Number.isFinite(maxLife) && maxLife > 0 ? maxLife : 1
   const time = Number.isFinite(age) ? Math.max(0, age) : 0
   const progress = Math.min(1, time / life)
   const smooth = (value: number) => value * value * (3 - 2 * value)
-  return {
-    // A very short incandescent core, a long saturated body, then orange-red embers.
-    whiteCore: 0.68 * (1 - smooth(Math.min(1, progress / 0.16))),
-    ember: 0.88 * smooth(Math.max(0, Math.min(1, (progress - 0.72) / 0.28))),
-  }
+  out.whiteCore = 0.68 * (1 - smooth(Math.min(1, progress / 0.16)))
+  out.ember = 0.88 * smooth(Math.max(0, Math.min(1, (progress - 0.72) / 0.28)))
+  return out
 }
 
 /** Stable per-star shimmer: deterministic across frames and bounded to [0.5, 1]. */
