@@ -453,3 +453,9 @@ body{min-width:320px}
   .stage-wrap>#control-panel{top:auto;right:7px;bottom:8px;left:7px;height:22dvh;max-height:22dvh;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
   .firework-immersive .stage-toolbar{top:auto;bottom:8px}
 }
+
+/* Keep the viewing-mode return control clear of the mobile quick toolbar. */
+@media(max-width:680px){
+  .firework-viewing .stage-toolbar{top:auto;bottom:6px}
+  .firework-viewing .return-create{z-index:20}
+}
