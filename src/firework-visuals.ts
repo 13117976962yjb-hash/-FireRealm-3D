@@ -412,6 +412,10 @@ export function getFireworkAirResistanceScale(pattern: FireworkPattern): number 
 export type FireworkThermalMix = { whiteCore: number; ember: number }
 
 /** White-hot fuel core cools into the shell color, then a dim red ember. */
+function smoothUnit(value: number): number {
+  return value * value * (3 - 2 * value)
+}
+
 export function getFireworkThermalMix(
   age: number,
   maxLife: number,
@@ -420,9 +424,8 @@ export function getFireworkThermalMix(
   const life = Number.isFinite(maxLife) && maxLife > 0 ? maxLife : 1
   const time = Number.isFinite(age) ? Math.max(0, age) : 0
   const progress = Math.min(1, time / life)
-  const smooth = (value: number) => value * value * (3 - 2 * value)
-  out.whiteCore = 0.68 * (1 - smooth(Math.min(1, progress / 0.16)))
-  out.ember = 0.88 * smooth(Math.max(0, Math.min(1, (progress - 0.72) / 0.28)))
+  out.whiteCore = 0.68 * (1 - smoothUnit(Math.min(1, progress / 0.16)))
+  out.ember = 0.88 * smoothUnit(Math.max(0, Math.min(1, (progress - 0.72) / 0.28)))
   return out
 }
 
