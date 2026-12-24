@@ -301,7 +301,7 @@ try {
     if (!(await settingsButton.isVisible())) throw new Error('Topbar settings entry is missing on narrow mobile')
     await settingsButton.tap()
     await narrowPage.locator('#control-panel').waitFor({ state: 'visible' })
-    const advancedControlsVisible = await narrowPage.locator('#physics-scale').isVisible() && await narrowPage.locator('#bloom-strength').isVisible()
+    const advancedControlsVisible = await narrowPage.locator('#physics-scale').isVisible() && await narrowPage.locator('#bloom-strength').isVisible() && await narrowPage.locator('#drawer-pause').isVisible() && await narrowPage.locator('#drawer-clear').isVisible()
     if (!advancedControlsVisible) throw new Error('Physics/Bloom advanced controls are missing from the settings drawer')
     await narrowPage.locator('#panel-collapse').tap()
     await narrowPage.locator('#control-panel').waitFor({ state: 'hidden' })
