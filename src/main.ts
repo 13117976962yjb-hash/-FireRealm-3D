@@ -252,7 +252,7 @@ for (const asset of FIREWORK_MEDIA_ASSETS) {
 }
 
 const stage = document.querySelector<HTMLDivElement>('#stage')!
-const IS_TOUCH_DEVICE = window.matchMedia('(pointer: coarse)').matches || IS_TOUCH_DEVICE
+const IS_TOUCH_DEVICE: boolean = window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 680px)').matches
 const stageHintElement = document.querySelector<HTMLElement>('#stage-hint')!
 let stageHintFadeTimer = window.setTimeout(() => stageHintElement.classList.add('is-faded'), 4000)
 const fadeStageHint = () => {
