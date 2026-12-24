@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getFireworkAirResistanceScale, getMultiBreakSecondaryOffset, injectSparkSizeAttribute } from './firework-visuals'
+import { getFireworkAirResistanceScale, getMultiBreakSecondaryOffset, injectSparkSizeAttribute, getFireworkLateralAcceleration, getFireworkThermalMix } from './firework-visuals'
 
 describe('spark size shader injection', () => {
   it('uses a real newline after the common include', () => {
@@ -291,5 +291,22 @@ describe('HDR 与稳定闪烁安全边界', () => {
     expect(value).toBeGreaterThanOrEqual(0.5)
     expect(value).toBeLessThanOrEqual(1)
     expect(getFireworkStableFlicker(Number.NaN, Infinity)).toBe(0.75)
+  })
+})
+
+
+describe('hot-path scratch outputs', () => {
+  it('reuses caller-owned lateral acceleration storage', () => {
+    const scratch: [number, number] = [0, 0]
+    const result = getFireworkLateralAcceleration('peony', 1, 3, scratch)
+    expect(result).toBe(scratch)
+    expect(result.every(Number.isFinite)).toBe(true)
+  })
+  it('reuses caller-owned thermal mix storage', () => {
+    const scratch = { whiteCore: 0, ember: 0 }
+    const result = getFireworkThermalMix(2, 3, scratch)
+    expect(result).toBe(scratch)
+    expect(result.whiteCore).toBeGreaterThanOrEqual(0)
+    expect(result.ember).toBeGreaterThanOrEqual(0)
   })
 })
