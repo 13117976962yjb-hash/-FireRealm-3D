@@ -261,8 +261,8 @@ try {
         panelOverflowY: getComputedStyle(document.querySelector('#control-panel')).overflowY,
       }
     })
-    if (panelLayout.panel.height < panelLayout.viewportHeight * 0.25 ||
-        panelLayout.panel.height > panelLayout.viewportHeight * 0.35 ||
+    if (panelLayout.panel.height < panelLayout.viewportHeight * 0.18 ||
+        panelLayout.panel.height > panelLayout.viewportHeight * 0.27 ||
         panelLayout.panel.top <= panelLayout.stage.top ||
         panelLayout.panelOverflowY !== 'auto') {
       throw new Error(`Mobile settings drawer is not usable or covers the entire stage: ${JSON.stringify(panelLayout)}`)
@@ -317,8 +317,8 @@ try {
       const rect = el.getBoundingClientRect()
       return { height: rect.height, viewportHeight: window.innerHeight, overflowY: getComputedStyle(el).overflowY }
     })
-    if (drawerGeometry.height < drawerGeometry.viewportHeight * 0.25 ||
-        drawerGeometry.height > drawerGeometry.viewportHeight * 0.35 ||
+    if (drawerGeometry.height < drawerGeometry.viewportHeight * 0.18 ||
+        drawerGeometry.height > drawerGeometry.viewportHeight * 0.27 ||
         drawerGeometry.overflowY !== 'auto') {
       throw new Error(`Mobile settings drawer is clipped or oversized: ${JSON.stringify(drawerGeometry)}`)
     }
@@ -365,7 +365,7 @@ try {
     if (toolbarLayout.scrollWidth > toolbarLayout.clientWidth + 1 || toolbarLayout.controls.some(item => !item.visible || !item.inside)) {
       throw new Error(`Mobile toolbar controls are clipped: ${JSON.stringify(toolbarLayout)}`)
     }
-    if (narrowLayout.clearStageRatio < 0.55 || narrowLayout.panelHeight > 220) {
+    if (narrowLayout.clearStageRatio < 0.55 || narrowLayout.panelHeight > 170) {
       throw new Error(`Narrow mobile controls obscure too much of the canvas: ${JSON.stringify(narrowLayout)}`)
     }
     const drawingLaunch = narrowPage.locator('#draw-launch')
