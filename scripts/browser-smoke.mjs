@@ -241,7 +241,7 @@ try {
     await mobilePage.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
     // Verify the control panel can be collapsed after the launch workflow,
-    // then reopened without consuming more than one-third of the canvas.
+    // then reopened as a bounded, internally scrollable mobile bottom sheet.
     if (await mobilePanel.isVisible()) {
       await mobilePage.locator('#panel-collapse').tap()
       await mobilePanel.waitFor({ state: 'hidden' })
@@ -259,8 +259,11 @@ try {
         panelMaxHeight: getComputedStyle(document.querySelector('#control-panel')).maxHeight,
       }
     })
-    if (panelLayout.clearStageRatio < 2 / 3) {
-      throw new Error(`Mobile controls obscure too much of the canvas: ${JSON.stringify(panelLayout)}`)
+    if (panelLayout.panel.height < panelLayout.stage.height * 0.45 ||
+        panelLayout.panel.height > window.innerHeight * 0.70 ||
+        panelLayout.panel.top <= panelLayout.stage.top ||
+        getComputedStyle(document.querySelector('#control-panel')).overflowY !== 'auto') {
+      throw new Error(`Mobile settings drawer is not usable or covers the entire stage: ${JSON.stringify(panelLayout)}`)
     }
     await mobilePage.locator('#panel-collapse').tap()
     await mobilePage.waitForFunction(() => document.querySelector('#control-panel').getAttribute('aria-hidden') === 'true')
@@ -312,8 +315,10 @@ try {
       const rect = el.getBoundingClientRect()
       return { height: rect.height, viewportHeight: window.innerHeight, overflowY: getComputedStyle(el).overflowY }
     })
-    if (drawerGeometry.height < drawerGeometry.viewportHeight * 0.45 || drawerGeometry.overflowY !== 'auto') {
-      throw new Error(`Mobile settings drawer is clipped: ${JSON.stringify(drawerGeometry)}`)
+    if (drawerGeometry.height < drawerGeometry.viewportHeight * 0.45 ||
+        drawerGeometry.height > drawerGeometry.viewportHeight * 0.70 ||
+        drawerGeometry.overflowY !== 'auto') {
+      throw new Error(`Mobile settings drawer is clipped or oversized: ${JSON.stringify(drawerGeometry)}`)
     }
     await narrowPage.locator('#panel-collapse').tap()
     await narrowPage.locator('#control-panel').waitFor({ state: 'hidden' })
