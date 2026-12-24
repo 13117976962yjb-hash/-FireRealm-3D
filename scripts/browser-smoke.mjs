@@ -60,6 +60,11 @@ try {
   await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
   await page.waitForSelector('#stage canvas', { timeout: 15_000 })
   await page.waitForFunction(() => !document.querySelector('#loading'), { timeout: 15_000 })
+  await page.waitForFunction(() => document.querySelector('#stage-hint')?.classList.contains('is-faded'), { timeout: 5_000 })
+  const overlayAboveToolbar = await page.evaluate(() =>
+    Number(getComputedStyle(document.querySelector('#firework-result')).zIndex) >
+    Number(getComputedStyle(document.querySelector('#stage-toolbar')).zIndex))
+  if (!overlayAboveToolbar) throw new Error('Save-result overlay must render above the floating toolbar')
   const toolbarReady = await page.evaluate(() => {
     const toolbar = document.querySelector('#stage-toolbar')
     return Boolean(toolbar &&
