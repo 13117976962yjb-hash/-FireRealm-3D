@@ -67,7 +67,7 @@ root.innerHTML = `
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark">焰</span><span><b>焰界</b><small>三维烟花创作引擎</small></span></a>
       <div class="top-actions">
-        <span class="status"><i></i> 本地实时渲染</span><button id="gallery-open" class="sound-toggle" type="button">作品库</button><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button>
+        <span class="status"><i></i> 本地实时渲染</span><button id="gallery-open" class="sound-toggle" type="button">作品库</button><button id="sound-toggle" class="sound-toggle" aria-pressed="true">声音：开</button><button id="settings-open" class="sound-toggle settings-open" type="button" aria-controls="control-panel" aria-expanded="false">⚙ 设置</button>
         <button id="fullscreen" class="icon-btn" aria-label="全屏">⛶</button>
       </div>
     </header>
@@ -86,7 +86,7 @@ root.innerHTML = `
           <div id="toolbar-colors" class="toolbar-group toolbar-colors" aria-label="配色方案"></div>
           <div id="toolbar-actions" class="toolbar-group"></div>
           <div id="toolbar-quality" class="toolbar-group toolbar-quality"></div>
-          <button id="panel-reopen" class="toolbar-button" type="button" hidden>⚙ 高级</button>
+          <button id="panel-reopen" class="toolbar-button" type="button" hidden>⚙ 设置</button>
           <button id="immersive-toggle" class="toolbar-button" type="button">沉浸</button>
           <button id="immersive-exit" class="toolbar-button" type="button" hidden>退出沉浸</button>
         </div>
@@ -168,6 +168,13 @@ root.innerHTML = `
           <div class="label-row"><label for="power">爆炸规模</label><output id="power-value">中等</output></div>
           <input id="power" type="range" min="0" max="2" value="1" />
         </div>
+        <div class="control-block advanced-tuning">
+          <div class="label-row"><label for="physics-scale">物理参数 · 重力</label><output id="physics-scale-value">100%</output></div>
+          <input id="physics-scale" type="range" min="60" max="140" step="5" value="100" />
+          <div class="label-row"><label for="bloom-strength">Bloom 光晕强度</label><output id="bloom-strength-value">100%</output></div>
+          <input id="bloom-strength" type="range" min="0" max="150" step="5" value="100" />
+          <p class="scene-description">调整只影响本机实时渲染；手机均衡档会自动限制拖尾与 Bloom 开销。</p>
+        </div>
         <div class="control-block">
           <label>色彩主题</label>
           <div class="colors">
@@ -186,8 +193,8 @@ root.innerHTML = `
           </div>
         </div>
         <div class="button-row">
-          <button id="launch" class="primary"><span>✦</span> 发射烟花</button>
-          <button id="auto" class="secondary">自动演示：关</button>
+          <button id="launch" class="primary"><span>✦</span> 发射</button>
+          <button id="auto" class="secondary" title="自动演示">演示</button>
         </div>
         <div class="button-row lower">
           <button id="pause" class="text-btn">Ⅱ 暂停</button>
@@ -244,6 +251,15 @@ for (const asset of FIREWORK_MEDIA_ASSETS) {
 }
 
 const stage = document.querySelector<HTMLDivElement>('#stage')!
+const IS_TOUCH_DEVICE = window.matchMedia('(pointer: coarse)').matches || IS_TOUCH_DEVICE
+const stageHintElement = document.querySelector<HTMLElement>('#stage-hint')!
+let stageHintFadeTimer = window.setTimeout(() => stageHintElement.classList.add('is-faded'), 4000)
+const fadeStageHint = () => {
+  window.clearTimeout(stageHintFadeTimer)
+  stageHintElement.classList.add('is-faded')
+}
+stage.addEventListener('pointerdown', fadeStageHint, { once: true })
+document.addEventListener('keydown', fadeStageHint, { once: true })
 const toolbar = document.querySelector<HTMLElement>('#stage-toolbar')!
 const controlPanelElement = document.querySelector<HTMLElement>('#control-panel')!
 const launchToolbarGroup = document.querySelector<HTMLElement>('#toolbar-launch')!
@@ -429,7 +445,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
 camera.position.set(0, 8, 34)
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
 renderer.autoClear = true
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(max-width: 680px)').matches ? 1.25 : 1.8))
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH_DEVICE ? 1.5 : 1.8))
 renderer.setSize(stage.clientWidth, stage.clientHeight)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.08
@@ -606,7 +622,14 @@ const MAX_PENDING_LAUNCHES = 20
 const MAX_FOUNTAIN_EMITTERS = 2
 // 每个爆炸组维护活跃粒子计数，避免粒子死亡时反复全表扫描。
 const groupParticleCounts = new Map<THREE.Group, number>()
-const TRAIL_POINT_COUNT = 10
+const dirtyParticleGroups = new Set<THREE.Group>()
+const thermalMixScratch = { whiteCore: 0, ember: 0 }
+const lateralAccelerationScratch: [number, number] = [0, 0]
+const THERMAL_WHITE_CORE_COLOR = new THREE.Color(0xfff2d6)
+const THERMAL_EMBER_COLOR = new THREE.Color(0x641b12)
+let physicsGravityMultiplier = 1
+let bloomStrengthMultiplier = 1
+const TRAIL_POINT_COUNT = IS_TOUCH_DEVICE ? 6 : 10
 const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
 // Reuse scratch vectors in the 120 Hz trail update; per-segment allocations caused avoidable GC pressure.
 const trailTangentScratch = new THREE.Vector3()
@@ -703,10 +726,10 @@ function setMaterialToneMapping(material: THREE.Material | THREE.Material[], ena
 let previousVisualPipelineKey = ''
 function configureVisualPipeline(width = stage.clientWidth, height = stage.clientHeight) {
   const profile = getCurrentRenderProfile()
-  const isMobile = window.matchMedia('(max-width: 680px)').matches
+  const isMobile = IS_TOUCH_DEVICE
   const effects = getVisualEffectsProfile(quality, isMobile, profile.tier)
   bloomPass.enabled = effects.bloomEnabled
-  bloomPass.strength = effects.bloomStrength
+  bloomPass.strength = effects.bloomStrength * bloomStrengthMultiplier
   bloomPass.radius = 0.34
   bloomPass.threshold = 1.05
   // The composer path tone-maps once in OutputPass; direct low-quality rendering
@@ -744,7 +767,7 @@ function getCurrentRenderProfile() {
   const nav = navigator as Navigator & { deviceMemory?: number }
   return getDeviceRenderProfile({
     quality,
-    isMobile: window.matchMedia('(max-width: 680px)').matches,
+    isMobile: IS_TOUCH_DEVICE,
     hardwareConcurrency: navigator.hardwareConcurrency || 4,
     deviceMemory: nav.deviceMemory || 4,
     devicePixelRatio: window.devicePixelRatio || 1,
@@ -791,7 +814,7 @@ function disposeParticleGroup(group: THREE.Group) {
 }
 
 function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCustom = false) {
-  const smokeEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)
+  const smokeEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
   const toneMapped = !smokeEffects.bloomEnabled
   const profile = getSmokeBurstProfile(isCustom, quality)
   const puffs = createSmokePuffs(origin, profile.count, Math.random, isCustom)
@@ -865,9 +888,9 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
 
   const preset = getFireworkPreset(presetId)
   const renderProfile = getCurrentRenderProfile()
-  const burstEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, renderProfile.tier)
+  const burstEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, renderProfile.tier)
   const toneMapped = !burstEffects.bloomEnabled
-  const baseCount = getBurstTargetParticleCount(quality, window.matchMedia('(max-width: 680px)').matches, renderProfile.tier)
+  const baseCount = getBurstTargetParticleCount(quality, IS_TOUCH_DEVICE, renderProfile.tier)
   const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
   if (count === 0) return false
@@ -1110,7 +1133,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
 
 function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: THREE.Vector3, customShape?: DrawingStroke[]) {
   if (!isFiniteVector3(target)) return false
-  const rocketEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)
+  const rocketEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
   const toneMapped = !rocketEffects.bloomEnabled
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= getParticleLimit() * 0.88) return false
   playRocketLaunchSound()
@@ -1381,8 +1404,9 @@ function animate() {
         smokeClouds.splice(i, 1)
       }
     }
-    const dirtyGroups = new Set<THREE.Group>()
-    const ribbonTrailsEnabled = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier).ribbonTrails
+    const dirtyGroups = dirtyParticleGroups
+    dirtyGroups.clear()
+    const ribbonTrailsEnabled = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier).ribbonTrails
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]
       const particleInputValid = isFiniteVector3(p.position) && isFiniteVector3(p.velocity) &&
@@ -1395,7 +1419,7 @@ function animate() {
       } else {
         p.life -= dt
         p.age += dt
-        stepParticle(p.position, p.velocity, dt, p.custom ? 0.08 : getFireworkGravityScale(p.pattern), p.custom ? 1 : getFireworkAirResistanceScale(p.pattern))
+        stepParticle(p.position, p.velocity, dt, (p.custom ? 0.08 : getFireworkGravityScale(p.pattern)) * physicsGravityMultiplier, p.custom ? 1 : getFireworkAirResistanceScale(p.pattern))
         if (!isFiniteVector3(p.position) || !isFiniteVector3(p.velocity) || !Number.isFinite(p.life) || !Number.isFinite(p.age)) {
           p.life = 0
           p.position.set(0, -10000, 0)
@@ -1403,7 +1427,7 @@ function animate() {
         }
       }
       if (!p.custom) {
-        const [lateralX, lateralZ] = getFireworkLateralAcceleration(p.pattern, p.age, p.index)
+        const [lateralX, lateralZ] = getFireworkLateralAcceleration(p.pattern, p.age, p.index, lateralAccelerationScratch)
         p.velocity.x += lateralX * dt
         p.velocity.z += lateralZ * dt
       }
@@ -1437,9 +1461,9 @@ function animate() {
         const transition = THREE.MathUtils.smoothstep(p.age / p.maxLife, 0.25, 0.82)
         displayColor.lerp(COLOR_CHANGE_TARGET, transition)
       }
-      const thermal = getFireworkThermalMix(p.age, p.maxLife)
-      if (thermal.whiteCore > 0) displayColor.lerp(new THREE.Color(0xfff2d6), thermal.whiteCore)
-      if (thermal.ember > 0) displayColor.lerp(new THREE.Color(0x641b12), thermal.ember)
+      const thermal = getFireworkThermalMix(p.age, p.maxLife, thermalMixScratch)
+      if (thermal.whiteCore > 0) displayColor.lerp(THERMAL_WHITE_CORE_COLOR, thermal.whiteCore)
+      if (thermal.ember > 0) displayColor.lerp(THERMAL_EMBER_COLOR, thermal.ember)
       fade *= getFireworkEndFlicker(p.pattern, p.age, p.maxLife, p.flickerId)
       dirtyGroups.add(p.group)
 
@@ -1584,7 +1608,7 @@ function animate() {
   waterUniforms.uPulseAge.value = waterPulseAge
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   updateBackdrop()
-  const renderEffects = getVisualEffectsProfile(quality, window.matchMedia('(max-width: 680px)').matches, getCurrentRenderProfile().tier)
+  const renderEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
   if (renderEffects.bloomEnabled) composer.render()
   else renderer.render(scene, camera)
   if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
@@ -1600,7 +1624,7 @@ function animate() {
     if (fpsElement) fpsElement.textContent = String(fps)
     if (particleElement) particleElement.textContent = String(particles.length)
     if (qualityElement) qualityElement.textContent = quality
-    const mobile = window.matchMedia('(max-width: 680px)').matches
+    const mobile = IS_TOUCH_DEVICE
     const profile = getCurrentRenderProfile()
     const nextPixelRatio = getAdaptivePixelRatio(renderer.getPixelRatio(), profile.pixelRatio, fps, mobile)
     if (Math.abs(nextPixelRatio - renderer.getPixelRatio()) >= 0.01) {
@@ -1851,6 +1875,7 @@ function setControlPanelCollapsed(collapsed: boolean) {
   root.classList.toggle('panel-collapsed', collapsed)
   panelCollapseButton.setAttribute('aria-expanded', String(!collapsed))
   panelCollapseButton.textContent = collapsed ? '展开' : '收起'
+  document.querySelector<HTMLButtonElement>('#settings-open')?.setAttribute('aria-expanded', String(!collapsed))
   panelReopenButton.hidden = !collapsed
   controlPanel.setAttribute('aria-hidden', String(collapsed))
   if ('inert' in controlPanel) controlPanel.inert = collapsed
@@ -1858,8 +1883,10 @@ function setControlPanelCollapsed(collapsed: boolean) {
 }
 panelCollapseButton.addEventListener('click', () => setControlPanelCollapsed(true))
 panelReopenButton.addEventListener('click', () => setControlPanelCollapsed(false))
+const settingsOpenButton = document.querySelector<HTMLButtonElement>('#settings-open')!
+settingsOpenButton.addEventListener('click', () => setControlPanelCollapsed(false))
 // 桌面与手机统一采用单层高级抽屉；高频操作始终留在画布底部工具栏。
-if (window.matchMedia('(max-width: 680px)').matches) setControlPanelCollapsed(true)
+if (IS_TOUCH_DEVICE) setControlPanelCollapsed(true)
 const immersiveToggle = document.querySelector<HTMLButtonElement>('#immersive-toggle')!
 const immersiveExit = document.querySelector<HTMLButtonElement>('#immersive-exit')!
 function setImmersiveMode(enabled: boolean) {
@@ -2301,13 +2328,14 @@ document.querySelector('#sound-toggle')!.addEventListener('click', e => {
 })
 document.querySelector('#auto')!.addEventListener('click', e => {
   auto = !auto
-  ;(e.currentTarget as HTMLButtonElement).textContent = auto ? '自动演示：开' : '自动演示：关'
+  ;(e.currentTarget as HTMLButtonElement).textContent = auto ? '演示中' : '演示'
   ;(e.currentTarget as HTMLButtonElement).classList.toggle('active', auto)
 })
 document.querySelector('#pause')!.addEventListener('click', e => {
   paused = !paused
   ;(e.currentTarget as HTMLButtonElement).textContent = paused ? '▶ 继续' : 'Ⅱ 暂停'
 })
+document.querySelector('#clear')!.textContent = '清空'
 document.querySelector('#clear')!.addEventListener('click', () => {
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
   particles.length = 0
@@ -2337,9 +2365,27 @@ document.querySelector('#clear')!.addEventListener('click', () => {
   showQueue.length = 0
   showRunning = false
 })
+function restoreViewportRendering() {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (activeBackgroundTexture) {
+      fitBackgroundTexture(activeBackgroundTexture)
+      backgroundMaterial.map = activeBackgroundTexture
+      backgroundMaterial.needsUpdate = true
+    }
+    resize()
+    updateBackdrop()
+  }))
+}
+document.addEventListener('fullscreenchange', restoreViewportRendering)
+window.addEventListener('orientationchange', restoreViewportRendering)
 document.querySelector('#fullscreen')!.addEventListener('click', () => {
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()
-  else document.exitFullscreen?.()
+  if (!document.fullscreenElement) {
+    const request = document.documentElement.requestFullscreen?.()
+    request?.catch(() => { /* Browser permission denial leaves the normal viewport usable. */ })
+  } else {
+    const exit = document.exitFullscreen?.()
+    exit?.catch(() => { /* Browser-level fullscreen exit denial is non-fatal. */ })
+  }
 })
 const showSelect = document.querySelector<HTMLSelectElement>('#show-plan')!
 const showDescription = document.querySelector<HTMLElement>('#show-description')!
@@ -2395,6 +2441,15 @@ document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => bt
 document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e => {
   power = Number((e.target as HTMLInputElement).value)
   document.querySelector('#power-value')!.textContent = ['小型', '中等', '大型'][power]
+})
+document.querySelector<HTMLInputElement>('#physics-scale')!.addEventListener('input', e => {
+  physicsGravityMultiplier = Number((e.target as HTMLInputElement).value) / 100
+  document.querySelector('#physics-scale-value')!.textContent = Math.round(physicsGravityMultiplier * 100) + '%'
+})
+document.querySelector<HTMLInputElement>('#bloom-strength')!.addEventListener('input', e => {
+  bloomStrengthMultiplier = Number((e.target as HTMLInputElement).value) / 100
+  document.querySelector('#bloom-strength-value')!.textContent = Math.round(bloomStrengthMultiplier * 100) + '%'
+  configureVisualPipeline()
 })
 
 const activePointers = new Map<number, { x: number; y: number }>()
