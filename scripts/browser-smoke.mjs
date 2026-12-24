@@ -308,6 +308,13 @@ try {
     await narrowPage.locator('#control-panel').waitFor({ state: 'visible' })
     const advancedControlsVisible = await narrowPage.locator('#drawer-quality').isVisible() && await narrowPage.locator('#physics-scale').isVisible() && await narrowPage.locator('#bloom-strength').isVisible() && await narrowPage.locator('#drawer-pause').isVisible() && await narrowPage.locator('#drawer-clear').isVisible()
     if (!advancedControlsVisible) throw new Error('Physics/Bloom advanced controls are missing from the settings drawer')
+    const drawerGeometry = await narrowPage.locator('#control-panel').evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      return { height: rect.height, viewportHeight: window.innerHeight, overflowY: getComputedStyle(el).overflowY }
+    })
+    if (drawerGeometry.height < drawerGeometry.viewportHeight * 0.45 || drawerGeometry.overflowY !== 'auto') {
+      throw new Error(`Mobile settings drawer is clipped: ${JSON.stringify(drawerGeometry)}`)
+    }
     await narrowPage.locator('#panel-collapse').tap()
     await narrowPage.locator('#control-panel').waitFor({ state: 'hidden' })
     if (!(await narrowPage.locator('#panel-reopen').isVisible())) throw new Error('Collapsed settings drawer has no reopen control')
