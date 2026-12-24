@@ -56,7 +56,8 @@ describe('档位相关视觉后处理策略', () => {
     const { getVisualEffectsProfile } = await import('./render-profile')
     expect(getVisualEffectsProfile('省电', true, 'mobile-low').bloomEnabled).toBe(false)
     expect(getVisualEffectsProfile('均衡', true, 'mobile-low').bloomEnabled).toBe(false)
-    expect(getVisualEffectsProfile('均衡', true, 'mobile-standard').bloomScale).toBeLessThan(0.5)
+    expect(getVisualEffectsProfile('均衡', true, 'mobile-standard').bloomScale).toBeLessThan(0.2)
+    expect(getVisualEffectsProfile('均衡', true, 'mobile-standard').ribbonTrails).toBe(false)
   })
   it('仅中高画质启用宽度拖尾', async () => {
     const { getVisualEffectsProfile } = await import('./render-profile')
@@ -76,5 +77,7 @@ describe('单发烟花目标密度', () => {
     expect(getBurstTargetParticleCount('极致', false, 'desktop')).toBeGreaterThanOrEqual(1500)
     expect(getBurstTargetParticleCount('极致', false, 'desktop')).toBeLessThanOrEqual(2800)
     expect(getBurstTargetParticleCount('极致', true, 'mobile-low')).toBeLessThanOrEqual(1200)
+    expect(getBurstTargetParticleCount('均衡', true, 'mobile-standard')).toBeGreaterThanOrEqual(350)
+    expect(getBurstTargetParticleCount('均衡', true, 'mobile-standard')).toBeLessThanOrEqual(500)
   })
 })
