@@ -173,6 +173,7 @@ root.innerHTML = `
           <input id="physics-scale" type="range" min="60" max="140" step="5" value="100" />
           <div class="label-row"><label for="bloom-strength">Bloom 光晕强度</label><output id="bloom-strength-value">100%</output></div>
           <input id="bloom-strength" type="range" min="0" max="150" step="5" value="100" />
+          <div class="drawer-quick-actions"><button id="drawer-pause" type="button">Ⅱ 暂停</button><button id="drawer-clear" type="button">清空夜空</button></div>
           <p class="scene-description">调整只影响本机实时渲染；手机均衡档会自动限制拖尾与 Bloom 开销。</p>
         </div>
         <div class="control-block">
@@ -2333,8 +2334,12 @@ document.querySelector('#auto')!.addEventListener('click', e => {
 })
 document.querySelector('#pause')!.addEventListener('click', e => {
   paused = !paused
-  ;(e.currentTarget as HTMLButtonElement).textContent = paused ? '▶ 继续' : 'Ⅱ 暂停'
+  const label = paused ? '▶ 继续' : 'Ⅱ 暂停'
+  ;(e.currentTarget as HTMLButtonElement).textContent = label
+  document.querySelector<HTMLButtonElement>('#drawer-pause')!.textContent = label
 })
+document.querySelector('#drawer-pause')!.addEventListener('click', () => document.querySelector<HTMLButtonElement>('#pause')!.click())
+document.querySelector('#drawer-clear')!.addEventListener('click', () => document.querySelector<HTMLButtonElement>('#clear')!.click())
 document.querySelector('#clear')!.textContent = '清空'
 document.querySelector('#clear')!.addEventListener('click', () => {
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
