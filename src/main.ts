@@ -169,6 +169,8 @@ root.innerHTML = `
           <input id="power" type="range" min="0" max="2" value="1" />
         </div>
         <div class="control-block advanced-tuning">
+          <label for="drawer-quality">画质档位</label>
+          <select id="drawer-quality" aria-label="设置画质档位"><option value="省电">低画质</option><option value="均衡" selected>均衡画质</option><option value="极致">高画质</option></select>
           <div class="label-row"><label for="physics-scale">物理参数 · 重力</label><output id="physics-scale-value">100%</output></div>
           <input id="physics-scale" type="range" min="60" max="140" step="5" value="100" />
           <div class="label-row"><label for="bloom-strength">Bloom 光晕强度</label><output id="bloom-strength-value">100%</output></div>
@@ -2439,6 +2441,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => bt
   document.querySelector('[data-quality].active')?.classList.remove('active')
   btn.classList.add('active')
   quality = btn.dataset.quality as Quality
+  const drawerQuality = document.querySelector<HTMLSelectElement>('#drawer-quality')
+  if (drawerQuality) drawerQuality.value = quality
   adaptivePixelRatio = null
   configureVisualPipeline()
   resize()
@@ -2446,6 +2450,10 @@ document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => bt
 document.querySelector<HTMLInputElement>('#power')!.addEventListener('input', e => {
   power = Number((e.target as HTMLInputElement).value)
   document.querySelector('#power-value')!.textContent = ['小型', '中等', '大型'][power]
+})
+document.querySelector<HTMLSelectElement>('#drawer-quality')!.addEventListener('change', e => {
+  const value = (e.target as HTMLSelectElement).value
+  document.querySelector<HTMLButtonElement>(`[data-quality="${value}"]`)?.click()
 })
 document.querySelector<HTMLInputElement>('#physics-scale')!.addEventListener('input', e => {
   physicsGravityMultiplier = Number((e.target as HTMLInputElement).value) / 100
