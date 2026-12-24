@@ -313,8 +313,14 @@ try {
         panelHeight: panel.height,
         clearStageRatio: Math.max(0, panel.top - stage.top) / stage.height,
         panelMaxHeight: getComputedStyle(document.querySelector('#control-panel')).maxHeight,
+        panelPosition: getComputedStyle(document.querySelector('#control-panel')).position,
+        panelOverflowY: getComputedStyle(document.querySelector('#control-panel')).overflowY,
+        toolbarVisible: getComputedStyle(document.querySelector('#stage-toolbar')).display !== 'none',
       }
     })
+    if (narrowLayout.panelPosition !== 'absolute' || narrowLayout.panelOverflowY !== 'auto' || !narrowLayout.toolbarVisible) {
+      throw new Error(`Narrow mobile drawer or toolbar styles are not applied: ${JSON.stringify(narrowLayout)}`)
+    }
     if (narrowLayout.documentWidth > narrowLayout.viewportWidth) {
       throw new Error(`Narrow mobile controls cause horizontal overflow: ${JSON.stringify(narrowLayout)}`)
     }
