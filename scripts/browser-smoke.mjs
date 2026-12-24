@@ -257,12 +257,13 @@ try {
         panel: { top: panel.top, height: panel.height, width: panel.width },
         clearStageRatio: Math.max(0, panel.top - stage.top) / stage.height,
         panelMaxHeight: getComputedStyle(document.querySelector('#control-panel')).maxHeight,
+        panelOverflowY: getComputedStyle(document.querySelector('#control-panel')).overflowY,
       }
     })
     if (panelLayout.panel.height < panelLayout.stage.height * 0.45 ||
         panelLayout.panel.height > window.innerHeight * 0.70 ||
         panelLayout.panel.top <= panelLayout.stage.top ||
-        getComputedStyle(document.querySelector('#control-panel')).overflowY !== 'auto') {
+        panelLayout.panelOverflowY !== 'auto') {
       throw new Error(`Mobile settings drawer is not usable or covers the entire stage: ${JSON.stringify(panelLayout)}`)
     }
     await mobilePage.locator('#panel-collapse').tap()
