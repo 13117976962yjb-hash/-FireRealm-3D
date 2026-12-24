@@ -89,7 +89,7 @@ select option{background:#111a2d;color:#e8edf9}
 @media(max-width:680px){.firework-viewing .stage{height:100svh}.firework-viewing .return-create{top:12px;left:12px;min-height:38px}.firework-viewing .stage-hint{bottom:12px}}
 
 /* 演出结果与本机作品库 */
-.overlay-panel{position:absolute;z-index:12;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));max-height:min(86vh,820px);overflow:auto;padding:24px;border:1px solid #d8b47b55;border-radius:18px;background:linear-gradient(155deg,rgba(17,26,45,.97),rgba(6,11,23,.98));box-shadow:0 24px 90px #000b;backdrop-filter:blur(18px);color:#f2f4fa}
+.overlay-panel{position:absolute;z-index:30;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));max-height:min(86vh,820px);overflow:auto;padding:24px;border:1px solid #d8b47b55;border-radius:18px;background:linear-gradient(155deg,rgba(17,26,45,.97),rgba(6,11,23,.98));box-shadow:0 24px 90px #000b;backdrop-filter:blur(18px);color:#f2f4fa}
 .overlay-panel[hidden]{display:none}
 .overlay-eyebrow{color:#d6a968;font-size:9px;letter-spacing:2px}
 .overlay-panel h2{margin:8px 0 16px;font-size:22px;letter-spacing:1px}
@@ -402,3 +402,42 @@ body{min-width:320px}
 
 .firework-viewing .stage-hint{bottom:76px}
 @media(max-width:680px){.firework-viewing .stage-hint{bottom:65px}}
+
+/* Mobile regression fixes: two-row toolbar, reachable settings, and modal stacking. */
+.settings-open{border-color:#d9aa6d88;color:#f3c98f}
+@media(max-width:680px){
+  .top-actions{gap:6px}
+  .top-actions .status{display:none}
+  .top-actions .sound-toggle{padding:6px 7px;font-size:8px}
+  .settings-open{min-width:42px}
+  .overlay-panel{z-index:30}
+}
+@media(max-width:640px){
+  .stage-toolbar{display:grid;grid-template-columns:max-content minmax(66px,1fr) 82px 40px;grid-template-rows:34px 34px;align-content:center;justify-content:stretch;align-items:center;gap:4px 5px;min-height:84px;padding:7px;overflow:hidden;white-space:normal}
+  .stage-toolbar>*{min-width:0;flex:initial}
+  #toolbar-launch{grid-column:1;grid-row:1}
+  #toolbar-preset{grid-column:2;grid-row:1;min-width:0}
+  #toolbar-actions{grid-column:3;grid-row:1;justify-content:center}
+  #panel-reopen{grid-column:4;grid-row:1;padding:0 4px;font-size:8px}
+  #toolbar-colors{grid-column:1 / span 2;grid-row:2;justify-content:flex-start}
+  #toolbar-quality{grid-column:3;grid-row:2;justify-content:center}
+  #immersive-toggle,#immersive-exit{grid-column:4;grid-row:2;padding:0 3px;font-size:8px}
+  #toolbar-launch #launch{min-width:47px;height:32px;padding:0 5px;font-size:9px}
+  #toolbar-launch #auto{min-width:31px;height:32px;padding:0 4px;font-size:8px}
+  #toolbar-preset select{width:100%;min-width:0;height:32px;min-height:32px;padding:0 3px;font-size:8px}
+  #toolbar-colors .colors{gap:3px}
+  #toolbar-colors .color{width:13px;height:13px;min-width:13px}
+  #toolbar-actions button{min-width:32px;height:32px;padding:0 3px;font-size:8px}
+  #toolbar-quality .quality{gap:2px}
+  #toolbar-quality .quality button{min-width:24px;height:32px;padding:0 3px;font-size:8px}
+  .stage-wrap>.stage,.panel-collapsed .stage-wrap>.stage{height:calc(100dvh - 178px);min-height:390px}
+}
+@media(max-width:360px){
+  .shell{padding-left:8px;padding-right:8px}
+  .topbar{gap:5px}.top-actions{gap:4px}
+  .top-actions .sound-toggle{padding:5px;font-size:8px}
+  .settings-open{min-width:38px}
+  .stage-toolbar{left:3px;right:3px;grid-template-columns:max-content minmax(58px,1fr) 76px 36px;column-gap:3px;padding:6px}
+  #toolbar-actions button{min-width:29px}
+  #toolbar-quality .quality button{min-width:22px}
+}
