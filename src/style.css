@@ -441,3 +441,6 @@ body{min-width:320px}
   #toolbar-actions button{min-width:29px}
   #toolbar-quality .quality button{min-width:22px}
 }
+
+.drawer-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.drawer-quick-actions button{min-height:36px;border:1px solid #ffffff22;border-radius:8px;background:#ffffff0a;color:#d9e1f1;font-size:10px}
