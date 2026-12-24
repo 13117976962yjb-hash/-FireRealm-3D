@@ -385,7 +385,7 @@ body{min-width:320px}
   #toolbar-actions button{height:34px;min-width:33px;padding:0 5px}
   #toolbar-quality .quality{gap:2px}
   #toolbar-quality .quality button{min-width:26px;height:34px;padding:0 4px;font-size:8px}
-  .stage-wrap>#control-panel{top:auto;right:7px;bottom:62px;left:7px;width:auto;max-height:17dvh;padding:12px;border-radius:12px}
+  .stage-wrap>#control-panel{top:auto;right:7px;bottom:96px;left:7px;width:auto;height:30dvh;max-height:30dvh;min-height:0;padding:12px;border-radius:12px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
   .stage-wrap>#control-panel .panel-heading h1{font-size:17px}
   .real-background-controls{grid-template-columns:auto minmax(0,1fr);gap:6px;padding:8px}
   .real-background-controls button{grid-column:1/-1;width:100%}
@@ -431,7 +431,7 @@ body{min-width:320px}
   #toolbar-quality .quality{gap:2px}
   #toolbar-quality .quality button{min-width:24px;height:32px;padding:0 3px;font-size:8px}
   .stage-wrap>.stage,.panel-collapsed .stage-wrap>.stage{height:calc(100dvh - 142px);min-height:390px}
-  .stage-wrap>#control-panel{top:auto;right:7px;bottom:96px;left:7px;width:auto;height:auto;max-height:min(66dvh,560px);min-height:45dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+  .stage-wrap>#control-panel{top:auto;right:7px;bottom:96px;left:7px;width:auto;height:30dvh;max-height:30dvh;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 }
 @media(max-width:360px){
   .shell{padding-left:8px;padding-right:8px}
