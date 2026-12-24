@@ -310,6 +310,7 @@ try {
     if (!advancedControlsVisible) throw new Error('Physics/Bloom advanced controls are missing from the settings drawer')
     await narrowPage.locator('#panel-collapse').tap()
     await narrowPage.locator('#control-panel').waitFor({ state: 'hidden' })
+    if (!(await narrowPage.locator('#panel-reopen').isVisible())) throw new Error('Collapsed settings drawer has no reopen control')
     if (!String(narrowInitial.renderTier).startsWith('mobile-') || narrowInitial.renderPixelRatio > 1.5 || narrowInitial.particleLimit < 850) {
       throw new Error(`Narrow mobile adaptive render profile failed: ${JSON.stringify(narrowInitial)}`)
     }
@@ -339,7 +340,7 @@ try {
     }
     const toolbarLayout = await narrowPage.locator('#stage-toolbar').evaluate(element => {
       const root = element.getBoundingClientRect()
-      const ids = ['#toolbar-launch', '#toolbar-preset', '#toolbar-colors', '#toolbar-actions', '#toolbar-quality', '#panel-reopen', '#immersive-toggle']
+      const ids = ['#toolbar-launch', '#toolbar-preset', '#toolbar-colors', '#toolbar-actions', '#toolbar-quality', '#immersive-toggle']
       const controls = ids.map(id => {
         const node = document.querySelector(id)
         const rect = node.getBoundingClientRect()
