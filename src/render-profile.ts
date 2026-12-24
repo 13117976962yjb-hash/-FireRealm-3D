@@ -85,7 +85,7 @@ export function getVisualEffectsProfile(quality: RenderQuality, isMobile: boolea
   if (tier === 'mobile-low') {
     return quality === '极致'
       ? { bloomEnabled: true, bloomScale: 0.22, bloomStrength: 0.16, ribbonTrails: false }
-      : { bloomEnabled: false, bloomScale: 0, bloomStrength: 0, ribbonTrails: true }
+      : { bloomEnabled: false, bloomScale: 0, bloomStrength: 0, ribbonTrails: false }
   }
   return quality === '极致'
     ? { bloomEnabled: true, bloomScale: 0.38, bloomStrength: 0.30, ribbonTrails: true }
