@@ -445,3 +445,11 @@ body{min-width:320px}
 
 .drawer-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .drawer-quick-actions button{min-height:36px;border:1px solid #ffffff22;border-radius:8px;background:#ffffff0a;color:#d9e1f1;font-size:10px}
+
+
+/* Settings-open mobile layout: keep the full canvas band visible; move the compact toolbar above the drawer. */
+@media(max-width:680px){
+  .stage-toolbar{top:6px;bottom:auto}
+  .stage-wrap>#control-panel{top:auto;right:7px;bottom:8px;left:7px;height:22dvh;max-height:22dvh;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+  .firework-immersive .stage-toolbar{top:auto;bottom:8px}
+}
