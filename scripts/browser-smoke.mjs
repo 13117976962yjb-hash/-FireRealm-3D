@@ -261,11 +261,14 @@ try {
         panelOverflowY: getComputedStyle(document.querySelector('#control-panel')).overflowY,
       }
     })
+    const toolbarBounds = await mobilePage.locator('#stage-toolbar').boundingBox()
     if (panelLayout.panel.height < panelLayout.viewportHeight * 0.18 ||
         panelLayout.panel.height > panelLayout.viewportHeight * 0.27 ||
+        panelLayout.clearStageRatio < 0.667 ||
         panelLayout.panel.top <= panelLayout.stage.top ||
-        panelLayout.panelOverflowY !== 'auto') {
-      throw new Error(`Mobile settings drawer is not usable or covers the entire stage: ${JSON.stringify(panelLayout)}`)
+        panelLayout.panelOverflowY !== 'auto' ||
+        (toolbarBounds && toolbarBounds.y + toolbarBounds.height >= panelLayout.panel.top)) {
+      throw new Error(`Mobile settings drawer does not preserve two-thirds canvas visibility or overlaps toolbar: ${JSON.stringify({ panelLayout, toolbarBounds })}`)
     }
     await mobilePage.locator('#panel-collapse').tap()
     await mobilePage.waitForFunction(() => document.querySelector('#control-panel').getAttribute('aria-hidden') === 'true')
@@ -365,12 +368,24 @@ try {
     if (toolbarLayout.scrollWidth > toolbarLayout.clientWidth + 1 || toolbarLayout.controls.some(item => !item.visible || !item.inside)) {
       throw new Error(`Mobile toolbar controls are clipped: ${JSON.stringify(toolbarLayout)}`)
     }
-    if (narrowLayout.clearStageRatio < 0.55 || narrowLayout.panelHeight > 170) {
-      throw new Error(`Narrow mobile controls obscure too much of the canvas: ${JSON.stringify(narrowLayout)}`)
+    if (narrowLayout.clearStageRatio < 0.667 || narrowLayout.panelHeight > 170) {
+      throw new Error(`Narrow mobile controls obscure more than one-third of the canvas: ${JSON.stringify(narrowLayout)}`)
+    }
+    const narrowToolbar = await narrowPage.locator('#stage-toolbar').boundingBox()
+    const narrowPanelBox = await narrowPanel.boundingBox()
+    if (narrowToolbar && narrowPanelBox && narrowToolbar.y + narrowToolbar.height >= narrowPanelBox.y) {
+      throw new Error(`Narrow mobile toolbar overlaps the settings drawer: ${JSON.stringify({ narrowToolbar, narrowPanelBox })}`)
     }
     const drawingLaunch = narrowPage.locator('#draw-launch')
     await drawingLaunch.scrollIntoViewIfNeeded()
-    if (!(await drawingLaunch.isVisible())) throw new Error('Drawing launch control is not reachable in the narrow mobile drawer')
+    const drawingLaunchReachable = await drawingLaunch.evaluate(element => {
+      const panel = document.querySelector('#control-panel').getBoundingClientRect()
+      const control = element.getBoundingClientRect()
+      return control.top >= panel.top && control.bottom <= panel.bottom
+    })
+    if (!(await drawingLaunch.isVisible()) || !drawingLaunchReachable) throw new Error('Drawing launch control is not reachable inside the scrollable narrow mobile drawer')
+    await narrowPanel.evaluate(element => { element.scrollTop = 0 })
+    if (!(await narrowPage.locator('#panel-collapse').isVisible())) throw new Error('Settings drawer close control is not reachable after scrolling back to top')
     await narrowPage.setViewportSize({ width: 800, height: 360 })
     await narrowPage.waitForTimeout(150)
     const landscapeState = await narrowPage.locator('#stage').evaluate(element => ({
