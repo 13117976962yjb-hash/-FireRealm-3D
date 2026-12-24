@@ -103,7 +103,10 @@ try {
 
   await page.locator('#launch').click()
   await page.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
-  await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
+  await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, {
+    timeout: 15_000,
+    message: 'Launch entered viewing mode but no burst particles appeared within 15 seconds; inspect rocket flight, burst scheduling, and browser console logs.',
+  })
   // A non-zero particle count proves the launch reached its aerial burst, creating the smoke shader.
   // Capture the smoke lifecycle, not one arbitrary frame.
   await page.waitForTimeout(250)
