@@ -5,6 +5,8 @@ export const CINEMA_SHADER = {
     uHorizon: { value: 0.22 },
     uTime: { value: 0 },
     uAspect: { value: 1.78 },
+    uFlash: { value: 0 },
+    uFlashColor: { value: null },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -17,25 +19,49 @@ export const CINEMA_SHADER = {
     uniform float uHorizon;
     uniform float uTime;
     uniform float uAspect;
+    uniform float uFlash;
+    uniform vec3 uFlashColor;
     varying vec2 vUv;
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+    // 一层楼群：返回遮挡度，并输出窗灯亮度。
+    float skyline(vec2 p, float columns, float minHeight, float extra, float seed, out float window) {
+      float x = p.x * uAspect * columns + seed;
+      float column = floor(x);
+      float local = fract(x);
+      float roof = minHeight + pow(hash(vec2(column, seed)), 2.0) * extra;
+      // 部分楼顶收窄成塔楼，打破整齐的方块轮廓。
+      float inset = step(0.62, hash(vec2(column, seed + 1.0))) * 0.24;
+      float top = roof + step(inset, local) * step(local, 1.0 - inset) * step(0.001, inset) * extra * 0.3;
+      float wallMask = 1.0 - smoothstep(top - 0.0012, top + 0.0012, p.y);
+      vec2 grid = vec2(local * 5.0, p.y * 190.0);
+      vec2 cell = floor(grid);
+      vec2 f = fract(grid);
+      float pane = smoothstep(0.2, 0.35, f.x) * (1.0 - smoothstep(0.7, 0.85, f.x))
+                 * smoothstep(0.25, 0.4, f.y) * (1.0 - smoothstep(0.7, 0.85, f.y));
+      float lit = step(0.84, hash(cell + vec2(column * 13.0, seed)));
+      window = pane * lit * step(p.y, roof - 0.004) * (0.5 + 0.5 * hash(cell + 3.0));
+      return wallMask;
+    }
 
     // 天空、烟花与城市剪影；height 是离水平线的高度。
     vec3 aboveWater(vec2 uv) {
       float height = uv.y - uHorizon;
       vec3 color = texture2D(tDiffuse, uv).rgb;
+      vec3 glow = uFlashColor * uFlash;
       color += vec3(0.010, 0.014, 0.030) * exp(-height * 6.0);
-      float x = uv.x * uAspect * 26.0;
-      float column = floor(x);
-      float roof = 0.012 + pow(hash(vec2(column, 3.0)), 2.0) * 0.075;
-      if (height < roof) {
-        vec3 wall = vec3(0.0015, 0.002, 0.004);
-        vec2 cell = vec2(floor(x * 5.0), floor(height * 260.0));
-        float lit = step(0.86, hash(cell)) * step(0.25, fract(x * 5.0)) * step(0.35, fract(height * 260.0));
-        vec3 window = mix(vec3(0.9, 0.5, 0.18), vec3(0.35, 0.55, 0.9), step(0.8, hash(cell + 7.0)));
-        color = wall + window * lit * 0.22 + color * 0.06;
-      }
+      // 爆开的光在低空雾气中散开。
+      color += glow * (0.045 + 0.17 * exp(-height * 3.5));
+      vec2 p = vec2(uv.x, height);
+      float window;
+      float far = skyline(p, 34.0, 0.022, 0.06, 11.0, window);
+      vec3 farWall = vec3(0.004, 0.006, 0.013) + glow * 0.11;
+      color = mix(color, farWall + vec3(0.9, 0.55, 0.22) * window * 0.10 + color * 0.10, far);
+      float near = skyline(p, 17.0, 0.008, 0.05, 47.0, window);
+      vec3 nearWall = vec3(0.0012, 0.0017, 0.0035) + glow * 0.035;
+      vec3 lamp = mix(vec3(0.9, 0.5, 0.18), vec3(0.35, 0.55, 0.9), step(0.8, hash(floor(vec2(uv.x * 90.0, height * 60.0)))));
+      color = mix(color, nearWall + lamp * window * 0.28 + color * 0.04, near);
       return color;
     }
 
@@ -56,6 +82,8 @@ export const CINEMA_SHADER = {
       reflected /= 5.0;
       float fade = 0.75 * (1.0 - smoothstep(0.0, uHorizon * 1.4, depth) * 0.6);
       vec3 water = vec3(0.001, 0.003, 0.008) + reflected * fade * (0.82 + 0.18 * wave);
+      // 水面波峰反射爆开瞬间的颜色。
+      water += uFlashColor * uFlash * (0.035 + 0.11 * max(wave, 0.0)) * (1.0 - smoothstep(0.0, uHorizon, depth) * 0.7);
       // 保留水平线以下原有的喷泉与升空尾焰。
       gl_FragColor = vec4(water + texture2D(tDiffuse, vUv).rgb, 1.0);
     }`,
