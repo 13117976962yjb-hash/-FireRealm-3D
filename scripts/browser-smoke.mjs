@@ -14,7 +14,7 @@ async function installAudioAudit(page) {
       const audio = new NativeAudio(source)
       const nativePlay = audio.play.bind(audio)
       audio.play = () => {
-        const entry = { src: audio.src, status: 'pending' }
+        const entry = { src: audio.src, status: 'pending', muted: audio.muted, volume: audio.volume, audio }
         audit.push(entry)
         const result = nativePlay()
         result.then(
@@ -32,18 +32,42 @@ async function installAudioAudit(page) {
 }
 
 async function assertAudioRuntime(page, responses, context) {
-  await page.waitForFunction(() =>
-    (window.__fireRealmAudioAudit ?? []).some(entry => entry.status === 'accepted' && entry.src.includes('840511-rocket-launch.ogg')),
-  { timeout: 8_000, message: `${context}: rocket audio play() was not accepted after the launch gesture` })
-  await page.waitForFunction(() =>
-    (window.__fireRealmAudioAudit ?? []).filter(entry => entry.status === 'accepted' && entry.src.includes('single-firework-burst.ogg')).length >= 2,
-  { timeout: 8_000, message: `${context}: expected both audio-unlock primer and burst recording to be accepted` })
-  const audit = await page.evaluate(() => window.__fireRealmAudioAudit)
+  // A resolved play() promise alone is insufficient: verify that the unmuted
+  // media element decoded data and its playback clock actually advanced.
+  await page.waitForFunction(() => {
+    const audit = window.__fireRealmAudioAudit ?? []
+    const progressed = file => audit.some(entry =>
+      entry.src.includes(file) &&
+      entry.status === 'accepted' &&
+      !entry.muted &&
+      entry.volume > 0 &&
+      entry.audio &&
+      !entry.audio.paused &&
+      entry.audio.readyState >= 2 &&
+      entry.audio.currentTime > 0.04,
+    )
+    return progressed('840511-rocket-launch.ogg') && progressed('single-firework-burst.ogg')
+  }, { timeout: 8_000, message: `${context}: unmuted rocket and burst audio did not decode and advance during playback` })
+  const audit = await page.evaluate(() => (window.__fireRealmAudioAudit ?? []).map(entry => ({
+    src: entry.src,
+    status: entry.status,
+    muted: entry.muted,
+    volume: entry.volume,
+    paused: entry.audio?.paused,
+    readyState: entry.audio?.readyState,
+    currentTime: entry.audio?.currentTime,
+  })))
   const required = ['840511-rocket-launch.ogg', 'single-firework-burst.ogg']
-  const missing = required.filter(file => !audit.some(entry => entry.src.includes(file) && entry.status === 'accepted'))
+  const missing = required.filter(file => !audit.some(entry =>
+    entry.src.includes(file) && entry.status === 'accepted' && !entry.muted &&
+    entry.volume > 0 && entry.readyState >= 2 && entry.currentTime > 0.04,
+  ))
+  const missingResponses = required.filter(file => !responses.some(item =>
+    item.url.includes(file) && item.status >= 200 && item.status < 300,
+  ))
   const failedResponses = responses.filter(item => item.status < 200 || item.status >= 300)
-  if (missing.length || failedResponses.length) {
-    throw new Error(`${context}: audio runtime failed: ${JSON.stringify({ missing, failedResponses, audit })}`)
+  if (missing.length || missingResponses.length || failedResponses.length) {
+    throw new Error(`${context}: audio runtime failed: ${JSON.stringify({ missing, missingResponses, failedResponses, audit })}`)
   }
   return audit
 }
