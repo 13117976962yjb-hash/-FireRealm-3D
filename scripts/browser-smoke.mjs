@@ -4,6 +4,92 @@ import { chromium } from 'playwright'
 
 const port = 4173
 const baseUrl = `http://127.0.0.1:${port}`
+
+async function installAudioAudit(page) {
+  await page.addInitScript(() => {
+    const audit = []
+    Object.defineProperty(window, '__fireRealmAudioAudit', { value: audit })
+    const NativeAudio = window.Audio
+    const AuditedAudio = function (source) {
+      const audio = new NativeAudio(source)
+      const nativePlay = audio.play.bind(audio)
+      audio.play = () => {
+        const entry = { src: audio.src, status: 'pending', muted: audio.muted, volume: audio.volume, started: false, maxCurrentTime: 0, duration: null, audio }
+        audit.push(entry)
+        audio.addEventListener('playing', () => { entry.started = true }, { once: true })
+        const recordProgress = () => {
+          entry.maxCurrentTime = Math.max(entry.maxCurrentTime, Number.isFinite(audio.currentTime) ? audio.currentTime : 0)
+          entry.duration = Number.isFinite(audio.duration) ? audio.duration : entry.duration
+        }
+        audio.addEventListener('timeupdate', recordProgress)
+        audio.addEventListener('ended', () => { recordProgress(); entry.ended = true }, { once: true })
+        const result = nativePlay()
+        result.then(
+          () => { entry.status = 'accepted' },
+          error => { entry.status = `rejected:${error?.name ?? 'unknown'}` },
+        )
+        return result
+      }
+      return audio
+    }
+    AuditedAudio.prototype = NativeAudio.prototype
+    Object.setPrototypeOf(AuditedAudio, NativeAudio)
+    window.Audio = AuditedAudio
+  })
+}
+
+async function assertAudioRuntime(page, responses, context) {
+  // A resolved play() promise alone is insufficient: verify that the unmuted
+  // media element decoded data and its playback clock actually advanced.
+  try {
+    await page.waitForFunction(() =>
+      ['840511-rocket-launch.ogg', 'single-firework-burst.ogg'].every(file => {
+        const audit = window.__fireRealmAudioAudit ?? []
+        return audit.some(entry =>
+          entry.src.includes(file) && entry.status === 'accepted' && !entry.muted &&
+          entry.volume > 0 && entry.started && entry.maxCurrentTime > 0.04,
+        )
+      }),
+    null, { timeout: 8_000 })
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      audit: (window.__fireRealmAudioAudit ?? []).map(entry => ({
+        src: entry.src, status: entry.status, muted: entry.muted, volume: entry.volume,
+        started: entry.started, maxCurrentTime: entry.maxCurrentTime, ended: entry.ended,
+        paused: entry.audio?.paused, readyState: entry.audio?.readyState,
+        networkState: entry.audio?.networkState, currentTime: entry.audio?.currentTime,
+        duration: entry.duration ?? entry.audio?.duration, error: entry.audio?.error?.code,
+      })),
+    }))
+    throw new Error(`${context}: unmuted audio failed to decode/progress: ${JSON.stringify({ diagnostic, responses }, null, 2)}; ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const audit = await page.evaluate(() => (window.__fireRealmAudioAudit ?? []).map(entry => ({
+    src: entry.src,
+    status: entry.status,
+    muted: entry.muted,
+    volume: entry.volume,
+    started: entry.started,
+    maxCurrentTime: entry.maxCurrentTime,
+    ended: entry.ended,
+    paused: entry.audio?.paused,
+    readyState: entry.audio?.readyState,
+    currentTime: entry.audio?.currentTime,
+    duration: entry.duration ?? entry.audio?.duration,
+  })))
+  const required = ['840511-rocket-launch.ogg', 'single-firework-burst.ogg']
+  const missing = required.filter(file => !audit.some(entry =>
+    entry.src.includes(file) && entry.status === 'accepted' && !entry.muted &&
+    entry.volume > 0 && entry.started && entry.maxCurrentTime > 0.04,
+  ))
+  const missingResponses = required.filter(file => !responses.some(item =>
+    item.url.includes(file) && item.status >= 200 && item.status < 300,
+  ))
+  const failedResponses = responses.filter(item => item.status < 200 || item.status >= 300)
+  if (missing.length || missingResponses.length || failedResponses.length) {
+    throw new Error(`${context}: audio runtime failed: ${JSON.stringify({ missing, missingResponses, failedResponses, audit })}`)
+  }
+  return audit
+}
 const mainSource = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')
 const composerRenderCalls = (mainSource.match(/composer\.render\(\)/g) ?? []).length
 const directRenderCalls = (mainSource.match(/renderer\.render\(scene, camera\)/g) ?? []).length
@@ -52,6 +138,13 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
   const pageErrors = []
   const consoleErrors = []
+  const desktopAudioResponses = []
+  page.on('response', response => {
+    if (/\/(?:audio|audio-review)\//.test(response.url())) {
+      desktopAudioResponses.push({ url: response.url(), status: response.status() })
+    }
+  })
+  await installAudioAudit(page)
   page.on('pageerror', error => pageErrors.push(error.message))
   page.on('console', message => {
     if (message.type() === 'error') consoleErrors.push(message.text())
@@ -112,6 +205,7 @@ try {
     timeout: 15_000,
     message: 'Launch entered viewing mode but no burst particles appeared within 15 seconds; inspect rocket flight, burst scheduling, and browser console logs.',
   })
+  const desktopAudioAudit = await assertAudioRuntime(page, desktopAudioResponses, 'Desktop')
   // A non-zero particle count proves the launch reached its aerial burst, creating the smoke shader.
   // Capture the smoke lifecycle, not one arbitrary frame.
   await page.waitForTimeout(250)
@@ -133,6 +227,21 @@ try {
 
   await page.locator('#return-create').click()
   await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+
+  // Diagnostic A/B: desktop balanced mode uses EffectComposer + Bloom;
+  // power-saving mode uses the direct renderer. Capture the same burst in
+  // both paths so a post-processing visibility regression cannot hide.
+  await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) === 0, { timeout: 8_000 })
+  await page.locator('#toolbar-quality [data-quality="省电"]').click()
+  await page.locator('#launch').click()
+  await page.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+  await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 15_000 })
+  await page.waitForTimeout(250)
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-direct-render-burst.png', fullPage: true })
+  const directRenderParticleCount = await page.locator('#particle-value').textContent()
+  await page.locator('#return-create').click()
+  await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+  await page.locator('#toolbar-quality [data-quality="均衡"]').click()
 
   // Exercise the real hand-drawing path: draw a star, launch it, and prove
   // that a custom rocket and a custom-shaped burst were actually created.
@@ -179,7 +288,7 @@ try {
     throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\n')}\nconsole: ${fatalConsole.join('\n')}`)
   }
 
-  console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
+  console.log(JSON.stringify({ dimensions, glState, directRenderParticleCount, customBurst, drawingOverlayVisibility, desktopAudioAudit, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
 
   // Release the desktop WebGL context before creating mobile contexts. SwiftShader
   // has a small context budget in CI; keeping three canvases alive can make the
@@ -196,7 +305,14 @@ try {
   try {
     const mobilePage = await mobileContext.newPage()
     const mobileErrors = []
+    const mobileAudioResponses = []
     mobilePage.on('pageerror', error => mobileErrors.push(error.message))
+    mobilePage.on('response', response => {
+      if (/\/(?:audio|audio-review)\//.test(response.url())) {
+        mobileAudioResponses.push({ url: response.url(), status: response.status() })
+      }
+    })
+    await installAudioAudit(mobilePage)
     await mobilePage.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
     await mobilePage.waitForSelector('#stage canvas', { timeout: 15_000 })
     const mobilePanel = mobilePage.locator('#control-panel')
@@ -208,6 +324,26 @@ try {
     await mobilePage.locator('#launch').tap()
     await mobilePage.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
     await mobilePage.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
+    const mobileAudioAudit = await assertAudioRuntime(mobilePage, mobileAudioResponses, 'Touch viewport')
+    const mobileToolbarLayout = await mobilePage.evaluate(() => {
+      const ids = ['#toolbar-launch', '#toolbar-preset', '#toolbar-actions', '#panel-reopen', '#toolbar-colors', '#toolbar-quality', '#immersive-toggle']
+      const items = ids.map(id => {
+        const element = document.querySelector(id)
+        if (!element) return { id, missing: true }
+        const rect = element.getBoundingClientRect()
+        return { id, display: getComputedStyle(element).display, x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      }).filter(item => !item.missing && item.display !== 'none' && item.width > 0 && item.height > 0)
+      const overlaps = []
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+        const a = items[i], b = items[j]
+        if (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 &&
+            Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1) overlaps.push([a.id, b.id])
+      }
+      return { display: getComputedStyle(document.querySelector('#stage-toolbar')).display, items, overlaps }
+    })
+    if (mobileToolbarLayout.display !== 'grid' || mobileToolbarLayout.overlaps.length) {
+      throw new Error(`Mobile viewing toolbar controls overlap: ${JSON.stringify(mobileToolbarLayout)}`)
+    }
     await mobilePage.waitForTimeout(250)
     await mkdir('artifacts', { recursive: true })
     await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-burst-early.png', fullPage: true })
@@ -241,7 +377,7 @@ try {
     await mobilePage.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
     // Verify the control panel can be collapsed after the launch workflow,
-    // then reopened without consuming more than one-third of the canvas.
+    // then reopened as a bounded, internally scrollable mobile bottom sheet.
     if (await mobilePanel.isVisible()) {
       await mobilePage.locator('#panel-collapse').tap()
       await mobilePanel.waitFor({ state: 'hidden' })
@@ -255,18 +391,26 @@ try {
       return {
         stage: { top: stage.top, height: stage.height, width: stage.width },
         panel: { top: panel.top, height: panel.height, width: panel.width },
+        viewportHeight: window.innerHeight,
         clearStageRatio: Math.max(0, panel.top - stage.top) / stage.height,
         panelMaxHeight: getComputedStyle(document.querySelector('#control-panel')).maxHeight,
+        panelOverflowY: getComputedStyle(document.querySelector('#control-panel')).overflowY,
       }
     })
-    if (panelLayout.clearStageRatio < 2 / 3) {
-      throw new Error(`Mobile controls obscure too much of the canvas: ${JSON.stringify(panelLayout)}`)
+    const toolbarBounds = await mobilePage.locator('#stage-toolbar').boundingBox()
+    if (panelLayout.panel.height < panelLayout.viewportHeight * 0.18 ||
+        panelLayout.panel.height > panelLayout.viewportHeight * 0.27 ||
+        panelLayout.clearStageRatio < 0.667 ||
+        panelLayout.panel.top <= panelLayout.stage.top ||
+        panelLayout.panelOverflowY !== 'auto' ||
+        (toolbarBounds && toolbarBounds.y + toolbarBounds.height >= panelLayout.panel.top)) {
+      throw new Error(`Mobile settings drawer does not preserve two-thirds canvas visibility or overlaps toolbar: ${JSON.stringify({ panelLayout, toolbarBounds })}`)
     }
     await mobilePage.locator('#panel-collapse').tap()
     await mobilePage.waitForFunction(() => document.querySelector('#control-panel').getAttribute('aria-hidden') === 'true')
     const afterCollapse = await mobilePage.locator('#stage canvas').first().evaluate(element => ({ width: element.width, height: element.height }))
     if (afterCollapse.width < 160 || afterCollapse.height < 240) throw new Error(`Canvas failed to resize after collapsing controls: ${JSON.stringify(afterCollapse)}`)
-    console.log(JSON.stringify({ mobileState, panelLayout, afterCollapse, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
+    console.log(JSON.stringify({ mobileState, panelLayout, mobileToolbarLayout, afterCollapse, mobileAudioAudit, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
   } finally {
     await mobileContext.close()
   }
@@ -308,6 +452,15 @@ try {
     await narrowPage.locator('#control-panel').waitFor({ state: 'visible' })
     const advancedControlsVisible = await narrowPage.locator('#drawer-quality').isVisible() && await narrowPage.locator('#physics-scale').isVisible() && await narrowPage.locator('#bloom-strength').isVisible() && await narrowPage.locator('#drawer-pause').isVisible() && await narrowPage.locator('#drawer-clear').isVisible()
     if (!advancedControlsVisible) throw new Error('Physics/Bloom advanced controls are missing from the settings drawer')
+    const drawerGeometry = await narrowPage.locator('#control-panel').evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      return { height: rect.height, viewportHeight: window.innerHeight, overflowY: getComputedStyle(el).overflowY }
+    })
+    if (drawerGeometry.height < drawerGeometry.viewportHeight * 0.18 ||
+        drawerGeometry.height > drawerGeometry.viewportHeight * 0.27 ||
+        drawerGeometry.overflowY !== 'auto') {
+      throw new Error(`Mobile settings drawer is clipped or oversized: ${JSON.stringify(drawerGeometry)}`)
+    }
     await narrowPage.locator('#panel-collapse').tap()
     await narrowPage.locator('#control-panel').waitFor({ state: 'hidden' })
     if (!(await narrowPage.locator('#panel-reopen').isVisible())) throw new Error('Collapsed settings drawer has no reopen control')
@@ -351,12 +504,24 @@ try {
     if (toolbarLayout.scrollWidth > toolbarLayout.clientWidth + 1 || toolbarLayout.controls.some(item => !item.visible || !item.inside)) {
       throw new Error(`Mobile toolbar controls are clipped: ${JSON.stringify(toolbarLayout)}`)
     }
-    if (narrowLayout.clearStageRatio < 2 / 3) {
-      throw new Error(`Narrow mobile controls obscure too much of the canvas: ${JSON.stringify(narrowLayout)}`)
+    if (narrowLayout.clearStageRatio < 0.667 || narrowLayout.panelHeight > 170) {
+      throw new Error(`Narrow mobile controls obscure more than one-third of the canvas: ${JSON.stringify(narrowLayout)}`)
+    }
+    const narrowToolbar = await narrowPage.locator('#stage-toolbar').boundingBox()
+    const narrowPanelBox = await narrowPanel.boundingBox()
+    if (narrowToolbar && narrowPanelBox && narrowToolbar.y + narrowToolbar.height >= narrowPanelBox.y) {
+      throw new Error(`Narrow mobile toolbar overlaps the settings drawer: ${JSON.stringify({ narrowToolbar, narrowPanelBox })}`)
     }
     const drawingLaunch = narrowPage.locator('#draw-launch')
     await drawingLaunch.scrollIntoViewIfNeeded()
-    if (!(await drawingLaunch.isVisible())) throw new Error('Drawing launch control is not reachable in the narrow mobile drawer')
+    const drawingLaunchReachable = await drawingLaunch.evaluate(element => {
+      const panel = document.querySelector('#control-panel').getBoundingClientRect()
+      const control = element.getBoundingClientRect()
+      return control.top >= panel.top && control.bottom <= panel.bottom
+    })
+    if (!(await drawingLaunch.isVisible()) || !drawingLaunchReachable) throw new Error('Drawing launch control is not reachable inside the scrollable narrow mobile drawer')
+    await narrowPanel.evaluate(element => { element.scrollTop = 0 })
+    if (!(await narrowPage.locator('#panel-collapse').isVisible())) throw new Error('Settings drawer close control is not reachable after scrolling back to top')
     await narrowPage.setViewportSize({ width: 800, height: 360 })
     await narrowPage.waitForTimeout(150)
     const landscapeState = await narrowPage.locator('#stage').evaluate(element => ({

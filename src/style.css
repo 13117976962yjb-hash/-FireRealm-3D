@@ -385,7 +385,7 @@ body{min-width:320px}
   #toolbar-actions button{height:34px;min-width:33px;padding:0 5px}
   #toolbar-quality .quality{gap:2px}
   #toolbar-quality .quality button{min-width:26px;height:34px;padding:0 4px;font-size:8px}
-  .stage-wrap>#control-panel{top:auto;right:7px;bottom:62px;left:7px;width:auto;max-height:17dvh;padding:12px;border-radius:12px}
+  .stage-wrap>#control-panel{top:auto;right:7px;bottom:96px;left:7px;width:auto;height:22dvh;max-height:22dvh;min-height:0;padding:12px;border-radius:12px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
   .stage-wrap>#control-panel .panel-heading h1{font-size:17px}
   .real-background-controls{grid-template-columns:auto minmax(0,1fr);gap:6px;padding:8px}
   .real-background-controls button{grid-column:1/-1;width:100%}
@@ -413,6 +413,8 @@ body{min-width:320px}
   .overlay-panel{z-index:30}
 }
 @media(max-width:640px){
+  /* Viewing mode used a more specific flex rule; restore the two-row mobile grid. */
+  .firework-viewing .stage-toolbar{display:grid}
   .stage-toolbar{display:grid;grid-template-columns:max-content minmax(66px,1fr) 82px 40px;grid-template-rows:34px 34px;align-content:center;justify-content:stretch;align-items:center;gap:4px 5px;min-height:84px;padding:7px;overflow:hidden;white-space:normal}
   .stage-toolbar>*{min-width:0;flex:initial}
   #toolbar-launch{grid-column:1;grid-row:1}
@@ -431,7 +433,7 @@ body{min-width:320px}
   #toolbar-quality .quality{gap:2px}
   #toolbar-quality .quality button{min-width:24px;height:32px;padding:0 3px;font-size:8px}
   .stage-wrap>.stage,.panel-collapsed .stage-wrap>.stage{height:calc(100dvh - 142px);min-height:390px}
-  .stage-wrap>#control-panel{bottom:96px;max-height:13dvh}
+  .stage-wrap>#control-panel{top:auto;right:7px;bottom:96px;left:7px;width:auto;height:22dvh;max-height:22dvh;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 }
 @media(max-width:360px){
   .shell{padding-left:8px;padding-right:8px}
@@ -445,3 +447,17 @@ body{min-width:320px}
 
 .drawer-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .drawer-quick-actions button{min-height:36px;border:1px solid #ffffff22;border-radius:8px;background:#ffffff0a;color:#d9e1f1;font-size:10px}
+
+
+/* Settings-open mobile layout: keep the full canvas band visible; move the compact toolbar above the drawer. */
+@media(max-width:680px){
+  .stage-toolbar{top:6px;bottom:auto}
+  .stage-wrap>#control-panel{top:auto;right:7px;bottom:8px;left:7px;height:22dvh;max-height:22dvh;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+  .firework-immersive .stage-toolbar{top:auto;bottom:8px}
+}
+
+/* Keep the viewing-mode return control clear of the mobile quick toolbar. */
+@media(max-width:680px){
+  .firework-viewing .stage-toolbar{top:auto;bottom:6px}
+  .firework-viewing .return-create{z-index:20}
+}
