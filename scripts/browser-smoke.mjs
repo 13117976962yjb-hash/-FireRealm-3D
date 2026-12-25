@@ -97,7 +97,7 @@ try {
   const consoleErrors = []
   const desktopAudioResponses = []
   page.on('response', response => {
-    if (/\\/(?:audio|audio-review)\\//.test(response.url())) {
+    if (/\/(?:audio|audio-review)\//.test(response.url())) {
       desktopAudioResponses.push({ url: response.url(), status: response.status() })
     }
   })
@@ -250,7 +250,7 @@ try {
     const mobileAudioResponses = []
     mobilePage.on('pageerror', error => mobileErrors.push(error.message))
     mobilePage.on('response', response => {
-      if (/\\/(?:audio|audio-review)\\//.test(response.url())) {
+      if (/\/(?:audio|audio-review)\//.test(response.url())) {
         mobileAudioResponses.push({ url: response.url(), status: response.status() })
       }
     })
