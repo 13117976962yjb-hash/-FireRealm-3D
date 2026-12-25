@@ -300,6 +300,25 @@ try {
     await mobilePage.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
     await mobilePage.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
     const mobileAudioAudit = await assertAudioRuntime(mobilePage, mobileAudioResponses, 'Touch viewport')
+    const mobileToolbarLayout = await mobilePage.evaluate(() => {
+      const ids = ['#toolbar-launch', '#toolbar-preset', '#toolbar-actions', '#panel-reopen', '#toolbar-colors', '#toolbar-quality', '#immersive-toggle']
+      const items = ids.map(id => {
+        const element = document.querySelector(id)
+        if (!element) return { id, missing: true }
+        const rect = element.getBoundingClientRect()
+        return { id, display: getComputedStyle(element).display, x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      }).filter(item => !item.missing && item.display !== 'none' && item.width > 0 && item.height > 0)
+      const overlaps = []
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+        const a = items[i], b = items[j]
+        if (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 &&
+            Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1) overlaps.push([a.id, b.id])
+      }
+      return { display: getComputedStyle(document.querySelector('#stage-toolbar')).display, items, overlaps }
+    })
+    if (mobileToolbarLayout.display !== 'grid' || mobileToolbarLayout.overlaps.length) {
+      throw new Error(`Mobile viewing toolbar controls overlap: ${JSON.stringify(mobileToolbarLayout)}`)
+    }
     await mobilePage.waitForTimeout(250)
     await mkdir('artifacts', { recursive: true })
     await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-burst-early.png', fullPage: true })
@@ -366,7 +385,7 @@ try {
     await mobilePage.waitForFunction(() => document.querySelector('#control-panel').getAttribute('aria-hidden') === 'true')
     const afterCollapse = await mobilePage.locator('#stage canvas').first().evaluate(element => ({ width: element.width, height: element.height }))
     if (afterCollapse.width < 160 || afterCollapse.height < 240) throw new Error(`Canvas failed to resize after collapsing controls: ${JSON.stringify(afterCollapse)}`)
-    console.log(JSON.stringify({ mobileState, panelLayout, afterCollapse, mobileAudioAudit, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
+    console.log(JSON.stringify({ mobileState, panelLayout, mobileToolbarLayout, afterCollapse, mobileAudioAudit, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
   } finally {
     await mobileContext.close()
   }
