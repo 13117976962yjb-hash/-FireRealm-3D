@@ -25,6 +25,8 @@ export type FireworkPattern =
 
 export type FireworkCategory = '空中礼花弹' | '特殊星体效果' | '多段绽放' | '升空发射' | '地面喷花' | '组合烟花'
 
+import type { GroundEffectKind } from './ground-effects'
+
 export type CakeFormation = 'straight' | 'fan' | 'v' | 'z' | 'finale'
 
 export type CakeShot = { delay: number; offsetX: number; velocityX: number }
@@ -57,7 +59,8 @@ export type FireworkPreset = {
   lifeScale: number
   trailScale: number
   split: boolean
-  launchMode?: 'shell' | 'rocket' | 'roman-candle' | 'fountain' | 'cake' | 'mine'
+  launchMode?: 'shell' | 'rocket' | 'roman-candle' | 'fountain' | 'cake' | 'mine' | 'ground'
+  groundEffect?: GroundEffectKind
   formation?: CakeFormation
   /** 固定颜色；未设置时使用界面上选择的颜色。 */
   color?: string
@@ -104,6 +107,10 @@ export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'silver-fountain', name: '银色喷泉', englishName: 'Silver Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 1.45, lifeScale: 0.75, trailScale: 1.8, split: false, launchMode: 'fountain', color: '#e8f1ff', description: '银白色火花从地面持续喷射。' },
   { id: 'gold-fountain', name: '金色喷泉', englishName: 'Gold Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 1.2, lifeScale: 0.9, trailScale: 2, split: false, launchMode: 'fountain', color: '#ffb84a', description: '较低而浓密的金色喷花。' },
   { id: 'mine', name: '地礼花', englishName: 'Mine', category: '升空发射', pattern: 'fountain', speedScale: 1.5, lifeScale: 0.8, trailScale: 2, split: false, launchMode: 'mine', description: '地面瞬间向上喷出一束扇形星体。' },
+  { id: 'waterfall', name: '银瀑', englishName: 'Waterfall', category: '地面喷花', pattern: 'fountain', speedScale: 1, lifeScale: 1.6, trailScale: 2.4, split: false, launchMode: 'ground', groundEffect: 'waterfall', color: '#e8eeff', description: '高处横幅持续垂落的银色火花瀑布。' },
+  { id: 'ground-spinner', name: '地面旋转花', englishName: 'Ground Spinner', category: '地面喷花', pattern: 'fountain', speedScale: 1, lifeScale: 0.4, trailScale: 1.6, split: false, launchMode: 'ground', groundEffect: 'spinner', color: '#ffb24d', description: '贴地旋转并甩出螺旋火花。' },
+  { id: 'wheel', name: '车轮花', englishName: 'Catherine Wheel', category: '地面喷花', pattern: 'fountain', speedScale: 1, lifeScale: 0.45, trailScale: 1.6, split: false, launchMode: 'ground', groundEffect: 'wheel', color: '#ffc766', description: '架起的转轮沿切线甩出火环。' },
+  { id: 'sparkler', name: '仙女棒', englishName: 'Sparkler', category: '地面喷花', pattern: 'fountain', speedScale: 1, lifeScale: 0.18, trailScale: 1.6, split: false, launchMode: 'ground', groundEffect: 'sparkler', color: '#ffe2a8', description: '细碎火花向四周短促迸发。' },
 ]
 
 const presetIds = new Set(FIREWORK_PRESETS.map(preset => preset.id))
