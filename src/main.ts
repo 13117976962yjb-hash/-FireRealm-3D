@@ -11,6 +11,7 @@ import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePu
 import { FIREWORK_PRESETS, getCakeShots, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation, getFireworkStableFlicker, clampFireworkHdrChannel } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
+import { getSmokeFlashLight, getSmokeSelfLight } from './smoke-light'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
@@ -27,7 +28,7 @@ type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string; v
 type PendingBurst = { delay: number; origin: THREE.Vector3; presetId: string; count: number }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
-type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; centerSprite: THREE.Sprite; centerMaterial: THREE.SpriteMaterial; centerAge: number; centerLife: number; centerBaseScale: number; shader?: { uniforms: { uSmokeTime: { value: number } } } }
+type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; centerSprite: THREE.Sprite; centerMaterial: THREE.SpriteMaterial; centerAge: number; centerLife: number; centerBaseScale: number; lightColor: THREE.Color; flash: number; flashColor: THREE.Color; lightStrength: number; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
 type BurstFlash = { sprite: THREE.Sprite; material: THREE.SpriteMaterial; age: number; life: number; baseScale: number; intensityScale?: number }
 function isFiniteVector3(value: THREE.Vector3): boolean {
@@ -606,6 +607,7 @@ const smokeClouds: SmokeCloud[] = []
 const burstFlashes: BurstFlash[] = []
 const MAX_BURST_FLASHES = 10
 const MAX_SMOKE_CLOUDS = 8
+const SMOKE_BASE_COLOR = new THREE.Color(0x7b8796)
 const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
 const pendingBursts: PendingBurst[] = []
@@ -821,6 +823,11 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   const toneMapped = !smokeEffects.bloomEnabled
   const profile = getSmokeBurstProfile(isCustom, quality)
   const puffs = createSmokePuffs(origin, profile.count, Math.random, isCustom)
+  // 烟团随花球大小散开；手绘图案保持紧凑，避免遮住轮廓。
+  if (!isCustom) for (const puff of puffs) {
+    puff.position.sub(origin).multiplyScalar(2.1).add(origin)
+    puff.velocity.multiplyScalar(1.8)
+  }
   const layerCount = SMOKE_LAYER_COUNT
   const vertexCount = puffs.length * layerCount
   const positions = new Float32Array(vertexCount * 3)
@@ -854,8 +861,15 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   for (const attribute of Object.values(geometry.attributes)) {
     ;(attribute as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   }
-  const smokeTint = new THREE.Color(0x7b8796).lerp(burstColor, 0.12)
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: 4.0, vertexColors: true, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
+  const smokeTint = SMOKE_BASE_COLOR.clone()
+  // 新爆炸照亮附近仍在飘散的旧烟雾。
+  for (const cloud of smokeClouds) {
+    const light = getSmokeFlashLight(cloud.centerSprite.position.distanceTo(origin))
+    if (light <= cloud.flash) continue
+    cloud.flash = light
+    cloud.flashColor.copy(burstColor)
+  }
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : 17, vertexColors: true, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -874,7 +888,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   centerSprite.scale.setScalar(2.2)
   centerSprite.renderOrder = 0
   scene.add(centerSprite)
-  smokeClouds.push({ points, puffs, profile, centerSprite, centerMaterial, centerAge: 0, centerLife: 0.62, centerBaseScale: 2.2, shader: smokeShader })
+  smokeClouds.push({ points, puffs, profile, centerSprite, centerMaterial, centerAge: 0, centerLife: 0.62, centerBaseScale: 2.2, lightColor: burstColor.clone(), flash: 0, flashColor: new THREE.Color(), lightStrength: isCustom ? 0.35 : 1, shader: smokeShader })
   while (smokeClouds.length > MAX_SMOKE_CLOUDS) {
     const oldest = smokeClouds.shift()!
     scene.remove(oldest.points)
@@ -1411,6 +1425,14 @@ function animate() {
       positionAttr.needsUpdate = true
       sizeAttr.needsUpdate = true
       opacityAttr.needsUpdate = true
+      // 烟雾颜色 = 冷灰底色 + 自身余光 + 邻近爆炸的闪光。
+      const selfLight = getSmokeSelfLight(cloud.centerAge <= cloud.centerLife ? cloud.centerAge : cloud.puffs[0]?.age ?? 9) * cloud.lightStrength
+      cloud.flash *= Math.exp(-dt / 0.45)
+      const smokeColor = (cloud.points.material as THREE.PointsMaterial).color
+      smokeColor.copy(SMOKE_BASE_COLOR).lerp(cloud.lightColor, selfLight * 0.85).multiplyScalar(1 + selfLight * 2.2)
+      smokeColor.r += cloud.flashColor.r * cloud.flash * 1.6
+      smokeColor.g += cloud.flashColor.g * cloud.flash * 1.6
+      smokeColor.b += cloud.flashColor.b * cloud.flash * 1.6
       ;(cloud.points.material as THREE.PointsMaterial).opacity = aliveCount ? 0.36 : 0
       if (aliveCount === 0) {
         scene.remove(cloud.points)
