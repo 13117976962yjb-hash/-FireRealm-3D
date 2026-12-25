@@ -11,20 +11,25 @@
 3. 不把 Peony、Chrysanthemum、Willow 等不同类型合并成只改颜色的同一套粒子参数。
 4. 同一类型的颜色变体可以共享运动模型，但必须保留各自的颜色层、密度、半径、寿命等参数差异。
 5. 参考不足的项目标记为“待补动态证据”，不能假装已经真实还原。
+6. **AI 生成效果约束**：允许使用 AI 生成或增强烟花绽放效果，但必须受真实品种特征约束（轮廓、重力下垂、尾迹长度、闪烁/分裂节奏、视角一致性），生成结果须与本图谱参考对照，偏差过大不得标记为“已还原”。
 
-## 20 个预设的参考映射
+## 现有预设的参考映射（持续扩充）
 
 | 预设 ID | 视觉参考 | 主要观察点 | 证据状态 |
 |---|---|---|---|
 | `peony` | [紫色牡丹实拍](https://tiimg.tistatic.com/fp/1/767/violet-peony-751.jpg) | 近球形、均匀径向星体、短或不明显的尾迹 | 静态形态参考 |
 | `chrysanthemum` | [日本红色菊花实拍](https://www.nippon.com/es/ncommon/contents/views/98939/98939.jpg) | 球形展开、每颗星体有连续火花尾迹 | 静态形态参考 |
 | `ring` | [红色外环与金色内芯](https://ilrorwxhijkkll5q.ldycdn.com/cloud/pjBpmKiqRlkSnonqjolpl/6-Yungfeng-style-shell-red-and-brocade-crown-ring-with-crackling-pistil-800-800.png) | 星体集中在环形半径，中心留空或形成独立内芯 | 静态形态参考 |
+| `double-ring` | 同 `ring` 类同心环参考（待补专属双环照片） | 内外两圈同心平面环清晰分离、中心留空 | 近似参考；待补专属实拍 |
 | `double-peony` | [双层花瓣菊花结构资料](https://fireworking.com/sites/default/files/Articles/double-petal/a%20method%20of%20construction%20for%2012%20double%20petalled%20chrysanthemum_1.pdf) | 内外两层半径、颜色和密度分离，不是简单叠加同一球体 | 专业结构资料 |
+| `pistil` | [红色外环与金色内芯](https://ilrorwxhijkkll5q.ldycdn.com/cloud/pjBpmKiqRlkSnonqjolpl/6-Yungfeng-style-shell-red-and-brocade-crown-ring-with-crackling-pistil-800-800.png) | 中心独立紧凑花芯包裹在饱满外层花球内 | 静态形态参考；待补动态证据 |
+| `color-core` | 同 `pistil` 类花芯参考（待补高对比双色实拍） | 高对比度内外双色花芯与外层分离 | 近似参考；待补专属实拍 |
 | `willow` | [金柳实拍](https://www.fireworks-display.com/product/4-golden-willow-display-shell-individual-copy/) | 长寿命金色星体、下垂弧线、缓慢熄灭 | 静态形态参考 |
 | `silver-willow` | [银白长尾烟花参考](https://images.unsplash.com/photo-1582073298684-895d527ba68d?auto=format&fit=crop&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&ixlib=rb-4.0.3&q=80&w=1000) | 冷白色细尾、长寿命、明显重力下垂 | 近似参考；待补银柳专属照片 |
 | `palm` | [日本花火棕榈形态](https://hanabikoushien.com/assets/img/about/img_about_type_04.jpg) | 少量粗壮主枝、分叉式树冠，不应形成均匀细密球 | 静态形态参考 |
 | `crossette` | [十字分裂实拍](https://www.americanpyro.com/assets/images/DisplayGlossary/crossette.jpg) | 主星先外扩，再分裂成四向子星；子星有独立轨迹 | 静态形态参考；分裂时序待动态验证 |
 | `strobe` | [烟火类型与效果说明](https://www.pbs.org/a-capitol-fourth/fireworks-fun/name-that-firework/) | 星体亮度按时间闪烁，不能用随机透明度抖动冒充稳定闪烁 | 动态证据不足，待补视频 |
+| `glitter` | [烟火类型与效果说明](https://www.pbs.org/a-capitol-fourth/fireworks-fun/name-that-firework/) | 银白色细密高频闪耀星尘，起伏较 `strobe` 柔和 | 动态证据不足，待补视频 |
 | `crackle` | [Nishiki Kamuro / Crackling 效果资料](https://www.isleofpalms.gov/sites/default/files/uploads/agendas-files/council_packet_1-28-25rev2.pdf#page=36) | 主体长尾与末端细碎爆裂层分开，次级火星短促且密集 | 图文参考；待补动态证据 |
 | `color-change` | [日本官方介绍：菊花变色](https://www.gov-online.go.jp/pdf/hlj/20180801/20180801all.pdf#page=9) | 颜色随燃烧阶段有顺序地变化，不是全体粒子同时随机换色 | 官方图文参考 |
 | `horsetail` | [金色垂落尾束实拍](https://epicfireworks.com/cdn/shop/articles/DSC_0184-angel_hair_-_instagram_800x800.JPG?v=1594026415) | 短促开花后形成集中向下的尾束，轮廓明显偏下方 | 近似参考；待补标准 Horsetail 专属照片 |
@@ -36,6 +41,7 @@
 | `rocket-peony` | [可见升空轨迹的球形烟花](https://www.pakutaso.com/en/20180640172post-16572.html) | 升空尾迹与高点球形绽放是两个阶段 | 静态参考；需视频验证阶段时序 |
 | `rocket-willow` | [金柳实拍](https://www.fireworks-display.com/product/4-golden-willow-display-shell-individual-copy/) | 升空后形成长寿命下垂金色星体 | 绽放静态参考；升空过程待补视频 |
 | `roman-candle` | [银色彗星罗马烛光](https://www.nico-europe.com/en/Roman-candle-Silver-Comet-8-shots/96295) | 多颗星体按间隔依次发射，不是一次性空中爆炸 | 产品效果资料 |
+| `z-cake` | 待补专属 Z 形组合烟花实拍视频 | 多发交替左右扫射编排，节奏均匀 | 待补动态视频证据 |
 
 ## 核心类型的视觉差异
 
