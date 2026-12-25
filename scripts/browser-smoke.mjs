@@ -4,6 +4,49 @@ import { chromium } from 'playwright'
 
 const port = 4173
 const baseUrl = `http://127.0.0.1:${port}`
+
+async function installAudioAudit(page) {
+  await page.addInitScript(() => {
+    const audit = []
+    Object.defineProperty(window, '__fireRealmAudioAudit', { value: audit })
+    const NativeAudio = window.Audio
+    const AuditedAudio = function (source) {
+      const audio = new NativeAudio(source)
+      const nativePlay = audio.play.bind(audio)
+      audio.play = () => {
+        const entry = { src: audio.src, status: 'pending' }
+        audit.push(entry)
+        const result = nativePlay()
+        result.then(
+          () => { entry.status = 'accepted' },
+          error => { entry.status = `rejected:${error?.name ?? 'unknown'}` },
+        )
+        return result
+      }
+      return audio
+    }
+    AuditedAudio.prototype = NativeAudio.prototype
+    Object.setPrototypeOf(AuditedAudio, NativeAudio)
+    window.Audio = AuditedAudio
+  })
+}
+
+async function assertAudioRuntime(page, responses, context) {
+  await page.waitForFunction(() =>
+    (window.__fireRealmAudioAudit ?? []).some(entry => entry.status === 'accepted' && entry.src.includes('840511-rocket-launch.ogg')),
+  { timeout: 8_000, message: `${context}: rocket audio play() was not accepted after the launch gesture` })
+  await page.waitForFunction(() =>
+    (window.__fireRealmAudioAudit ?? []).filter(entry => entry.status === 'accepted' && entry.src.includes('single-firework-burst.ogg')).length >= 2,
+  { timeout: 8_000, message: `${context}: expected both audio-unlock primer and burst recording to be accepted` })
+  const audit = await page.evaluate(() => window.__fireRealmAudioAudit)
+  const required = ['840511-rocket-launch.ogg', 'single-firework-burst.ogg']
+  const missing = required.filter(file => !audit.some(entry => entry.src.includes(file) && entry.status === 'accepted'))
+  const failedResponses = responses.filter(item => item.status < 200 || item.status >= 300)
+  if (missing.length || failedResponses.length) {
+    throw new Error(`${context}: audio runtime failed: ${JSON.stringify({ missing, failedResponses, audit })}`)
+  }
+  return audit
+}
 const mainSource = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')
 const composerRenderCalls = (mainSource.match(/composer\.render\(\)/g) ?? []).length
 const directRenderCalls = (mainSource.match(/renderer\.render\(scene, camera\)/g) ?? []).length
@@ -52,6 +95,13 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
   const pageErrors = []
   const consoleErrors = []
+  const desktopAudioResponses = []
+  page.on('response', response => {
+    if (/\\/(?:audio|audio-review)\\//.test(response.url())) {
+      desktopAudioResponses.push({ url: response.url(), status: response.status() })
+    }
+  })
+  await installAudioAudit(page)
   page.on('pageerror', error => pageErrors.push(error.message))
   page.on('console', message => {
     if (message.type() === 'error') consoleErrors.push(message.text())
@@ -112,6 +162,7 @@ try {
     timeout: 15_000,
     message: 'Launch entered viewing mode but no burst particles appeared within 15 seconds; inspect rocket flight, burst scheduling, and browser console logs.',
   })
+  const desktopAudioAudit = await assertAudioRuntime(page, desktopAudioResponses, 'Desktop')
   // A non-zero particle count proves the launch reached its aerial burst, creating the smoke shader.
   // Capture the smoke lifecycle, not one arbitrary frame.
   await page.waitForTimeout(250)
@@ -179,7 +230,7 @@ try {
     throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\n')}\nconsole: ${fatalConsole.join('\n')}`)
   }
 
-  console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
+  console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, desktopAudioAudit, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
 
   // Release the desktop WebGL context before creating mobile contexts. SwiftShader
   // has a small context budget in CI; keeping three canvases alive can make the
@@ -196,7 +247,14 @@ try {
   try {
     const mobilePage = await mobileContext.newPage()
     const mobileErrors = []
+    const mobileAudioResponses = []
     mobilePage.on('pageerror', error => mobileErrors.push(error.message))
+    mobilePage.on('response', response => {
+      if (/\\/(?:audio|audio-review)\\//.test(response.url())) {
+        mobileAudioResponses.push({ url: response.url(), status: response.status() })
+      }
+    })
+    await installAudioAudit(mobilePage)
     await mobilePage.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 })
     await mobilePage.waitForSelector('#stage canvas', { timeout: 15_000 })
     const mobilePanel = mobilePage.locator('#control-panel')
@@ -208,6 +266,7 @@ try {
     await mobilePage.locator('#launch').tap()
     await mobilePage.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
     await mobilePage.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 8_000 })
+    const mobileAudioAudit = await assertAudioRuntime(mobilePage, mobileAudioResponses, 'Touch viewport')
     await mobilePage.waitForTimeout(250)
     await mkdir('artifacts', { recursive: true })
     await mobilePage.screenshot({ path: 'artifacts/fire-realm-mobile-burst-early.png', fullPage: true })
@@ -274,7 +333,7 @@ try {
     await mobilePage.waitForFunction(() => document.querySelector('#control-panel').getAttribute('aria-hidden') === 'true')
     const afterCollapse = await mobilePage.locator('#stage canvas').first().evaluate(element => ({ width: element.width, height: element.height }))
     if (afterCollapse.width < 160 || afterCollapse.height < 240) throw new Error(`Canvas failed to resize after collapsing controls: ${JSON.stringify(afterCollapse)}`)
-    console.log(JSON.stringify({ mobileState, panelLayout, afterCollapse, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
+    console.log(JSON.stringify({ mobileState, panelLayout, afterCollapse, mobileAudioAudit, mobileErrors, screenshot: 'artifacts/fire-realm-mobile-smoke.png' }, null, 2))
   } finally {
     await mobileContext.close()
   }
