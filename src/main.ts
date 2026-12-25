@@ -733,8 +733,8 @@ function configureVisualPipeline(width = stage.clientWidth, height = stage.clien
   const effects = getVisualEffectsProfile(quality, isMobile, profile.tier)
   bloomPass.enabled = effects.bloomEnabled
   bloomPass.strength = effects.bloomStrength * bloomStrengthMultiplier
-  bloomPass.radius = 0.34
-  bloomPass.threshold = 1.05
+  bloomPass.radius = 0.55
+  bloomPass.threshold = 0.85
   // The composer path tone-maps once in OutputPass; direct low-quality rendering
   // must instead let each material participate in the renderer's ACES stage.
   const directToneMapping = !effects.bloomEnabled
@@ -1121,10 +1121,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     })
     const haloSprite = new THREE.Sprite(haloMaterial)
     haloSprite.position.copy(origin)
-    haloSprite.scale.setScalar(4.2)
+    haloSprite.scale.setScalar(8)
     haloSprite.renderOrder = 2
     scene.add(haloSprite)
-    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.18, baseScale: 4.2, intensityScale: 0.28 })
+    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.42, baseScale: 8, intensityScale: 0.28 })
     while (burstFlashes.length > MAX_BURST_FLASHES) {
       const oldest = burstFlashes.shift()!
       scene.remove(oldest.sprite)
@@ -1147,7 +1147,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
   trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
-  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped }))
+  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: 0xffb45a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped }))
   group.add(trail)
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)

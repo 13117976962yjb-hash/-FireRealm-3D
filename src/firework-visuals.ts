@@ -183,7 +183,8 @@ export function getFireworkTrailSampleInterval(pattern: FireworkPattern): number
   if (pattern === 'willow' || pattern === 'brocade' || pattern === 'horsetail') return 0.055
   if (pattern === 'crackle' || pattern === 'bees' || pattern === 'darting-stars') return 0.025
   if (pattern === 'kamuro' || pattern === 'falling-leaves') return 0.065
-  return 0.035
+  if (pattern === 'chrysanthemum') return 0.06
+  return 0.048
 }
 
 

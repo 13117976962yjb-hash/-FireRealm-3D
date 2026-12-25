@@ -79,8 +79,8 @@ export function getVisualEffectsProfile(quality: RenderQuality, isMobile: boolea
   if (quality === '省电') return { bloomEnabled: false, bloomScale: 0, bloomStrength: 0, ribbonTrails: false }
   if (!isMobile) {
     return quality === '极致'
-      ? { bloomEnabled: true, bloomScale: 0.72, bloomStrength: 0.52, ribbonTrails: true }
-      : { bloomEnabled: true, bloomScale: 0.48, bloomStrength: 0.38, ribbonTrails: true }
+      ? { bloomEnabled: true, bloomScale: 0.72, bloomStrength: 0.85, ribbonTrails: true }
+      : { bloomEnabled: true, bloomScale: 0.48, bloomStrength: 0.62, ribbonTrails: true }
   }
   if (tier === 'mobile-low') {
     return quality === '极致'
