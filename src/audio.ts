@@ -27,6 +27,8 @@ const MAX_OVERLAPPING_VOICES = 10
 let launchCount = 0
 const pendingSounds = new Set<ReturnType<typeof setTimeout>>()
 let lastEcho = 0
+let lastLaunchSound = 0
+let lastBurstSound = 0
 
 /** 场景单位换算成声音延迟：越远越晚到达，最多约 1.4 秒。 */
 export function getSoundDelay(distance: number): number {
@@ -145,6 +147,9 @@ export function unlockAudio() {
 
 /** 火箭离开发射点时轮流播放两种升空录音和一段哨音录音。 */
 export function playRocketLaunchSound() {
+  // 齐射时升空声过密会把爆响挤出声道。
+  if (Date.now() - lastLaunchSound < 300) return
+  lastLaunchSound = Date.now()
   const launches: Array<[string, 'audio' | 'audio-review']> = [
     [clips.rocket, 'audio-review'],
     ['347163-firework-single-rocket-1.ogg', 'audio-review'],
@@ -159,7 +164,8 @@ const CRACKLING = new Set(['crackle', 'glitter', 'golden-brocade', 'kamuro', 'fi
 /** 绽放声按距离延迟到达；随后叠加一次压低的回声，噼啪型再接噼啪录音。 */
 export function playBurstSound(presetId = 'peony', distance = 35) {
   const file = getBurstSoundFile(presetId, lastByFamily.get(presetId) ?? 0)
-  if (!file || !enabled) return
+  if (!file || !enabled || Date.now() - lastBurstSound < 90) return
+  lastBurstSound = Date.now()
   lastByFamily.set(presetId, (lastByFamily.get(presetId) ?? 0) + 1)
   const gain = getDistanceGain(distance)
   const folder = presetId === 'crackle' ? 'audio-review' : 'audio'

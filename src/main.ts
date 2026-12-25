@@ -895,7 +895,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const toneMapped = !burstEffects.bloomEnabled
   const baseCount = getBurstTargetParticleCount(quality, IS_TOUCH_DEVICE, renderProfile.tier)
   // 组合烟花有 10 发，单发用较少星体，保证整组都能在粒子上限内开花。
-  const requestedCount = countOverride ?? (preset.launchMode === 'cake' ? Math.round(baseCount * 0.14) : customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
+  const requestedCount = countOverride ?? (preset.launchMode === 'cake' && !customShape?.length ? Math.round(baseCount * 0.14) : customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
   if (count === 0) return false
   // Multi-break is a shell-level delayed second burst, not dozens of unrelated
@@ -909,7 +909,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       count: secondaryCount,
     })
   }
-  const color = new THREE.Color(preset.color ?? selectedColor)
+  const color = new THREE.Color((customShape?.length ? undefined : preset.color) ?? selectedColor)
   const stageRect = stage.getBoundingClientRect()
   const customSamples = customShape?.length ? createCustomFireworkPoints(customShape, count, stageRect.width / Math.max(1, stageRect.height)) : undefined
   const isCustomBurst = Boolean(customSamples?.length)
@@ -1143,7 +1143,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   playRocketLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
-  const presetColor = new THREE.Color(getFireworkPreset(presetId).color ?? selectedColor)
+  const presetColor = new THREE.Color((customShape?.length ? undefined : getFireworkPreset(presetId).color) ?? selectedColor)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped }))
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
@@ -1157,7 +1157,12 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   return true
 }
 
-function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 14, -12 - random() * 16)) {
+/** 竖屏时收窄水平发射范围，避免烟花飞出画面。 */
+function getHorizontalSpread() {
+  return THREE.MathUtils.clamp(camera.aspect / 1.6, 0.3, 1)
+}
+
+function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHorizontalSpread(), 14, -12 - random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
@@ -1167,7 +1172,7 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 14, -1
   } else if (preset.launchMode === 'cake') {
     const shots = getCakeShots(preset.formation ?? 'straight')
     if (pendingLaunches.length + shots.length > MAX_PENDING_LAUNCHES) return
-    for (const shot of shots) pendingLaunches.push({ delay: shot.delay, target: target.clone().add(new THREE.Vector3(shot.offsetX, 0, 0)), presetId: preset.id, velocityX: shot.velocityX })
+    for (const shot of shots) pendingLaunches.push({ delay: shot.delay, target: target.clone().add(new THREE.Vector3(shot.offsetX * getHorizontalSpread(), 0, 0)), presetId: preset.id, velocityX: shot.velocityX * getHorizontalSpread() })
   } else if (preset.launchMode === 'mine') {
     const ground = target.clone(); ground.y = -14
     burst(ground, 0, preset.id)
@@ -1302,7 +1307,7 @@ function animate() {
       emitter.remaining -= dt
       emitter.accumulator += dt
       while (emitter.accumulator >= 0.14 && emitter.remaining > 0) {
-        burst(emitter.position, 0, emitter.presetId, 12, false)
+        burst(emitter.position, 0, emitter.presetId, 26, false)
         emitter.accumulator -= 0.14
       }
       if (emitter.remaining <= 0) fountainEmitters.splice(i, 1)
@@ -2347,6 +2352,7 @@ document.querySelector('#auto')!.addEventListener('click', e => {
 })
 document.querySelector('#pause')!.addEventListener('click', e => {
   paused = !paused
+  if (paused) cancelPendingSounds()
   const label = paused ? '▶ 继续' : 'Ⅱ 暂停'
   ;(e.currentTarget as HTMLButtonElement).textContent = label
   document.querySelector<HTMLButtonElement>('#drawer-pause')!.textContent = label
@@ -2441,7 +2447,8 @@ for (const preset of FIREWORK_PRESETS) {
 }
 presetSelect.addEventListener('change', () => {
   selectedPresetId = presetSelect.value
-  presetDescription.textContent = getFireworkPreset(selectedPresetId).description
+  const chosen = getFireworkPreset(selectedPresetId)
+  presetDescription.textContent = chosen.description + (chosen.color ? '（固定颜色）' : '')
 })
 document.querySelectorAll<HTMLButtonElement>('.color').forEach(btn => btn.addEventListener('click', () => {
   document.querySelector('.color.active')?.classList.remove('active')
