@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER } from './cinema-pass'
+import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { stepAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile, getBurstTargetParticleCount, type AdaptiveDprState } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
@@ -478,6 +479,9 @@ const cinemaPass = new ShaderPass(CINEMA_SHADER)
 cinemaPass.enabled = false
 composer.addPass(cinemaPass)
 const waterlineScratch = new THREE.Vector3()
+const skyFlashColor = new THREE.Color()
+const skyFlashClock = new THREE.Clock()
+cinemaPass.uniforms.uFlashColor.value = skyFlashColor
 composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 backgroundSelect.value = CINEMA_BACKGROUND_ID
@@ -1130,6 +1134,11 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   }
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
   if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin, color, isCustomBurst)
+  if (depth === 0 && preset.pattern !== 'fountain') {
+    const previous = cinemaPass.uniforms.uFlash.value as number
+    skyFlashColor.lerp(color, previous > 0 ? 0.6 : 1)
+    cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, isCustomBurst ? 0.2 : 0.55)
+  }
   // Emissive star points are unlit; render an actual additive sprite instead of an ineffective PointLight.
   if (!isCustomBurst) {
     const material = new THREE.SpriteMaterial({
@@ -1676,6 +1685,8 @@ function animate() {
     waterlineScratch.set(0, -14, -30).project(camera)
     cinemaPass.uniforms.uHorizon.value = THREE.MathUtils.clamp((waterlineScratch.y + 1) / 2, 0.08, 0.45)
     cinemaPass.uniforms.uTime.value = simulationElapsed
+    if (!paused) cinemaPass.uniforms.uFlash.value = decaySkyFlash(cinemaPass.uniforms.uFlash.value as number, skyFlashClock.getDelta())
+    else skyFlashClock.getDelta()
     cinemaPass.uniforms.uAspect.value = camera.aspect
   }
   if (renderEffects.bloomEnabled) composer.render()
@@ -2419,6 +2430,7 @@ document.querySelector('#clear')!.textContent = '清空'
 document.querySelector('#clear')!.addEventListener('click', () => {
   cancelPendingSounds()
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
+  cinemaPass.uniforms.uFlash.value = 0
   particles.length = 0
   for (const rocket of rockets) {
     rocket.group.traverse(object => {
