@@ -8,7 +8,7 @@ import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile,
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, getSmokeSpriteVisual, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
-import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
+import { FIREWORK_PRESETS, getCakeShots, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation, getFireworkStableFlicker, clampFireworkHdrChannel } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
@@ -23,7 +23,7 @@ import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CA
 type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
-type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
+type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string; velocityX?: number }
 type PendingBurst = { delay: number; origin: THREE.Vector3; presetId: string; count: number }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
@@ -908,7 +908,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       count: secondaryCount,
     })
   }
-  const color = new THREE.Color(selectedColor)
+  const color = new THREE.Color(preset.color ?? selectedColor)
   const stageRect = stage.getBoundingClientRect()
   const customSamples = customShape?.length ? createCustomFireworkPoints(customShape, count, stageRect.width / Math.max(1, stageRect.height)) : undefined
   const isCustomBurst = Boolean(customSamples?.length)
@@ -1142,7 +1142,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   playRocketLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
-  const presetColor = new THREE.Color(selectedColor)
+  const presetColor = new THREE.Color(getFireworkPreset(presetId).color ?? selectedColor)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped }))
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
@@ -1163,6 +1163,13 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 14, -1
   } else if (preset.launchMode === 'roman-candle') {
     if (pendingLaunches.length + 5 > MAX_PENDING_LAUNCHES) return
     for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 1.2, 0, 0)), presetId: preset.id })
+  } else if (preset.launchMode === 'cake') {
+    const shots = getCakeShots(preset.formation ?? 'straight')
+    if (pendingLaunches.length + shots.length > MAX_PENDING_LAUNCHES) return
+    for (const shot of shots) pendingLaunches.push({ delay: shot.delay, target: target.clone().add(new THREE.Vector3(shot.offsetX, 0, 0)), presetId: preset.id, velocityX: shot.velocityX })
+  } else if (preset.launchMode === 'mine') {
+    const ground = target.clone(); ground.y = -14
+    burst(ground, 0, preset.id)
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const ground = target.clone(); ground.y = -14
@@ -1310,7 +1317,8 @@ function animate() {
     for (let i = pendingLaunches.length - 1; i >= 0; i--) {
       const pending = pendingLaunches[i]
       pending.delay -= dt
-      if (pending.delay <= 0) { spawnRocket(pending.target, pending.presetId); pendingLaunches.splice(i, 1) }
+      if (pending.delay <= 0) { const velocity = pending.velocityX === undefined ? undefined : new THREE.Vector3(pending.velocityX, getRocketLaunchSpeed(-14, pending.target.y), 0)
+        spawnRocket(pending.target, pending.presetId, velocity); pendingLaunches.splice(i, 1) }
     }
     for (let i = rockets.length - 1; i >= 0; i--) {
       const rocket = rockets[i]

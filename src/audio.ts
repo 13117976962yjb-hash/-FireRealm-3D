@@ -27,7 +27,9 @@ export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   dahlia: 'single', 'rocket-peony': 'single', 'rocket-willow': 'display',
   'roman-candle': 'single',
   // 喷泉不是空中爆炸，当前没有足够匹配的真实喷射录音，因此不播放错配爆响。
-  'ground-fountain': 'silent',
+  'ground-fountain': 'silent', 'silver-fountain': 'silent', 'gold-fountain': 'silent',
+  'color-core': 'display', 'emerald-peony': 'single', 'sapphire-chrysanthemum': 'display', mine: 'single',
+  'straight-barrage': 'single', 'fan-cake': 'single', 'v-cake': 'display', 'z-cake': 'single', 'finale-barrage': 'display',
 }
 
 // 当前声音均来自真实录音的 CC0 预览片段，来源记录在 audio / audio-review manifest。
