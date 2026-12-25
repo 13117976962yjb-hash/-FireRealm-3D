@@ -947,10 +947,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const haloMaterial = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.003,
-    size: quality === '极致' ? 0.82 : 0.68,
+    size: quality === '极致' ? 2.4 : 2.1,
     vertexColors: true,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.36,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -966,10 +966,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const material = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.02,
-    size: quality === '极致' ? 0.19 : 0.16,
+    size: quality === '极致' ? 0.85 : 0.75,
     vertexColors: true,
     transparent: true,
-    opacity: 0.82,
+    opacity: 1,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -1486,8 +1486,9 @@ function animate() {
 
       positionAttr.setXYZ(p.index, safeFinite(p.position.x), safeFinite(p.position.y, -10000), safeFinite(p.position.z))
       sparkSizeAttr.setX(p.index, safeFinite(p.baseSizeScale * getFireworkStarLifeSizeScale(p.pattern, p.age, p.maxLife), 0))
-      const starBrightness = safeFinite(getFireworkStarBrightness(p.pattern, p.age, p.maxLife), 1)
-      colorAttr.setXYZ(p.index, clampFireworkHdrChannel(displayColor.r * fade * starBrightness), clampFireworkHdrChannel(displayColor.g * fade * starBrightness), clampFireworkHdrChannel(displayColor.b * fade * starBrightness))
+      // 星体燃烧时保持明亮，熄灭前才明显变暗（平方根曲线），尾迹仍按原曲线衰减。
+      const headGlow = Math.sqrt(fade) * 1.5 * safeFinite(getFireworkStarBrightness(p.pattern, p.age, p.maxLife), 1)
+      colorAttr.setXYZ(p.index, clampFireworkHdrChannel(displayColor.r * headGlow), clampFireworkHdrChannel(displayColor.g * headGlow), clampFireworkHdrChannel(displayColor.b * headGlow))
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
