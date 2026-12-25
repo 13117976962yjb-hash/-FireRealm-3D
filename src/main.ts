@@ -15,7 +15,7 @@ import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
-import { unlockAudio, playBurstSound, playRocketLaunchSound, playFountainSound, cancelPendingSounds, toggleSound } from './audio'
+import { unlockAudio, playBurstSound, playRocketLaunchSound, cancelPendingSounds, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
 import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaStatusCounts } from './firework-media'
@@ -733,8 +733,8 @@ function configureVisualPipeline(width = stage.clientWidth, height = stage.clien
   const effects = getVisualEffectsProfile(quality, isMobile, profile.tier)
   bloomPass.enabled = effects.bloomEnabled
   bloomPass.strength = effects.bloomStrength * bloomStrengthMultiplier
-  bloomPass.radius = 0.55
-  bloomPass.threshold = 0.85
+  bloomPass.radius = 0.4
+  bloomPass.threshold = 0.95
   // The composer path tone-maps once in OutputPass; direct low-quality rendering
   // must instead let each material participate in the renderer's ACES stage.
   const directToneMapping = !effects.bloomEnabled
@@ -886,7 +886,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
 }
 
 function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
-  if (playSound) playBurstSound(presetId, camera.position.distanceTo(origin), origin.x / 28)
+  if (playSound) playBurstSound(presetId, camera.position.distanceTo(origin))
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
   const preset = getFireworkPreset(presetId)
@@ -894,7 +894,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const burstEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, renderProfile.tier)
   const toneMapped = !burstEffects.bloomEnabled
   const baseCount = getBurstTargetParticleCount(quality, IS_TOUCH_DEVICE, renderProfile.tier)
-  const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
+  // 组合烟花有 10 发，单发用较少星体，保证整组都能在粒子上限内开花。
+  const requestedCount = countOverride ?? (preset.launchMode === 'cake' ? Math.round(baseCount * 0.14) : customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
   if (count === 0) return false
   // Multi-break is a shell-level delayed second burst, not dozens of unrelated
@@ -1099,22 +1100,22 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       map: burstFlashTexture,
       color,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.32,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped,
     })
     const sprite = new THREE.Sprite(material)
     sprite.position.copy(origin)
-    sprite.scale.setScalar(1.5)
+    sprite.scale.setScalar(2.4)
     sprite.renderOrder = 4
     scene.add(sprite)
-    burstFlashes.push({ sprite, material, age: 0, life: 0.18, baseScale: 1.5 })
+    burstFlashes.push({ sprite, material, age: 0, life: 0.24, baseScale: 2.4, intensityScale: 0.45 })
     const haloMaterial = new THREE.SpriteMaterial({
       map: burstFlashTexture,
       color,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped,
@@ -1124,7 +1125,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     haloSprite.scale.setScalar(8)
     haloSprite.renderOrder = 2
     scene.add(haloSprite)
-    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.42, baseScale: 8, intensityScale: 0.28 })
+    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.42, baseScale: 8, intensityScale: 0.14 })
     while (burstFlashes.length > MAX_BURST_FLASHES) {
       const oldest = burstFlashes.shift()!
       scene.remove(oldest.sprite)
@@ -1139,7 +1140,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   const rocketEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
   const toneMapped = !rocketEffects.bloomEnabled
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= getParticleLimit() * 0.88) return false
-  playRocketLaunchSound(target.x / 28)
+  playRocketLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(getFireworkPreset(presetId).color ?? selectedColor)
@@ -1173,7 +1174,6 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 14, -1
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const ground = target.clone(); ground.y = -14
-    playFountainSound(ground.x / 28)
     fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id })
   } else {
     // 普通空中礼花弹也必须先从地面升空，再在目标高度绽放。

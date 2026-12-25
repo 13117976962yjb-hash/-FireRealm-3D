@@ -10,7 +10,7 @@ describe('真实烟花录音映射', () => {
 
   it('空中烟花使用真实爆响录音，噼啪型使用独立真实噼啪录音', () => {
     expect(getBurstSoundFile('peony')).toBe('single-firework-burst.ogg')
-    expect(getBurstSoundFile('willow')).toMatch(/^display-burst-[1-4]\.ogg$/)
+    expect(getBurstSoundFile('willow')).toMatch(/^display-burst-\d+\.ogg$/)
     expect(getBurstSoundFile('crackle')).toBe('750682-firework-crackle.ogg')
   })
 
