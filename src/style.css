@@ -413,6 +413,8 @@ body{min-width:320px}
   .overlay-panel{z-index:30}
 }
 @media(max-width:640px){
+  /* Viewing mode used a more specific flex rule; restore the two-row mobile grid. */
+  .firework-viewing .stage-toolbar{display:grid}
   .stage-toolbar{display:grid;grid-template-columns:max-content minmax(66px,1fr) 82px 40px;grid-template-rows:34px 34px;align-content:center;justify-content:stretch;align-items:center;gap:4px 5px;min-height:84px;padding:7px;overflow:hidden;white-space:normal}
   .stage-toolbar>*{min-width:0;flex:initial}
   #toolbar-launch{grid-column:1;grid-row:1}
