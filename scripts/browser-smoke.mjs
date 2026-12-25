@@ -34,9 +34,9 @@ async function installAudioAudit(page) {
 async function assertAudioRuntime(page, responses, context) {
   // A resolved play() promise alone is insufficient: verify that the unmuted
   // media element decoded data and its playback clock actually advanced.
-  await page.waitForFunction(() => {
+  const progressed = file => {
     const audit = window.__fireRealmAudioAudit ?? []
-    const progressed = file => audit.some(entry =>
+    return audit.some(entry =>
       entry.src.includes(file) &&
       entry.status === 'accepted' &&
       !entry.muted &&
@@ -46,8 +46,29 @@ async function assertAudioRuntime(page, responses, context) {
       entry.audio.readyState >= 2 &&
       entry.audio.currentTime > 0.04,
     )
-    return progressed('840511-rocket-launch.ogg') && progressed('single-firework-burst.ogg')
-  }, { timeout: 8_000, message: `${context}: unmuted rocket and burst audio did not decode and advance during playback` })
+  }
+  try {
+    await page.waitForFunction(() =>
+      ['840511-rocket-launch.ogg', 'single-firework-burst.ogg'].every(file => {
+        const audit = window.__fireRealmAudioAudit ?? []
+        return audit.some(entry =>
+          entry.src.includes(file) && entry.status === 'accepted' && !entry.muted &&
+          entry.volume > 0 && entry.audio && !entry.audio.paused &&
+          entry.audio.readyState >= 2 && entry.audio.currentTime > 0.04,
+        )
+      }),
+    null, { timeout: 8_000 })
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      audit: (window.__fireRealmAudioAudit ?? []).map(entry => ({
+        src: entry.src, status: entry.status, muted: entry.muted, volume: entry.volume,
+        paused: entry.audio?.paused, readyState: entry.audio?.readyState,
+        networkState: entry.audio?.networkState, currentTime: entry.audio?.currentTime,
+        duration: entry.audio?.duration, error: entry.audio?.error?.code,
+      })),
+    }))
+    throw new Error(`${context}: unmuted audio failed to decode/progress: ${JSON.stringify({ diagnostic, responses }, null, 2)}; ${error instanceof Error ? error.message : String(error)}`)
+  }
   const audit = await page.evaluate(() => (window.__fireRealmAudioAudit ?? []).map(entry => ({
     src: entry.src,
     status: entry.status,
@@ -56,6 +77,7 @@ async function assertAudioRuntime(page, responses, context) {
     paused: entry.audio?.paused,
     readyState: entry.audio?.readyState,
     currentTime: entry.audio?.currentTime,
+    duration: entry.audio?.duration,
   })))
   const required = ['840511-rocket-launch.ogg', 'single-firework-burst.ogg']
   const missing = required.filter(file => !audit.some(entry =>
