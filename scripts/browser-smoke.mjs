@@ -14,8 +14,15 @@ async function installAudioAudit(page) {
       const audio = new NativeAudio(source)
       const nativePlay = audio.play.bind(audio)
       audio.play = () => {
-        const entry = { src: audio.src, status: 'pending', muted: audio.muted, volume: audio.volume, audio }
+        const entry = { src: audio.src, status: 'pending', muted: audio.muted, volume: audio.volume, started: false, maxCurrentTime: 0, duration: null, audio }
         audit.push(entry)
+        audio.addEventListener('playing', () => { entry.started = true }, { once: true })
+        const recordProgress = () => {
+          entry.maxCurrentTime = Math.max(entry.maxCurrentTime, Number.isFinite(audio.currentTime) ? audio.currentTime : 0)
+          entry.duration = Number.isFinite(audio.duration) ? audio.duration : entry.duration
+        }
+        audio.addEventListener('timeupdate', recordProgress)
+        audio.addEventListener('ended', () => { recordProgress(); entry.ended = true }, { once: true })
         const result = nativePlay()
         result.then(
           () => { entry.status = 'accepted' },
@@ -40,8 +47,7 @@ async function assertAudioRuntime(page, responses, context) {
         const audit = window.__fireRealmAudioAudit ?? []
         return audit.some(entry =>
           entry.src.includes(file) && entry.status === 'accepted' && !entry.muted &&
-          entry.volume > 0 && entry.audio && !entry.audio.paused &&
-          entry.audio.readyState >= 2 && entry.audio.currentTime > 0.04,
+          entry.volume > 0 && entry.started && entry.maxCurrentTime > 0.04,
         )
       }),
     null, { timeout: 8_000 })
@@ -49,9 +55,10 @@ async function assertAudioRuntime(page, responses, context) {
     const diagnostic = await page.evaluate(() => ({
       audit: (window.__fireRealmAudioAudit ?? []).map(entry => ({
         src: entry.src, status: entry.status, muted: entry.muted, volume: entry.volume,
+        started: entry.started, maxCurrentTime: entry.maxCurrentTime, ended: entry.ended,
         paused: entry.audio?.paused, readyState: entry.audio?.readyState,
         networkState: entry.audio?.networkState, currentTime: entry.audio?.currentTime,
-        duration: entry.audio?.duration, error: entry.audio?.error?.code,
+        duration: entry.duration ?? entry.audio?.duration, error: entry.audio?.error?.code,
       })),
     }))
     throw new Error(`${context}: unmuted audio failed to decode/progress: ${JSON.stringify({ diagnostic, responses }, null, 2)}; ${error instanceof Error ? error.message : String(error)}`)
@@ -61,15 +68,18 @@ async function assertAudioRuntime(page, responses, context) {
     status: entry.status,
     muted: entry.muted,
     volume: entry.volume,
+    started: entry.started,
+    maxCurrentTime: entry.maxCurrentTime,
+    ended: entry.ended,
     paused: entry.audio?.paused,
     readyState: entry.audio?.readyState,
     currentTime: entry.audio?.currentTime,
-    duration: entry.audio?.duration,
+    duration: entry.duration ?? entry.audio?.duration,
   })))
   const required = ['840511-rocket-launch.ogg', 'single-firework-burst.ogg']
   const missing = required.filter(file => !audit.some(entry =>
     entry.src.includes(file) && entry.status === 'accepted' && !entry.muted &&
-    entry.volume > 0 && entry.readyState >= 2 && entry.currentTime > 0.04,
+    entry.volume > 0 && entry.started && entry.maxCurrentTime > 0.04,
   ))
   const missingResponses = required.filter(file => !responses.some(item =>
     item.url.includes(file) && item.status >= 200 && item.status < 300,
