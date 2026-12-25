@@ -3,7 +3,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { getBurstFlashVisual } from './burst-flash'
+import { CINEMA_SHADER } from './cinema-pass'
 import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile, getBurstTargetParticleCount } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
@@ -367,6 +369,8 @@ const bundledBackgrounds = REAL_SCENE_BACKGROUNDS.map(background => ({
   id: background.id, name: background.name, location: background.location,
   photographer: background.photographer, url: background.photoUrl, source: background.sourceUrl,
 }))
+const CINEMA_BACKGROUND_ID = 'cinema-water'
+backgroundSelect.append(new Option('电影夜景·水面', CINEMA_BACKGROUND_ID))
 for (const background of bundledBackgrounds) {
   const option = document.createElement('option')
   option.value = background.id
@@ -388,6 +392,7 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     material.color.set(0xffffff)
     material.needsUpdate = true
     activeBackgroundTexture = texture
+    cinemaPass.enabled = false
     previous?.dispose()
     if (objectUrl) {
       if (activeBackgroundObjectUrl) URL.revokeObjectURL(activeBackgroundObjectUrl)
@@ -398,7 +403,18 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     if (requestId === backgroundRequestId) backgroundCredit.textContent = '照片加载失败，请换一张或重新选择'
   })
 }
+function selectCinemaBackground() {
+  backgroundRequestId++
+  backgroundMaterial.map = null
+  backgroundMaterial.color.set(0x02040b)
+  backgroundMaterial.needsUpdate = true
+  activeBackgroundTexture?.dispose()
+  activeBackgroundTexture = null
+  cinemaPass.enabled = true
+  backgroundCredit.textContent = '程序生成场景 · 均衡/极致画质下显示水面倒影'
+}
 function selectBundledBackground(id: string) {
+  if (id === CINEMA_BACKGROUND_ID) return selectCinemaBackground()
   const background = bundledBackgrounds.find(item => item.id === id)
   if (!background) return
   if (activeBackgroundObjectUrl) {
@@ -421,7 +437,6 @@ backgroundFile.addEventListener('change', () => {
   applyRealBackground(objectUrl, `用户上传实景：${file.name}`, true)
   backgroundSelect.selectedIndex = -1
 })
-selectBundledBackground(bundledBackgrounds[0].id)
 let viewingMode = false
 function enterViewingMode() {
   viewingMode = true
@@ -459,8 +474,14 @@ scenePass.clear = true
 composer.addPass(scenePass)
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.42, 0.82)
 composer.addPass(bloomPass)
+const cinemaPass = new ShaderPass(CINEMA_SHADER)
+cinemaPass.enabled = false
+composer.addPass(cinemaPass)
+const waterlineScratch = new THREE.Vector3()
 composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
+backgroundSelect.value = CINEMA_BACKGROUND_ID
+selectCinemaBackground()
 
 scene.add(new THREE.AmbientLight(0x9aa9ff, 0.5))
 const pointLight = new THREE.PointLight(0x5278ff, 18, 100)
@@ -1649,6 +1670,13 @@ function animate() {
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   updateBackdrop()
   const renderEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
+  if (cinemaPass.enabled) {
+    // 水面线跟随摄像机视角。
+    waterlineScratch.set(0, -14, -30).project(camera)
+    cinemaPass.uniforms.uHorizon.value = THREE.MathUtils.clamp((waterlineScratch.y + 1) / 2, 0.08, 0.45)
+    cinemaPass.uniforms.uTime.value = simulationElapsed
+    cinemaPass.uniforms.uAspect.value = camera.aspect
+  }
   if (renderEffects.bloomEnabled) composer.render()
   else renderer.render(scene, camera)
   if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
