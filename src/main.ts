@@ -15,7 +15,7 @@ import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
-import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
+import { unlockAudio, playBurstSound, playRocketLaunchSound, playFountainSound, cancelPendingSounds, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
 import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaStatusCounts } from './firework-media'
@@ -886,7 +886,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
 }
 
 function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
-  if (playSound) playBurstSound(presetId)
+  if (playSound) playBurstSound(presetId, camera.position.distanceTo(origin), origin.x / 28)
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
   const preset = getFireworkPreset(presetId)
@@ -1139,7 +1139,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   const rocketEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
   const toneMapped = !rocketEffects.bloomEnabled
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= getParticleLimit() * 0.88) return false
-  playRocketLaunchSound()
+  playRocketLaunchSound(target.x / 28)
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color(getFireworkPreset(presetId).color ?? selectedColor)
@@ -1173,6 +1173,7 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 14, -1
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const ground = target.clone(); ground.y = -14
+    playFountainSound(ground.x / 28)
     fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id })
   } else {
     // 普通空中礼花弹也必须先从地面升空，再在目标高度绽放。
@@ -2354,6 +2355,7 @@ document.querySelector('#drawer-pause')!.addEventListener('click', () => documen
 document.querySelector('#drawer-clear')!.addEventListener('click', () => document.querySelector<HTMLButtonElement>('#clear')!.click())
 document.querySelector('#clear')!.textContent = '清空'
 document.querySelector('#clear')!.addEventListener('click', () => {
+  cancelPendingSounds()
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
   particles.length = 0
   for (const rocket of rockets) {

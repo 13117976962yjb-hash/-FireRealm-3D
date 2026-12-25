@@ -1,3 +1,5 @@
+import { playSynth, type SynthKind } from './synth-audio'
+
 const clips = {
   display: [
     'display-burst-1.ogg',
@@ -15,7 +17,36 @@ const baseUrl = '/-FireRealm-3D/'
 let enabled = true
 let unlocked = false
 const activeVoices: HTMLAudioElement[] = []
-const MAX_OVERLAPPING_VOICES = 4
+const MAX_OVERLAPPING_VOICES = 10
+let context: AudioContext | null = null
+const pendingSounds = new Set<ReturnType<typeof setTimeout>>()
+let lastBoom = 0
+
+/** 场景单位换算成声音延迟：越远越晚到达，最多约 1.4 秒。 */
+export function getSoundDelay(distance: number): number {
+  return Number.isFinite(distance) ? Math.min(1.4, Math.max(0, distance - 10) * 0.018) : 0
+}
+
+export function getDistanceGain(distance: number): number {
+  return Number.isFinite(distance) ? Math.min(1, Math.max(0.45, 35 / Math.max(1, distance))) : 1
+}
+
+function later(seconds: number, play: () => void) {
+  const timer = setTimeout(() => { pendingSounds.delete(timer); play() }, seconds * 1000)
+  pendingSounds.add(timer)
+}
+
+function synth(kind: SynthKind, pan: number, level: number) {
+  if (!enabled || !context) return
+  if (context.state === 'suspended') void context.resume()
+  playSynth(context, kind, context.currentTime, pan, level)
+}
+
+/** 取消还在路上的延迟声音。 */
+export function cancelPendingSounds() {
+  pendingSounds.forEach(clearTimeout)
+  pendingSounds.clear()
+}
 const lastByFamily = new Map<string, number>()
 
 export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
@@ -76,6 +107,9 @@ function playClip(file: string, volume: number, folder: 'audio' | 'audio-review'
   const voice = new Audio(audioUrl(file, folder))
   voice.preload = 'auto'
   voice.volume = volume
+  // 每次略微改变音调，避免同一录音听起来完全重复。
+  voice.preservesPitch = false
+  voice.playbackRate = 0.92 + Math.random() * 0.16
   voice.setAttribute('playsinline', '')
   activeVoices.push(voice)
   const cleanup = () => {
@@ -94,6 +128,8 @@ function playClip(file: string, volume: number, folder: 'audio' | 'audio-review'
 export function unlockAudio() {
   if (!enabled || unlocked) return
   unlocked = true
+  if (!context && typeof AudioContext !== 'undefined') context = new AudioContext()
+  void context?.resume()
   const primer = new Audio(audioUrl(clips.single, 'audio'))
   primer.preload = 'auto'
   primer.muted = true
@@ -109,22 +145,38 @@ export function unlockAudio() {
   }
 }
 
-/** 火箭离开发射点时播放真实录音，不再只在爆炸时响一次。 */
-export function playRocketLaunchSound() {
+/** 火箭离开发射点时播放真实录音；部分升空叠加哨音。 */
+export function playRocketLaunchSound(pan = 0) {
   playClip(clips.rocket, 0.42)
+  if (Math.random() < 0.35) synth('whistle', pan, 1)
 }
 
-/** 到达绽放点时播放真实爆响；噼啪型另用真实 crackle 录音。 */
-export function playBurstSound(presetId = 'peony') {
+export function playFountainSound(pan = 0) {
+  synth('fountain', pan, 1)
+}
+
+const CRACKLING = new Set(['crackle', 'glitter', 'golden-brocade', 'kamuro', 'finale-barrage', 'crossette'])
+
+/** 绽放声按距离延迟到达：真实录音，再叠加轰鸣回声与噼啪。 */
+export function playBurstSound(presetId = 'peony', distance = 35, pan = 0) {
   const file = getBurstSoundFile(presetId, lastByFamily.get(presetId) ?? 0)
-  if (!file) return
+  if (!file || !enabled) return
   lastByFamily.set(presetId, (lastByFamily.get(presetId) ?? 0) + 1)
-  playClip(file, presetId === 'crackle' ? 0.42 : 0.5, presetId === 'crackle' ? 'audio-review' : 'audio')
+  const gain = getDistanceGain(distance)
+  later(getSoundDelay(distance), () => {
+    playClip(file, (presetId === 'crackle' ? 0.42 : 0.5) * gain, presetId === 'crackle' ? 'audio-review' : 'audio')
+    // 分裂子爆会在瞬间连续触发，轰鸣层限流避免爆音。
+    if (Date.now() - lastBoom < 140) return
+    lastBoom = Date.now()
+    synth('boom', pan, gain)
+    if (CRACKLING.has(presetId)) later(0.7, () => synth('crackle', pan, gain))
+  })
 }
 
 /** 声音关闭时立即停止正在播放的录音。 */
 export function toggleSound() {
   enabled = !enabled
+  if (!enabled) { cancelPendingSounds(); void context?.suspend() }
   if (!enabled) {
     for (const voice of activeVoices.splice(0)) {
       voice.pause()
