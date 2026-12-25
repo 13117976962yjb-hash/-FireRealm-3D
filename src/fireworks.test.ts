@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { FIREWORK_PRESETS, getFireworkPreset } from './fireworks'
+import { FIREWORK_PRESETS, getCakeShots, getFireworkPreset } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
-  it('目录包含 28 种有独立 ID 的预设', () => {
-    expect(FIREWORK_PRESETS).toHaveLength(28)
-    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(28)
+  it('目录包含 39 种有独立 ID 的预设', () => {
+    expect(FIREWORK_PRESETS).toHaveLength(39)
+    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(39)
   })
 
   it('每个预设都有完整且有效的表现参数', () => {
@@ -184,5 +184,21 @@ describe('火星亮核与尾迹层次', () => {
     expect(head).toBeGreaterThan(tail)
     expect(willowHead).toBeGreaterThan(head)
     expect(getFireworkTrailIntensity(Number.NaN, 0, 9)).toBeGreaterThan(0)
+  })
+})
+
+describe('组合烟花发射时序', () => {
+  it('每种阵型都是 10 发，且参数有效', () => {
+    for (const formation of ['straight', 'fan', 'v', 'z', 'finale'] as const) {
+      const shots = getCakeShots(formation)
+      expect(shots).toHaveLength(10)
+      expect(shots.every(shot => shot.delay >= 0 && Number.isFinite(shot.offsetX) && Number.isFinite(shot.velocityX))).toBe(true)
+    }
+  })
+
+  it('扇形与 V 形左右对称', () => {
+    for (const formation of ['fan', 'v'] as const) {
+      expect(getCakeShots(formation).reduce((sum, shot) => sum + shot.velocityX, 0)).toBeCloseTo(0)
+    }
   })
 })

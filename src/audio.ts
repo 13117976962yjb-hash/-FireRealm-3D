@@ -4,6 +4,14 @@ const clips = {
     'display-burst-2.ogg',
     'display-burst-3.ogg',
     'display-burst-4.ogg',
+    'display-burst-5.ogg',
+    'display-burst-6.ogg',
+    'display-burst-7.ogg',
+    'display-burst-8.ogg',
+    'display-burst-9.ogg',
+    'display-burst-10.ogg',
+    'display-burst-11.ogg',
+    'display-burst-12.ogg',
   ],
   single: 'single-firework-burst.ogg',
   rocket: '840511-rocket-launch.ogg',
@@ -15,7 +23,32 @@ const baseUrl = '/-FireRealm-3D/'
 let enabled = true
 let unlocked = false
 const activeVoices: HTMLAudioElement[] = []
-const MAX_OVERLAPPING_VOICES = 4
+const MAX_OVERLAPPING_VOICES = 10
+let launchCount = 0
+const pendingSounds = new Set<ReturnType<typeof setTimeout>>()
+let lastEcho = 0
+let lastLaunchSound = 0
+let lastBurstSound = 0
+
+/** 场景单位换算成声音延迟：越远越晚到达，最多约 1.4 秒。 */
+export function getSoundDelay(distance: number): number {
+  return Number.isFinite(distance) ? Math.min(1.4, Math.max(0, distance - 10) * 0.018) : 0
+}
+
+export function getDistanceGain(distance: number): number {
+  return Number.isFinite(distance) ? Math.min(1, Math.max(0.45, 35 / Math.max(1, distance))) : 1
+}
+
+function later(seconds: number, play: () => void) {
+  const timer = setTimeout(() => { pendingSounds.delete(timer); play() }, seconds * 1000)
+  pendingSounds.add(timer)
+}
+
+/** 取消还在路上的延迟声音。 */
+export function cancelPendingSounds() {
+  pendingSounds.forEach(clearTimeout)
+  pendingSounds.clear()
+}
 const lastByFamily = new Map<string, number>()
 
 export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
@@ -27,7 +60,9 @@ export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   dahlia: 'single', 'rocket-peony': 'single', 'rocket-willow': 'display',
   'roman-candle': 'single',
   // 喷泉不是空中爆炸，当前没有足够匹配的真实喷射录音，因此不播放错配爆响。
-  'ground-fountain': 'silent',
+  'ground-fountain': 'silent', 'silver-fountain': 'silent', 'gold-fountain': 'silent',
+  'color-core': 'display', 'emerald-peony': 'single', 'sapphire-chrysanthemum': 'display', mine: 'single',
+  'straight-barrage': 'single', 'fan-cake': 'single', 'v-cake': 'display', 'z-cake': 'single', 'finale-barrage': 'display',
 }
 
 // 当前声音均来自真实录音的 CC0 预览片段，来源记录在 audio / audio-review manifest。
@@ -60,7 +95,7 @@ function audioUrl(file: string, folder: 'audio' | 'audio-review' = 'audio-review
   return baseUrl + folder + '/' + file
 }
 
-function playClip(file: string, volume: number, folder: 'audio' | 'audio-review' = 'audio-review') {
+function playClip(file: string, volume: number, folder: 'audio' | 'audio-review' = 'audio-review', rate = 1) {
   if (!enabled) return
   if (activeVoices.length >= MAX_OVERLAPPING_VOICES) {
     const oldest = activeVoices.shift()
@@ -74,6 +109,9 @@ function playClip(file: string, volume: number, folder: 'audio' | 'audio-review'
   const voice = new Audio(audioUrl(file, folder))
   voice.preload = 'auto'
   voice.volume = volume
+  // 每次略微改变音调，避免同一录音听起来完全重复。
+  voice.preservesPitch = false
+  voice.playbackRate = rate * (0.94 + Math.random() * 0.12)
   voice.setAttribute('playsinline', '')
   activeVoices.push(voice)
   const cleanup = () => {
@@ -107,22 +145,44 @@ export function unlockAudio() {
   }
 }
 
-/** 火箭离开发射点时播放真实录音，不再只在爆炸时响一次。 */
+/** 火箭离开发射点时轮流播放两种升空录音和一段哨音录音。 */
 export function playRocketLaunchSound() {
-  playClip(clips.rocket, 0.42)
+  // 齐射时升空声过密会把爆响挤出声道。
+  if (Date.now() - lastLaunchSound < 300) return
+  lastLaunchSound = Date.now()
+  const launches: Array<[string, 'audio' | 'audio-review']> = [
+    [clips.rocket, 'audio-review'],
+    ['347163-firework-single-rocket-1.ogg', 'audio-review'],
+    ['whistle.ogg', 'audio'],
+  ]
+  const [file, folder] = launches[launchCount++ % launches.length]
+  playClip(file, 0.42, folder)
 }
 
-/** 到达绽放点时播放真实爆响；噼啪型另用真实 crackle 录音。 */
-export function playBurstSound(presetId = 'peony') {
+const CRACKLING = new Set(['crackle', 'glitter', 'golden-brocade', 'kamuro', 'finale-barrage', 'crossette'])
+
+/** 绽放声按距离延迟到达；随后叠加一次压低的回声，噼啪型再接噼啪录音。 */
+export function playBurstSound(presetId = 'peony', distance = 35) {
   const file = getBurstSoundFile(presetId, lastByFamily.get(presetId) ?? 0)
-  if (!file) return
+  if (!file || !enabled || Date.now() - lastBurstSound < 90) return
+  lastBurstSound = Date.now()
   lastByFamily.set(presetId, (lastByFamily.get(presetId) ?? 0) + 1)
-  playClip(file, presetId === 'crackle' ? 0.42 : 0.5, presetId === 'crackle' ? 'audio-review' : 'audio')
+  const gain = getDistanceGain(distance)
+  const folder = presetId === 'crackle' ? 'audio-review' : 'audio'
+  later(getSoundDelay(distance), () => {
+    playClip(file, (presetId === 'crackle' ? 0.42 : 0.6) * gain, folder)
+    // 分裂子爆会在瞬间连续触发，回声限流以免占满声道。
+    if (Date.now() - lastEcho < 500) return
+    lastEcho = Date.now()
+    later(0.45, () => playClip(file, 0.16 * gain, folder, 0.72))
+    if (CRACKLING.has(presetId) && presetId !== 'crackle') later(0.8, () => playClip('750682-firework-crackle.ogg', 0.3 * gain))
+  })
 }
 
 /** 声音关闭时立即停止正在播放的录音。 */
 export function toggleSound() {
   enabled = !enabled
+  if (!enabled) cancelPendingSounds()
   if (!enabled) {
     for (const voice of activeVoices.splice(0)) {
       voice.pause()

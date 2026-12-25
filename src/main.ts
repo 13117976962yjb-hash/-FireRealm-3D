@@ -8,14 +8,14 @@ import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile,
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, getSmokeSpriteVisual, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
-import { FIREWORK_PRESETS, getFireworkPreset, type FireworkPattern } from './fireworks'
+import { FIREWORK_PRESETS, getCakeShots, getFireworkPreset, type FireworkPattern } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation, getFireworkStableFlicker, clampFireworkHdrChannel } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
-import { unlockAudio, playBurstSound, playRocketLaunchSound, toggleSound } from './audio'
+import { unlockAudio, playBurstSound, playRocketLaunchSound, cancelPendingSounds, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
 import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaStatusCounts } from './firework-media'
@@ -23,7 +23,7 @@ import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CA
 type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
-type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string }
+type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string; velocityX?: number }
 type PendingBurst = { delay: number; origin: THREE.Vector3; presetId: string; count: number }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
@@ -733,8 +733,8 @@ function configureVisualPipeline(width = stage.clientWidth, height = stage.clien
   const effects = getVisualEffectsProfile(quality, isMobile, profile.tier)
   bloomPass.enabled = effects.bloomEnabled
   bloomPass.strength = effects.bloomStrength * bloomStrengthMultiplier
-  bloomPass.radius = 0.34
-  bloomPass.threshold = 1.05
+  bloomPass.radius = 0.4
+  bloomPass.threshold = 0.95
   // The composer path tone-maps once in OutputPass; direct low-quality rendering
   // must instead let each material participate in the renderer's ACES stage.
   const directToneMapping = !effects.bloomEnabled
@@ -886,7 +886,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
 }
 
 function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
-  if (playSound) playBurstSound(presetId)
+  if (playSound) playBurstSound(presetId, camera.position.distanceTo(origin))
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
   const preset = getFireworkPreset(presetId)
@@ -894,7 +894,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const burstEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, renderProfile.tier)
   const toneMapped = !burstEffects.bloomEnabled
   const baseCount = getBurstTargetParticleCount(quality, IS_TOUCH_DEVICE, renderProfile.tier)
-  const requestedCount = countOverride ?? (customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
+  // 组合烟花有 10 发，单发用较少星体，保证整组都能在粒子上限内开花。
+  const requestedCount = countOverride ?? (preset.launchMode === 'cake' && !customShape?.length ? Math.round(baseCount * 0.14) : customShape?.length ? (quality === '省电' ? 220 : quality === '均衡' ? 380 : 620) : getFireworkBurstParticleCount(preset.id, preset.pattern, baseCount, depth))
   const count = getAllowedParticleCount(requestedCount, particles.length, getParticleLimit())
   if (count === 0) return false
   // Multi-break is a shell-level delayed second burst, not dozens of unrelated
@@ -908,7 +909,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       count: secondaryCount,
     })
   }
-  const color = new THREE.Color(selectedColor)
+  const color = new THREE.Color((customShape?.length ? undefined : preset.color) ?? selectedColor)
   const stageRect = stage.getBoundingClientRect()
   const customSamples = customShape?.length ? createCustomFireworkPoints(customShape, count, stageRect.width / Math.max(1, stageRect.height)) : undefined
   const isCustomBurst = Boolean(customSamples?.length)
@@ -947,10 +948,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const haloMaterial = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.003,
-    size: quality === '极致' ? 0.82 : 0.68,
+    size: quality === '极致' ? 2.4 : 2.1,
     vertexColors: true,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.36,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -966,10 +967,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const material = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.02,
-    size: quality === '极致' ? 0.19 : 0.16,
+    size: quality === '极致' ? 0.85 : 0.75,
     vertexColors: true,
     transparent: true,
-    opacity: 0.82,
+    opacity: 1,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -1099,32 +1100,32 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       map: burstFlashTexture,
       color,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.32,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped,
     })
     const sprite = new THREE.Sprite(material)
     sprite.position.copy(origin)
-    sprite.scale.setScalar(1.5)
+    sprite.scale.setScalar(2.4)
     sprite.renderOrder = 4
     scene.add(sprite)
-    burstFlashes.push({ sprite, material, age: 0, life: 0.18, baseScale: 1.5 })
+    burstFlashes.push({ sprite, material, age: 0, life: 0.24, baseScale: 2.4, intensityScale: 0.45 })
     const haloMaterial = new THREE.SpriteMaterial({
       map: burstFlashTexture,
       color,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped,
     })
     const haloSprite = new THREE.Sprite(haloMaterial)
     haloSprite.position.copy(origin)
-    haloSprite.scale.setScalar(4.2)
+    haloSprite.scale.setScalar(8)
     haloSprite.renderOrder = 2
     scene.add(haloSprite)
-    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.18, baseScale: 4.2, intensityScale: 0.28 })
+    burstFlashes.push({ sprite: haloSprite, material: haloMaterial, age: 0, life: 0.42, baseScale: 8, intensityScale: 0.14 })
     while (burstFlashes.length > MAX_BURST_FLASHES) {
       const oldest = burstFlashes.shift()!
       scene.remove(oldest.sprite)
@@ -1142,12 +1143,12 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   playRocketLaunchSound()
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
-  const presetColor = new THREE.Color(selectedColor)
+  const presetColor = new THREE.Color((customShape?.length ? undefined : getFireworkPreset(presetId).color) ?? selectedColor)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped }))
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
   trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
-  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: presetColor, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped }))
+  const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: 0xffb45a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped }))
   group.add(trail)
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)
@@ -1156,13 +1157,25 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   return true
 }
 
-function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24, 14, -12 - random() * 16)) {
+/** 竖屏时收窄水平发射范围，避免烟花飞出画面。 */
+function getHorizontalSpread() {
+  return THREE.MathUtils.clamp(camera.aspect / 1.6, 0.3, 1)
+}
+
+function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHorizontalSpread(), 14, -12 - random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
   } else if (preset.launchMode === 'roman-candle') {
     if (pendingLaunches.length + 5 > MAX_PENDING_LAUNCHES) return
     for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 1.2, 0, 0)), presetId: preset.id })
+  } else if (preset.launchMode === 'cake') {
+    const shots = getCakeShots(preset.formation ?? 'straight')
+    if (pendingLaunches.length + shots.length > MAX_PENDING_LAUNCHES) return
+    for (const shot of shots) pendingLaunches.push({ delay: shot.delay, target: target.clone().add(new THREE.Vector3(shot.offsetX * getHorizontalSpread(), 0, 0)), presetId: preset.id, velocityX: shot.velocityX * getHorizontalSpread() })
+  } else if (preset.launchMode === 'mine') {
+    const ground = target.clone(); ground.y = -14
+    burst(ground, 0, preset.id)
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const ground = target.clone(); ground.y = -14
@@ -1294,7 +1307,7 @@ function animate() {
       emitter.remaining -= dt
       emitter.accumulator += dt
       while (emitter.accumulator >= 0.14 && emitter.remaining > 0) {
-        burst(emitter.position, 0, emitter.presetId, 12, false)
+        burst(emitter.position, 0, emitter.presetId, 26, false)
         emitter.accumulator -= 0.14
       }
       if (emitter.remaining <= 0) fountainEmitters.splice(i, 1)
@@ -1310,7 +1323,8 @@ function animate() {
     for (let i = pendingLaunches.length - 1; i >= 0; i--) {
       const pending = pendingLaunches[i]
       pending.delay -= dt
-      if (pending.delay <= 0) { spawnRocket(pending.target, pending.presetId); pendingLaunches.splice(i, 1) }
+      if (pending.delay <= 0) { const velocity = pending.velocityX === undefined ? undefined : new THREE.Vector3(pending.velocityX, getRocketLaunchSpeed(-14, pending.target.y), 0)
+        spawnRocket(pending.target, pending.presetId, velocity); pendingLaunches.splice(i, 1) }
     }
     for (let i = rockets.length - 1; i >= 0; i--) {
       const rocket = rockets[i]
@@ -1478,8 +1492,9 @@ function animate() {
 
       positionAttr.setXYZ(p.index, safeFinite(p.position.x), safeFinite(p.position.y, -10000), safeFinite(p.position.z))
       sparkSizeAttr.setX(p.index, safeFinite(p.baseSizeScale * getFireworkStarLifeSizeScale(p.pattern, p.age, p.maxLife), 0))
-      const starBrightness = safeFinite(getFireworkStarBrightness(p.pattern, p.age, p.maxLife), 1)
-      colorAttr.setXYZ(p.index, clampFireworkHdrChannel(displayColor.r * fade * starBrightness), clampFireworkHdrChannel(displayColor.g * fade * starBrightness), clampFireworkHdrChannel(displayColor.b * fade * starBrightness))
+      // 星体燃烧时保持明亮，熄灭前才明显变暗（平方根曲线），尾迹仍按原曲线衰减。
+      const headGlow = Math.sqrt(fade) * 1.5 * safeFinite(getFireworkStarBrightness(p.pattern, p.age, p.maxLife), 1)
+      colorAttr.setXYZ(p.index, clampFireworkHdrChannel(displayColor.r * headGlow), clampFireworkHdrChannel(displayColor.g * headGlow), clampFireworkHdrChannel(displayColor.b * headGlow))
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
         const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
@@ -2337,6 +2352,7 @@ document.querySelector('#auto')!.addEventListener('click', e => {
 })
 document.querySelector('#pause')!.addEventListener('click', e => {
   paused = !paused
+  if (paused) cancelPendingSounds()
   const label = paused ? '▶ 继续' : 'Ⅱ 暂停'
   ;(e.currentTarget as HTMLButtonElement).textContent = label
   document.querySelector<HTMLButtonElement>('#drawer-pause')!.textContent = label
@@ -2345,6 +2361,7 @@ document.querySelector('#drawer-pause')!.addEventListener('click', () => documen
 document.querySelector('#drawer-clear')!.addEventListener('click', () => document.querySelector<HTMLButtonElement>('#clear')!.click())
 document.querySelector('#clear')!.textContent = '清空'
 document.querySelector('#clear')!.addEventListener('click', () => {
+  cancelPendingSounds()
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
   particles.length = 0
   for (const rocket of rockets) {
@@ -2430,7 +2447,8 @@ for (const preset of FIREWORK_PRESETS) {
 }
 presetSelect.addEventListener('change', () => {
   selectedPresetId = presetSelect.value
-  presetDescription.textContent = getFireworkPreset(selectedPresetId).description
+  const chosen = getFireworkPreset(selectedPresetId)
+  presetDescription.textContent = chosen.description + (chosen.color ? '（固定颜色）' : '')
 })
 document.querySelectorAll<HTMLButtonElement>('.color').forEach(btn => btn.addEventListener('click', () => {
   document.querySelector('.color.active')?.classList.remove('active')

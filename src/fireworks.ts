@@ -23,7 +23,29 @@ export type FireworkPattern =
   | 'multi-break'
   | 'fountain'
 
-export type FireworkCategory = '空中礼花弹' | '特殊星体效果' | '多段绽放' | '升空发射' | '地面喷花'
+export type FireworkCategory = '空中礼花弹' | '特殊星体效果' | '多段绽放' | '升空发射' | '地面喷花' | '组合烟花'
+
+export type CakeFormation = 'straight' | 'fan' | 'v' | 'z' | 'finale'
+
+export type CakeShot = { delay: number; offsetX: number; velocityX: number }
+
+/** 组合烟花的发射时序与角度。齐射数量控制在同时升空上限之内。 */
+export function getCakeShots(formation: CakeFormation): CakeShot[] {
+  return Array.from({ length: 10 }, (_, i) => {
+    const spread = i / 9 - 0.5
+    if (formation === 'straight') return { delay: i * 0.22, offsetX: spread * 24, velocityX: 0 }
+    if (formation === 'fan') return { delay: i * 0.16, offsetX: 0, velocityX: spread * 12 }
+    if (formation === 'v') {
+      const pair = Math.floor(i / 2)
+      return { delay: pair * 0.34, offsetX: 0, velocityX: (i % 2 === 0 ? -1 : 1) * (1.2 + pair * 1.2) }
+    }
+    if (formation === 'z') {
+      const leftToRight = i < 5
+      return { delay: i * 0.24, offsetX: 0, velocityX: (leftToRight ? i - 2 : 7 - i) * 2.6 }
+    }
+    return { delay: Math.floor(i / 5) * 0.55, offsetX: spread * 8, velocityX: spread * 10 }
+  })
+}
 
 export type FireworkPreset = {
   id: string
@@ -35,7 +57,10 @@ export type FireworkPreset = {
   lifeScale: number
   trailScale: number
   split: boolean
-  launchMode?: 'shell' | 'rocket' | 'roman-candle' | 'fountain'
+  launchMode?: 'shell' | 'rocket' | 'roman-candle' | 'fountain' | 'cake' | 'mine'
+  formation?: CakeFormation
+  /** 固定颜色；未设置时使用界面上选择的颜色。 */
+  color?: string
   description: string
 }
 
@@ -67,7 +92,18 @@ export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'falling-leaves', name: '落叶', englishName: 'Falling Leaves', category: '特殊星体效果', pattern: 'falling-leaves', speedScale: 0.58, lifeScale: 2.0, trailScale: 1.45, split: false, description: '星体缓慢翻滚、漂移并逐片飘落，像发光的秋叶。' },
   { id: 'bees', name: '蜂群', englishName: 'Bees', category: '特殊星体效果', pattern: 'bees', speedScale: 1.28, lifeScale: 0.72, trailScale: 0.65, split: false, description: '明亮小星快速窜动，轨迹短促且方向不规则，形成蜂群般的活跃效果。' },
   { id: 'darting-stars', name: '飞游星', englishName: 'Darting Stars', category: '特殊星体效果', pattern: 'darting-stars', speedScale: 1.42, lifeScale: 0.68, trailScale: 0.55, split: false, description: '高速星体向不同方向飞窜，短尾、急促、明暗有变化。' },
-  { id: 'ground-fountain', name: '地面喷泉', englishName: 'Ground Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 0.62, lifeScale: 0.72, trailScale: 1.8, split: false, launchMode: 'fountain', description: '从地面持续向上喷射扇形火星，不进行空中球形爆炸。' },
+  { id: 'ground-fountain', name: '地面喷泉', englishName: 'Ground Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 1.3, lifeScale: 0.72, trailScale: 1.8, split: false, launchMode: 'fountain', description: '从地面持续向上喷射扇形火星，不进行空中球形爆炸。' },
+  { id: 'color-core', name: '多色芯', englishName: 'Color Core', category: '空中礼花弹', pattern: 'pistil', speedScale: 1, lifeScale: 1.12, trailScale: 1.05, split: false, color: '#ff5a6e', description: '红色外层花球包裹明亮花芯。' },
+  { id: 'emerald-peony', name: '翠绿牡丹', englishName: 'Emerald Peony', category: '空中礼花弹', pattern: 'peony', speedScale: 1, lifeScale: 1.05, trailScale: 1, split: false, color: '#4dff9a', description: '翠绿色球形星点饱满绽放。' },
+  { id: 'sapphire-chrysanthemum', name: '蓝宝石菊', englishName: 'Sapphire Chrysanthemum', category: '空中礼花弹', pattern: 'chrysanthemum', speedScale: 0.96, lifeScale: 1.3, trailScale: 1.8, split: false, color: '#4f8dff', description: '蓝色长尾星体呈放射状展开。' },
+  { id: 'straight-barrage', name: '单排齐射', englishName: 'Straight Barrage', category: '组合烟花', pattern: 'peony', speedScale: 0.5, lifeScale: 0.85, trailScale: 1, split: false, launchMode: 'cake', formation: 'straight', description: '从左到右依次升空开花。' },
+  { id: 'fan-cake', name: '扇形齐射', englishName: 'Fan Cake', category: '组合烟花', pattern: 'comet', speedScale: 0.52, lifeScale: 0.9, trailScale: 1.6, split: false, launchMode: 'cake', formation: 'fan', description: '同一发射点按扇形角度连续打出彗星花。' },
+  { id: 'v-cake', name: 'V 形齐射', englishName: 'V Fan', category: '组合烟花', pattern: 'chrysanthemum', speedScale: 0.5, lifeScale: 0.8, trailScale: 1.5, split: false, launchMode: 'cake', formation: 'v', description: '成对向两侧发射，逐步张开成 V 形。' },
+  { id: 'z-cake', name: 'Z 形齐射', englishName: 'Z Cake', category: '组合烟花', pattern: 'glitter', speedScale: 0.5, lifeScale: 0.8, trailScale: 1, split: false, launchMode: 'cake', formation: 'z', description: '发射角度先向右扫、再向左扫。' },
+  { id: 'finale-barrage', name: '尾声齐放', englishName: 'Finale Barrage', category: '组合烟花', pattern: 'brocade', speedScale: 0.48, lifeScale: 1.4, trailScale: 2.2, split: false, launchMode: 'cake', formation: 'finale', color: '#ffc45c', description: '两排金色锦冠密集齐放。' },
+  { id: 'silver-fountain', name: '银色喷泉', englishName: 'Silver Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 1.45, lifeScale: 0.75, trailScale: 1.8, split: false, launchMode: 'fountain', color: '#e8f1ff', description: '银白色火花从地面持续喷射。' },
+  { id: 'gold-fountain', name: '金色喷泉', englishName: 'Gold Fountain', category: '地面喷花', pattern: 'fountain', speedScale: 1.2, lifeScale: 0.9, trailScale: 2, split: false, launchMode: 'fountain', color: '#ffb84a', description: '较低而浓密的金色喷花。' },
+  { id: 'mine', name: '地礼花', englishName: 'Mine', category: '升空发射', pattern: 'fountain', speedScale: 1.5, lifeScale: 0.8, trailScale: 2, split: false, launchMode: 'mine', description: '地面瞬间向上喷出一束扇形星体。' },
 ]
 
 const presetIds = new Set(FIREWORK_PRESETS.map(preset => preset.id))
