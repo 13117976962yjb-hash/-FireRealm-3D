@@ -228,6 +228,21 @@ try {
   await page.locator('#return-create').click()
   await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
 
+  // Diagnostic A/B: desktop balanced mode uses EffectComposer + Bloom;
+  // power-saving mode uses the direct renderer. Capture the same burst in
+  // both paths so a post-processing visibility regression cannot hide.
+  await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) === 0, { timeout: 8_000 })
+  await page.locator('#toolbar-quality [data-quality="省电"]').click()
+  await page.locator('#launch').click()
+  await page.waitForFunction(() => document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+  await page.waitForFunction(() => Number(document.querySelector('#particle-value')?.textContent ?? 0) > 0, { timeout: 15_000 })
+  await page.waitForTimeout(250)
+  await page.screenshot({ path: 'artifacts/fire-realm-desktop-direct-render-burst.png', fullPage: true })
+  const directRenderParticleCount = await page.locator('#particle-value').textContent()
+  await page.locator('#return-create').click()
+  await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
+  await page.locator('#toolbar-quality [data-quality="均衡"]').click()
+
   // Exercise the real hand-drawing path: draw a star, launch it, and prove
   // that a custom rocket and a custom-shaped burst were actually created.
   await page.locator('#draw-mode').click()
@@ -273,7 +288,7 @@ try {
     throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\n')}\nconsole: ${fatalConsole.join('\n')}`)
   }
 
-  console.log(JSON.stringify({ dimensions, glState, customBurst, drawingOverlayVisibility, desktopAudioAudit, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
+  console.log(JSON.stringify({ dimensions, glState, directRenderParticleCount, customBurst, drawingOverlayVisibility, desktopAudioAudit, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
 
   // Release the desktop WebGL context before creating mobile contexts. SwiftShader
   // has a small context budget in CI; keeping three canvases alive can make the
