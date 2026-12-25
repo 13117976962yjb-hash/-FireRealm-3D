@@ -81,3 +81,38 @@ describe('单发烟花目标密度', () => {
     expect(getBurstTargetParticleCount('均衡', true, 'mobile-standard')).toBeLessThanOrEqual(500)
   })
 })
+
+describe('移动端自适应 DPR 连续采样防抖', () => {
+  it('单次掉帧不立即缩放 RenderTarget，连续 2 次低帧才下调', async () => {
+    const { stepAdaptivePixelRatio } = await import('./render-profile')
+    let state = { lowFpsStreak: 0, highFpsStreak: 0 }
+    const first = stepAdaptivePixelRatio(1.25, 1.25, 35, true, state)
+    expect(first.nextPixelRatio).toBe(1.25)
+    expect(first.state.lowFpsStreak).toBe(1)
+    const second = stepAdaptivePixelRatio(first.nextPixelRatio, 1.25, 35, true, first.state)
+    expect(second.nextPixelRatio).toBe(1.15)
+    expect(second.state).toEqual({ lowFpsStreak: 0, highFpsStreak: 0 })
+  })
+
+  it('连续 4 次高帧才回升 DPR，避免在阈值附近抖动', async () => {
+    const { stepAdaptivePixelRatio } = await import('./render-profile')
+    let state = { lowFpsStreak: 0, highFpsStreak: 0 }
+    let dpr = 1.0
+    for (let i = 0; i < 3; i++) {
+      const step = stepAdaptivePixelRatio(dpr, 1.25, 60, true, state)
+      dpr = step.nextPixelRatio
+      state = step.state
+      expect(dpr).toBe(1.0)
+    }
+    const fourth = stepAdaptivePixelRatio(dpr, 1.25, 60, true, state)
+    expect(fourth.nextPixelRatio).toBe(1.05)
+    expect(fourth.state).toEqual({ lowFpsStreak: 0, highFpsStreak: 0 })
+  })
+
+  it('桌面端忽略抖动计数并保持基准 DPR', async () => {
+    const { stepAdaptivePixelRatio } = await import('./render-profile')
+    const result = stepAdaptivePixelRatio(1.6, 1.6, 20, false, { lowFpsStreak: 5, highFpsStreak: 0 })
+    expect(result.nextPixelRatio).toBe(1.6)
+    expect(result.state).toEqual({ lowFpsStreak: 0, highFpsStreak: 0 })
+  })
+})

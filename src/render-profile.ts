@@ -66,6 +66,44 @@ export function getAdaptivePixelRatio(
   return Math.min(base, Math.max(floor, safeCurrent))
 }
 
+export type AdaptiveDprState = {
+  lowFpsStreak: number
+  highFpsStreak: number
+}
+
+/**
+ * Require sustained low/high FPS samples before resizing mobile EffectComposer
+ * and UnrealBloomPass render targets, preventing flicker and GPU stutter.
+ */
+export function stepAdaptivePixelRatio(
+  current: number,
+  base: number,
+  fps: number,
+  isMobile: boolean,
+  state: AdaptiveDprState,
+): { nextPixelRatio: number; state: AdaptiveDprState } {
+  if (!isMobile || !Number.isFinite(base) || base <= 0 || !Number.isFinite(fps)) {
+    return { nextPixelRatio: base, state: { lowFpsStreak: 0, highFpsStreak: 0 } }
+  }
+  const safeCurrent = Number.isFinite(current) && current > 0 ? current : base
+  const next = getAdaptivePixelRatio(safeCurrent, base, fps, true)
+  if (fps < 42 && next < safeCurrent - 0.005) {
+    const lowFpsStreak = state.lowFpsStreak + 1
+    if (lowFpsStreak >= 2) {
+      return { nextPixelRatio: next, state: { lowFpsStreak: 0, highFpsStreak: 0 } }
+    }
+    return { nextPixelRatio: safeCurrent, state: { lowFpsStreak, highFpsStreak: 0 } }
+  }
+  if (fps > 56 && next > safeCurrent + 0.005) {
+    const highFpsStreak = state.highFpsStreak + 1
+    if (highFpsStreak >= 4) {
+      return { nextPixelRatio: next, state: { lowFpsStreak: 0, highFpsStreak: 0 } }
+    }
+    return { nextPixelRatio: safeCurrent, state: { lowFpsStreak: 0, highFpsStreak } }
+  }
+  return { nextPixelRatio: safeCurrent, state: { lowFpsStreak: 0, highFpsStreak: 0 } }
+}
+
 
 export type VisualEffectsProfile = {
   bloomEnabled: boolean

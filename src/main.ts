@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER } from './cinema-pass'
-import { getAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile, getBurstTargetParticleCount } from './render-profile'
+import { stepAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile, getBurstTargetParticleCount, type AdaptiveDprState } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
 import { createSmokePuffs, getSmokeBurstProfile, getSmokeLayerVisual, getSmokePuffVisual, getSmokeTextureAlpha, getSmokeSpriteVisual, injectSmokeAttributes, SMOKE_TEXTURE_ALPHA_SCALE, SMOKE_LAYER_COUNT, stepSmokePuff, type SmokePuff, type SmokeBurstProfile } from './smoke'
@@ -472,7 +472,7 @@ const composer = new EffectComposer(renderer)
 const scenePass = new RenderPass(scene, camera)
 scenePass.clear = true
 composer.addPass(scenePass)
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.42, 0.82)
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.4, 0.95)
 composer.addPass(bloomPass)
 const cinemaPass = new ShaderPass(CINEMA_SHADER)
 cinemaPass.enabled = false
@@ -739,6 +739,7 @@ function launchCustomDrawing() {
 
 let quality: Quality = '均衡'
 let adaptivePixelRatio: number | null = null
+let adaptiveDprState: AdaptiveDprState = { lowFpsStreak: 0, highFpsStreak: 0 }
 
 function setMaterialToneMapping(material: THREE.Material | THREE.Material[], enabled: boolean) {
   const materials = Array.isArray(material) ? material : [material]
@@ -1694,9 +1695,10 @@ function animate() {
     if (qualityElement) qualityElement.textContent = quality
     const mobile = IS_TOUCH_DEVICE
     const profile = getCurrentRenderProfile()
-    const nextPixelRatio = getAdaptivePixelRatio(renderer.getPixelRatio(), profile.pixelRatio, fps, mobile)
-    if (Math.abs(nextPixelRatio - renderer.getPixelRatio()) >= 0.01) {
-      adaptivePixelRatio = nextPixelRatio
+    const adaptiveStep = stepAdaptivePixelRatio(renderer.getPixelRatio(), profile.pixelRatio, fps, mobile, adaptiveDprState)
+    adaptiveDprState = adaptiveStep.state
+    if (Math.abs(adaptiveStep.nextPixelRatio - renderer.getPixelRatio()) >= 0.01) {
+      adaptivePixelRatio = adaptiveStep.nextPixelRatio
       resize()
     }
     fpsFrames = 0
@@ -1950,10 +1952,14 @@ function setControlPanelCollapsed(collapsed: boolean) {
   if ('inert' in controlPanel) controlPanel.inert = collapsed
   requestAnimationFrame(resize)
 }
+function openSettingsDrawer() {
+  if (viewingMode) exitViewingMode()
+  setControlPanelCollapsed(false)
+}
 panelCollapseButton.addEventListener('click', () => setControlPanelCollapsed(true))
-panelReopenButton.addEventListener('click', () => setControlPanelCollapsed(false))
+panelReopenButton.addEventListener('click', openSettingsDrawer)
 const settingsOpenButton = document.querySelector<HTMLButtonElement>('#settings-open')!
-settingsOpenButton.addEventListener('click', () => setControlPanelCollapsed(false))
+settingsOpenButton.addEventListener('click', openSettingsDrawer)
 // 桌面与手机统一采用单层高级抽屉；高频操作始终留在画布底部工具栏。
 if (IS_TOUCH_DEVICE) setControlPanelCollapsed(true)
 const immersiveToggle = document.querySelector<HTMLButtonElement>('#immersive-toggle')!
@@ -2513,6 +2519,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-quality]').forEach(btn => bt
   const drawerQuality = document.querySelector<HTMLSelectElement>('#drawer-quality')
   if (drawerQuality) drawerQuality.value = quality
   adaptivePixelRatio = null
+  adaptiveDprState = { lowFpsStreak: 0, highFpsStreak: 0 }
   configureVisualPipeline()
   resize()
 }))
