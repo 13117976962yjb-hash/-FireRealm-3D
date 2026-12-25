@@ -34,19 +34,6 @@ async function installAudioAudit(page) {
 async function assertAudioRuntime(page, responses, context) {
   // A resolved play() promise alone is insufficient: verify that the unmuted
   // media element decoded data and its playback clock actually advanced.
-  const progressed = file => {
-    const audit = window.__fireRealmAudioAudit ?? []
-    return audit.some(entry =>
-      entry.src.includes(file) &&
-      entry.status === 'accepted' &&
-      !entry.muted &&
-      entry.volume > 0 &&
-      entry.audio &&
-      !entry.audio.paused &&
-      entry.audio.readyState >= 2 &&
-      entry.audio.currentTime > 0.04,
-    )
-  }
   try {
     await page.waitForFunction(() =>
       ['840511-rocket-launch.ogg', 'single-firework-burst.ogg'].every(file => {
