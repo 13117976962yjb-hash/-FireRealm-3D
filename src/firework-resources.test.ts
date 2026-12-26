@@ -31,3 +31,16 @@ describe('firework GPU resource disposal', () => {
     expect(textureDispose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('共享贴图', () => {
+  it('释放烟花组时保留多组共用的贴图', () => {
+    const texture = new THREE.Texture()
+    texture.userData.shared = true
+    let disposed = false
+    texture.addEventListener('dispose', () => { disposed = true })
+    const group = new THREE.Group()
+    group.add(new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: texture })))
+    disposeFireworkGroupResources(group)
+    expect(disposed).toBe(false)
+  })
+})

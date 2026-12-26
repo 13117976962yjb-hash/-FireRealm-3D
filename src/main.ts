@@ -548,6 +548,17 @@ function paintExponentialGlow(context: CanvasRenderingContext2D, size: number, e
   }
   context.putImageData(image, 0, 0)
 }
+let sharedSparkTexture: THREE.CanvasTexture | null = null
+/** 所有星体共用一张光点贴图，避免每次爆开都重新生成。 */
+function getSparkTexture() {
+  if (sharedSparkTexture) return sharedSparkTexture
+  const canvas = document.createElement('canvas')
+  canvas.width = 64; canvas.height = 64
+  paintExponentialGlow(canvas.getContext('2d')!, 64, [255, 205, 145])
+  sharedSparkTexture = new THREE.CanvasTexture(canvas)
+  sharedSparkTexture.userData.shared = true
+  return sharedSparkTexture
+}
 const burstFlashCanvas = document.createElement('canvas')
 burstFlashCanvas.width = 128; burstFlashCanvas.height = 128
 const burstFlashContext = burstFlashCanvas.getContext('2d')!
@@ -979,11 +990,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.aSparkSize as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const sparkCanvas = document.createElement('canvas')
-  sparkCanvas.width = 64; sparkCanvas.height = 64
-  const sparkContext = sparkCanvas.getContext('2d')!
-  paintExponentialGlow(sparkContext, 64, [255, 205, 145])
-  const sparkTexture = new THREE.CanvasTexture(sparkCanvas)
+  const sparkTexture = getSparkTexture()
   // 双层星点：外围光晕负责柔和扩散，内层燃烧核心保持清晰亮度。
   // 两层共享动态几何数据，避免每帧重复写入两份 position/color buffer。
   const haloMaterial = new THREE.PointsMaterial({
@@ -1345,7 +1352,7 @@ function animate() {
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && !showRunning && occupancy < 0.92 && simulationElapsed - lastLaunch > launchInterval) {
       launchSelected()
-      lastLaunch = clock.elapsedTime
+      lastLaunch = simulationElapsed
     }
     if (showRunning) {
       showElapsed += dt
@@ -1369,7 +1376,8 @@ function animate() {
         const config = GROUND_EFFECTS[effect]
         while (emitter.accumulator >= config.interval && emitter.remaining > 0) {
           const spread = effect === 'waterfall' ? getHorizontalSpread() : 1
-          burst(emitter.position, 0, emitter.presetId, config.count, false, undefined, (index, count) => {
+          // 手机等粒子上限较低的设备按比例减少，避免火帘断断续续。
+          burst(emitter.position, 0, emitter.presetId, Math.max(8, Math.round(config.count * Math.min(1, getParticleLimit() / 1500))), false, undefined, (index, count) => {
             const sample = sampleGroundEffect(effect, index, count, emitter.elapsed, random)
             sample.offset[0] *= spread
             return sample

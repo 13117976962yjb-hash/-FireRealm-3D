@@ -4,7 +4,7 @@ export type GroundEffectKind = 'waterfall' | 'spinner' | 'wheel' | 'sparkler'
 export type GroundSample = { offset: [number, number, number]; velocity: [number, number, number] }
 
 export const GROUND_EFFECTS: Record<GroundEffectKind, { duration: number; interval: number; count: number; height: number }> = {
-  waterfall: { duration: 4.5, interval: 0.16, count: 110, height: 3 },
+  waterfall: { duration: 4.5, interval: 0.16, count: 80, height: 3 },
   spinner: { duration: 3.6, interval: 0.08, count: 18, height: -13.4 },
   wheel: { duration: 4, interval: 0.09, count: 24, height: -4 },
   sparkler: { duration: 4, interval: 0.1, count: 22, height: -10 },

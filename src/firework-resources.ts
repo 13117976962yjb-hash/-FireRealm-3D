@@ -17,7 +17,7 @@ export function disposeFireworkGroupResources(group: THREE.Group): void {
     for (const material of materials) {
       if (disposedMaterials.has(material)) continue
       disposedMaterials.add(material)
-      if (material instanceof THREE.PointsMaterial && material.map && !disposedTextures.has(material.map)) {
+      if (material instanceof THREE.PointsMaterial && material.map && !material.map.userData.shared && !disposedTextures.has(material.map)) {
         disposedTextures.add(material.map)
         material.map.dispose()
       }
