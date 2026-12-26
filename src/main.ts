@@ -1238,7 +1238,7 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHo
   } else if (preset.launchMode === 'ground' && preset.groundEffect) {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const config = GROUND_EFFECTS[preset.groundEffect]
-    const position = new THREE.Vector3(preset.groundEffect === 'waterfall' ? 0 : target.x, config.height, -16)
+    const position = new THREE.Vector3(preset.groundEffect === 'waterfall' ? 0 : target.x * 0.6, config.height + (1 - getHorizontalSpread()) * 4, config.depth)
     fountainEmitters.push({ position, remaining: config.duration, accumulator: config.interval, presetId: preset.id, effect: preset.groundEffect, elapsed: 0 })
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
@@ -1380,6 +1380,12 @@ function animate() {
           burst(emitter.position, 0, emitter.presetId, Math.max(8, Math.round(config.count * Math.min(1, getParticleLimit() / 1500))), false, undefined, (index, count) => {
             const sample = sampleGroundEffect(effect, index, count, emitter.elapsed, random)
             sample.offset[0] *= spread
+            // 竖屏时缩小贴地与转轮类，避免超出画面。
+            if (effect !== 'waterfall') {
+              const fit = 0.6 + 0.4 * getHorizontalSpread()
+              sample.offset = [sample.offset[0] * fit, sample.offset[1] * fit, sample.offset[2] * fit]
+              sample.velocity = [sample.velocity[0] * fit, sample.velocity[1] * fit, sample.velocity[2] * fit]
+            }
             return sample
           })
           emitter.accumulator -= config.interval
