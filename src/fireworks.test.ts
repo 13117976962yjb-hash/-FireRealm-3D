@@ -3,9 +3,9 @@ import { FIREWORK_PRESETS, getCakeShots, getFireworkPreset } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
-  it('目录包含 39 种有独立 ID 的预设', () => {
-    expect(FIREWORK_PRESETS).toHaveLength(39)
-    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(39)
+  it('目录包含 43 种有独立 ID 的预设', () => {
+    expect(FIREWORK_PRESETS).toHaveLength(43)
+    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(43)
   })
 
   it('每个预设都有完整且有效的表现参数', () => {

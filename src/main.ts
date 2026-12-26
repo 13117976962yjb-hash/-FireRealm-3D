@@ -15,6 +15,7 @@ import { FIREWORK_PRESETS, getCakeShots, getFireworkPreset, type FireworkPattern
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarBrightness, getFireworkStarSizeScale, getFireworkStarLifeSizeScale, getFireworkTrailIntensity, getFireworkGravityScale, getFireworkLateralAcceleration, getFireworkBurnFlicker, getFireworkTrailProfile, getFireworkTrailWidth, injectSparkSizeAttribute, shouldTriggerParticleSplit, getMultiBreakSecondaryOffset, getFireworkAirResistanceScale, getFireworkThermalMix, getFireworkEndFlicker, getFireworkVelocityVariation, getFireworkStableFlicker, clampFireworkHdrChannel } from './firework-visuals'
 import { getShowPlan, SHOW_PLANS, type ShowLaunch } from './show'
 import { getSmokeFlashLight, getSmokeSelfLight } from './smoke-light'
+import { GROUND_EFFECTS, sampleGroundEffect, type GroundEffectKind, type GroundSample } from './ground-effects'
 import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
@@ -29,7 +30,7 @@ type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStr
 type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string; velocityX?: number }
 type PendingBurst = { delay: number; origin: THREE.Vector3; presetId: string; count: number }
-type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string }
+type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string; effect?: GroundEffectKind; elapsed: number }
 type ScheduledShowLaunch = { at: number; launch: ShowLaunch }
 type SmokeCloud = { points: THREE.Points; puffs: SmokePuff[]; profile: SmokeBurstProfile; centerSprite: THREE.Sprite; centerMaterial: THREE.SpriteMaterial; centerAge: number; centerLife: number; centerBaseScale: number; lightColor: THREE.Color; flash: number; flashColor: THREE.Color; lightStrength: number; shader?: { uniforms: { uSmokeTime: { value: number } } } }
 type WaterReflection = { object: THREE.LineSegments; age: number; life: number }
@@ -547,6 +548,17 @@ function paintExponentialGlow(context: CanvasRenderingContext2D, size: number, e
   }
   context.putImageData(image, 0, 0)
 }
+let sharedSparkTexture: THREE.CanvasTexture | null = null
+/** 所有星体共用一张光点贴图，避免每次爆开都重新生成。 */
+function getSparkTexture() {
+  if (sharedSparkTexture) return sharedSparkTexture
+  const canvas = document.createElement('canvas')
+  canvas.width = 64; canvas.height = 64
+  paintExponentialGlow(canvas.getContext('2d')!, 64, [255, 205, 145])
+  sharedSparkTexture = new THREE.CanvasTexture(canvas)
+  sharedSparkTexture.userData.shared = true
+  return sharedSparkTexture
+}
 const burstFlashCanvas = document.createElement('canvas')
 burstFlashCanvas.width = 128; burstFlashCanvas.height = 128
 const burstFlashContext = burstFlashCanvas.getContext('2d')!
@@ -925,7 +937,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   }
 }
 
-function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[]): boolean {
+function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[], sampler?: (index: number, count: number) => GroundSample): boolean {
   if (playSound) playBurstSound(presetId, camera.position.distanceTo(origin))
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
@@ -978,11 +990,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.aSparkSize as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
-  const sparkCanvas = document.createElement('canvas')
-  sparkCanvas.width = 64; sparkCanvas.height = 64
-  const sparkContext = sparkCanvas.getContext('2d')!
-  paintExponentialGlow(sparkContext, 64, [255, 205, 145])
-  const sparkTexture = new THREE.CanvasTexture(sparkCanvas)
+  const sparkTexture = getSparkTexture()
   // 双层星点：外围光晕负责柔和扩散，内层燃烧核心保持清晰亮度。
   // 两层共享动态几何数据，避免每帧重复写入两份 position/color buffer。
   const haloMaterial = new THREE.PointsMaterial({
@@ -1078,12 +1086,18 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       : getFireworkVelocityVariation(preset.pattern, random(), random())
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
     const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
-    particles.push({ position: origin.clone(), velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] })
+    const position = origin.clone()
+    const sample = sampler?.(i, count)
+    if (sample) {
+      position.add(new THREE.Vector3(...sample.offset))
+      velocity.set(...sample.velocity)
+    }
+    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: preset.trailScale, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] })
   }
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
   // 倒影与真实粒子分离管理，限制数量，避免长期演出造成显存累积。
-  if (viewingMode && depth === 0) {
+  if (viewingMode && depth === 0 && !sampler) {
     const reflected = particles.slice(-count)
     const stride = Math.max(1, Math.ceil(reflected.length / 150))
     const linePositions: number[] = []
@@ -1140,7 +1154,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, isCustomBurst ? 0.2 : 0.55)
   }
   // Emissive star points are unlit; render an actual additive sprite instead of an ineffective PointLight.
-  if (!isCustomBurst) {
+  if (!isCustomBurst && !sampler) {
     const material = new THREE.SpriteMaterial({
       map: burstFlashTexture,
       color,
@@ -1221,10 +1235,15 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHo
   } else if (preset.launchMode === 'mine') {
     const ground = target.clone(); ground.y = -14
     burst(ground, 0, preset.id)
+  } else if (preset.launchMode === 'ground' && preset.groundEffect) {
+    if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
+    const config = GROUND_EFFECTS[preset.groundEffect]
+    const position = new THREE.Vector3(preset.groundEffect === 'waterfall' ? 0 : target.x * 0.6, config.height + (1 - getHorizontalSpread()) * 4, config.depth)
+    fountainEmitters.push({ position, remaining: config.duration, accumulator: config.interval, presetId: preset.id, effect: preset.groundEffect, elapsed: 0 })
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const ground = target.clone(); ground.y = -14
-    fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id })
+    fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id, elapsed: 0 })
   } else {
     // 普通空中礼花弹也必须先从地面升空，再在目标高度绽放。
     spawnRocket(target, preset.id)
@@ -1333,7 +1352,7 @@ function animate() {
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && !showRunning && occupancy < 0.92 && simulationElapsed - lastLaunch > launchInterval) {
       launchSelected()
-      lastLaunch = clock.elapsedTime
+      lastLaunch = simulationElapsed
     }
     if (showRunning) {
       showElapsed += dt
@@ -1351,7 +1370,28 @@ function animate() {
       const emitter = fountainEmitters[i]
       emitter.remaining -= dt
       emitter.accumulator += dt
-      while (emitter.accumulator >= 0.14 && emitter.remaining > 0) {
+      emitter.elapsed += dt
+      const effect = emitter.effect
+      if (effect) {
+        const config = GROUND_EFFECTS[effect]
+        while (emitter.accumulator >= config.interval && emitter.remaining > 0) {
+          const spread = effect === 'waterfall' ? getHorizontalSpread() : 1
+          // 手机等粒子上限较低的设备按比例减少，避免火帘断断续续。
+          burst(emitter.position, 0, emitter.presetId, Math.max(8, Math.round(config.count * Math.min(1, getParticleLimit() / 1500))), false, undefined, (index, count) => {
+            const sample = sampleGroundEffect(effect, index, count, emitter.elapsed, random)
+            sample.offset[0] *= spread
+            // 竖屏时缩小贴地与转轮类，避免超出画面。
+            if (effect !== 'waterfall') {
+              const fit = 0.6 + 0.4 * getHorizontalSpread()
+              sample.offset = [sample.offset[0] * fit, sample.offset[1] * fit, sample.offset[2] * fit]
+              sample.velocity = [sample.velocity[0] * fit, sample.velocity[1] * fit, sample.velocity[2] * fit]
+            }
+            return sample
+          })
+          emitter.accumulator -= config.interval
+        }
+      }
+      while (!effect && emitter.accumulator >= 0.14 && emitter.remaining > 0) {
         burst(emitter.position, 0, emitter.presetId, 26, false)
         emitter.accumulator -= 0.14
       }
