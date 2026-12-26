@@ -2013,7 +2013,8 @@ panelReopenButton.addEventListener('click', openSettingsDrawer)
 const settingsOpenButton = document.querySelector<HTMLButtonElement>('#settings-open')!
 settingsOpenButton.addEventListener('click', openSettingsDrawer)
 // 桌面与手机统一采用单层高级抽屉；高频操作始终留在画布底部工具栏。
-if (IS_TOUCH_DEVICE) setControlPanelCollapsed(true)
+// 打开页面时先让出完整夜空，需要时再从“设置”展开。
+setControlPanelCollapsed(true)
 const immersiveToggle = document.querySelector<HTMLButtonElement>('#immersive-toggle')!
 const immersiveExit = document.querySelector<HTMLButtonElement>('#immersive-exit')!
 function setImmersiveMode(enabled: boolean) {
