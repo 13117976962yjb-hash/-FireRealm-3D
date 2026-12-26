@@ -43,8 +43,21 @@ export function buildSketch(strokes: SketchStroke[], starCount: number): Sketch 
   const centerY = (Math.min(...ys) + Math.max(...ys)) / 2
   const radius = Math.max(1, ...all.map(p => Math.hypot(p[0] - centerX, p[1] - centerY)))
   const total = paths.reduce((sum, p) => sum + length(p.points), 0)
-  const stars = paths.flatMap(path => {
-    const count = Math.max(2, Math.round(starCount * length(path.points) / total))
+  // A requested star budget is a hard ceiling. Give every stroke one sample
+  // first, then distribute the remaining samples by path length (largest remainder).
+  // If there are more strokes than stars, reject rather than silently exceed the
+  // device particle budget or omit arbitrary parts of the user's drawing.
+  if (paths.length > Math.floor(starCount)) return null
+  const weights = paths.map(path => length(path.points))
+  const remaining = Math.floor(starCount) - paths.length
+  const shares = weights.map(weight => total > 0 ? remaining * weight / total : remaining / paths.length)
+  const counts = shares.map(share => 1 + Math.floor(share))
+  let unassigned = Math.floor(starCount) - counts.reduce((sum, count) => sum + count, 0)
+  const order = shares.map((share, index) => ({ index, fraction: share - Math.floor(share) }))
+    .sort((a, b) => b.fraction - a.fraction)
+  for (let i = 0; i < unassigned; i++) counts[order[i].index]++
+  const stars = paths.flatMap((path, pathIndex) => {
+    const count = counts[pathIndex]
     const sampled = resampleStrokes([path.points], count)
     return sampled.map(([px, py], i) => ({
       x: (px - centerX) / radius,
