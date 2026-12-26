@@ -5,6 +5,57 @@ export type FireworkDirectionSample = {
   speedScale: number
 }
 
+/** 心形曲线的密集折线，带累计长度。 */
+const HEART_OUTLINE = (() => {
+  const points: { x: number; y: number; length: number }[] = []
+  for (let i = 0; i <= 360; i++) {
+    const a = (i / 360) * Math.PI * 2
+    const x = (16 * Math.sin(a) ** 3) / 17
+    const y = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17
+    const last = points[points.length - 1]
+    points.push({ x, y, length: last ? last.length + Math.hypot(x - last.x, y - last.y) : 0 })
+  }
+  return points
+})()
+
+/** 图案弹在正对镜头平面上的轮廓点，范围约 -1 到 1。 */
+function getShapePoint(pattern: 'heart' | 'star' | 'smiley', index: number, count: number): [number, number] {
+  const t = (index % count) / count
+  if (pattern === 'heart') {
+    // 按弧长取点，避免星体挤在上下两个尖角。
+    const target = t * HEART_OUTLINE[HEART_OUTLINE.length - 1].length
+    const end = HEART_OUTLINE.findIndex(point => point.length > target)
+    const from = HEART_OUTLINE[end - 1]
+    const to = HEART_OUTLINE[end]
+    const along = (target - from.length) / (to.length - from.length)
+    return [from.x + (to.x - from.x) * along, from.y + (to.y - from.y) * along]
+  }
+  if (pattern === 'star') {
+    const edge = Math.floor(t * 10)
+    const along = t * 10 - edge
+    const vertex = (i: number): [number, number] => {
+      const angle = Math.PI / 2 + (i * Math.PI) / 5
+      const radius = i % 2 === 0 ? 1 : 0.42
+      return [Math.cos(angle) * radius, Math.sin(angle) * radius]
+    }
+    const [ax, ay] = vertex(edge)
+    const [bx, by] = vertex(edge + 1)
+    return [ax + (bx - ax) * along, ay + (by - ay) * along]
+  }
+  // 笑脸：55% 脸廓，两只眼睛各 10%，其余是嘴。
+  if (t < 0.55) {
+    const a = (t / 0.55) * Math.PI * 2
+    return [Math.cos(a), Math.sin(a)]
+  }
+  if (t < 0.75) {
+    const side = t < 0.65 ? -1 : 1
+    const a = ((t - 0.55) / 0.1) * Math.PI * 2
+    return [side * 0.36 + Math.cos(a) * 0.09, 0.32 + Math.sin(a) * 0.09]
+  }
+  const a = Math.PI * (7 / 6 + ((t - 0.75) / 0.25) * (2 / 3))
+  return [Math.cos(a) * 0.6, Math.sin(a) * 0.6]
+}
+
 /**
  * Creates a normalized launch direction from a pair of uniform random samples.
  * Keeping this geometry independent from Three.js makes visual rules testable.
@@ -28,6 +79,12 @@ export function getFireworkDirection(
   let y = Math.cos(phi)
   let z = Math.sin(phi) * Math.sin(theta)
   let speedScale = 1
+
+  if (pattern === 'heart' || pattern === 'star' || pattern === 'smiley') {
+    const [px, py] = getShapePoint(pattern, safeIndex, safeCount)
+    const length = Math.hypot(px, py) || 1
+    return { direction: [px / length, py / length, 0], speedScale: length }
+  }
 
   // Peony and chrysanthemum shells need an even spherical star field. Purely
   // random directions create visible clumps and empty holes, especially on
@@ -107,6 +164,8 @@ export function getFireworkDirection(
     y = shellY
     z = Math.sin(shellTheta) * shellRadius
     speedScale = isCore ? 0.42 : 1
+  } else if (pattern === 'salute') {
+    speedScale = 0.45 + safeV * 0.7
   } else if (pattern === 'glitter') {
     speedScale = 0.9 + safeV * 0.18
   } else if (pattern === 'rainbow-cloud') {
@@ -156,6 +215,7 @@ export function getFireworkBurstParticleCount(
   if (presetId === 'crossette') return Math.min(safeBase, Math.max(7, Math.round(safeBase * 0.08)))
   if (presetId === 'palm') return Math.min(safeBase, Math.max(7, Math.round(safeBase * 0.12)))
   if (presetId === 'dahlia') return Math.min(safeBase, Math.max(12, Math.round(safeBase * 0.55)))
+  if (pattern === 'salute') return Math.min(safeBase, Math.max(12, Math.round(safeBase * 0.35)))
   if (pattern === 'comet') return Math.max(1, Math.round(safeBase * 0.62))
   return safeBase
 }
@@ -170,6 +230,8 @@ export function getFireworkParticleLifetime(
   const r = Number.isFinite(random) ? Math.min(1, Math.max(0, random)) : 0.5
   const scale = Number.isFinite(lifeScale) && lifeScale > 0 ? lifeScale : 1
   if (depth > 0 && pattern === 'crackle') return (0.12 + r * 0.18) * scale
+  if (pattern === 'heart' || pattern === 'star' || pattern === 'smiley') return (1.7 + r * 0.3) * scale
+  if (pattern === 'salute') return (0.18 + r * 0.4) * scale
   if (pattern === 'bees' || pattern === 'darting-stars') return (0.48 + r * 0.5) * scale
   if (pattern === 'falling-leaves') return (2.1 + r * 1.1) * scale
   if (pattern === 'kamuro') return (2.8 + r * 1.4) * scale
@@ -462,7 +524,9 @@ export function getFireworkEndFlicker(pattern: FireworkPattern, age: number, max
 export function getFireworkVelocityVariation(pattern: FireworkPattern, u: number, v: number): number {
   const a = Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0.5
   const b = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5
-  const spread = pattern === 'chrysanthemum' ? 0.16
+  // 图案弹的星体速度必须几乎一致，否则轮廓会糊掉。
+  const spread = pattern === 'heart' || pattern === 'star' || pattern === 'smiley' ? 0.05
+    : pattern === 'chrysanthemum' ? 0.16
     : pattern === 'willow' || pattern === 'kamuro' || pattern === 'brocade' ? 0.34
       : pattern === 'bees' || pattern === 'darting-stars' ? 0.48
         : pattern === 'crackle' ? 0.38 : 0.42

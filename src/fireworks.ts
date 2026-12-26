@@ -22,6 +22,10 @@ export type FireworkPattern =
   | 'comet'
   | 'multi-break'
   | 'fountain'
+  | 'heart'
+  | 'star'
+  | 'smiley'
+  | 'salute'
 
 export type FireworkCategory = '空中礼花弹' | '特殊星体效果' | '多段绽放' | '升空发射' | '地面喷花' | '组合烟花'
 
@@ -62,6 +66,8 @@ export type FireworkPreset = {
   launchMode?: 'shell' | 'rocket' | 'roman-candle' | 'fountain' | 'cake' | 'mine' | 'ground'
   groundEffect?: GroundEffectKind
   formation?: CakeFormation
+  /** 升空时螺旋旋转并发出哨音。 */
+  spiral?: boolean
   /** 固定颜色；未设置时使用界面上选择的颜色。 */
   color?: string
   description: string
@@ -111,6 +117,11 @@ export const FIREWORK_PRESETS: FireworkPreset[] = [
   { id: 'ground-spinner', name: '地面旋转花', englishName: 'Ground Spinner', category: '地面喷花', pattern: 'fountain', speedScale: 1, lifeScale: 0.4, trailScale: 1.6, split: false, launchMode: 'ground', groundEffect: 'spinner', color: '#ffb24d', description: '贴地旋转并甩出螺旋火花。' },
   { id: 'wheel', name: '车轮花', englishName: 'Catherine Wheel', category: '地面喷花', pattern: 'fountain', speedScale: 1, lifeScale: 0.45, trailScale: 1.6, split: false, launchMode: 'ground', groundEffect: 'wheel', color: '#ffc766', description: '架起的转轮沿切线甩出火环。' },
   { id: 'sparkler', name: '仙女棒', englishName: 'Sparkler', category: '地面喷花', pattern: 'fountain', speedScale: 1, lifeScale: 0.18, trailScale: 1.6, split: false, launchMode: 'ground', groundEffect: 'sparkler', color: '#ffe2a8', description: '细碎火花向四周短促迸发。' },
+  { id: 'heart', name: '心形', englishName: 'Heart', category: '特殊星体效果', pattern: 'heart', speedScale: 0.9, lifeScale: 1, trailScale: 0.8, split: false, color: '#ff4d6d', description: '星体排成爱心图案绽放。' },
+  { id: 'star-shell', name: '五角星', englishName: 'Star', category: '特殊星体效果', pattern: 'star', speedScale: 0.9, lifeScale: 1, trailScale: 0.8, split: false, description: '星体排成五角星轮廓。' },
+  { id: 'smiley', name: '笑脸', englishName: 'Smiley', category: '特殊星体效果', pattern: 'smiley', speedScale: 0.9, lifeScale: 1, trailScale: 0.6, split: false, color: '#ffe066', description: '圆脸、双眼和微笑组成的图案弹。' },
+  { id: 'salute', name: '雷鸣弹', englishName: 'Salute', category: '特殊星体效果', pattern: 'salute', speedScale: 1, lifeScale: 1, trailScale: 0.8, split: false, color: '#ffffff', description: '强烈白光伴随一声震响，几乎不散花。' },
+  { id: 'whistle-tourbillon', name: '笛音旋转', englishName: 'Whistling Tourbillon', category: '升空发射', pattern: 'glitter', speedScale: 1, lifeScale: 1, trailScale: 1.5, split: false, launchMode: 'rocket', spiral: true, color: '#e8f1ff', description: '带着哨音螺旋升空，在高点散出银色闪星。' },
 ]
 
 const presetIds = new Set(FIREWORK_PRESETS.map(preset => preset.id))
