@@ -60,6 +60,7 @@ export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   dahlia: 'single', 'rocket-peony': 'single', 'rocket-willow': 'display',
   'roman-candle': 'single',
   // 喷泉不是空中爆炸，当前没有足够匹配的真实喷射录音，因此不播放错配爆响。
+  heart: 'single', 'star-shell': 'single', smiley: 'single', salute: 'single', 'whistle-tourbillon': 'single',
   waterfall: 'silent', 'ground-spinner': 'silent', wheel: 'silent', sparkler: 'silent',
   'ground-fountain': 'silent', 'silver-fountain': 'silent', 'gold-fountain': 'silent',
   'color-core': 'display', 'emerald-peony': 'single', 'sapphire-chrysanthemum': 'display', mine: 'single',
@@ -147,7 +148,7 @@ export function unlockAudio() {
 }
 
 /** 火箭离开发射点时轮流播放两种升空录音和一段哨音录音。 */
-export function playRocketLaunchSound() {
+export function playRocketLaunchSound(whistling = false) {
   // 齐射时升空声过密会把爆响挤出声道。
   if (Date.now() - lastLaunchSound < 300) return
   lastLaunchSound = Date.now()
@@ -156,7 +157,7 @@ export function playRocketLaunchSound() {
     ['347163-firework-single-rocket-1.ogg', 'audio-review'],
     ['whistle.ogg', 'audio'],
   ]
-  const [file, folder] = launches[launchCount++ % launches.length]
+  const [file, folder] = whistling ? launches[2] : launches[launchCount++ % launches.length]
   playClip(file, 0.42, folder)
 }
 
@@ -171,7 +172,9 @@ export function playBurstSound(presetId = 'peony', distance = 35) {
   const gain = getDistanceGain(distance)
   const folder = presetId === 'crackle' ? 'audio-review' : 'audio'
   later(getSoundDelay(distance), () => {
-    playClip(file, (presetId === 'crackle' ? 0.42 : 0.6) * gain, folder)
+    // 雷鸣弹：音量更大、音调压低。
+    if (presetId === 'salute') playClip(file, Math.min(1, gain), folder, 0.82)
+    else playClip(file, (presetId === 'crackle' ? 0.42 : 0.6) * gain, folder)
     // 分裂子爆会在瞬间连续触发，回声限流以免占满声道。
     if (Date.now() - lastEcho < 500) return
     lastEcho = Date.now()

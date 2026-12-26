@@ -654,6 +654,7 @@ const MULTI_BREAK_SECONDARY_DELAY = 0.52
 const fountainEmitters: FountainEmitter[] = []
 const showQueue: ScheduledShowLaunch[] = []
 let fireworkSession: FireworkSession | null = null
+let sessionCaptureAt = 0
 let sessionCapturePending = false
 let sessionPeakParticleCount = 0
 let sessionThumbnail = ''
@@ -986,7 +987,9 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   const starSizes = new Float32Array(count)
-  for (let i = 0; i < count; i++) starSizes[i] = getFireworkStarSizeScale(random())
+  // 图案弹星体少、尾迹短，星点放大些轮廓才清楚。
+  const sizeBoost = preset.pattern === 'heart' || preset.pattern === 'star' || preset.pattern === 'smiley' ? 1.7 : 1
+  for (let i = 0; i < count; i++) starSizes[i] = getFireworkStarSizeScale(random()) * sizeBoost
   geometry.setAttribute('aSparkSize', new THREE.BufferAttribute(starSizes, 1))
   ;(geometry.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
   ;(geometry.attributes.color as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage)
@@ -1152,7 +1155,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   if (depth === 0 && preset.pattern !== 'fountain') {
     const previous = cinemaPass.uniforms.uFlash.value as number
     skyFlashColor.lerp(color, previous > 0 ? 0.6 : 1)
-    cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, isCustomBurst ? 0.2 : 0.55)
+    cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, isCustomBurst ? 0.2 : preset.pattern === 'salute' ? 0.85 : 0.55)
   }
   // Emissive star points are unlit; render an actual additive sprite instead of an ineffective PointLight.
   if (!isCustomBurst && !sampler) {
@@ -1160,17 +1163,18 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       map: burstFlashTexture,
       color,
       transparent: true,
-      opacity: 0.32,
+      opacity: preset.pattern === 'salute' ? 0.5 : 0.32,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped,
     })
     const sprite = new THREE.Sprite(material)
     sprite.position.copy(origin)
-    sprite.scale.setScalar(2.4)
+    const flashSize = preset.pattern === 'salute' ? 6 : 2.4
+    sprite.scale.setScalar(flashSize)
     sprite.renderOrder = 4
     scene.add(sprite)
-    burstFlashes.push({ sprite, material, age: 0, life: 0.24, baseScale: 2.4, intensityScale: 0.45 })
+    burstFlashes.push({ sprite, material, age: 0, life: 0.24, baseScale: flashSize, intensityScale: preset.pattern === 'salute' ? 1 : 0.45 })
     const haloMaterial = new THREE.SpriteMaterial({
       map: burstFlashTexture,
       color,
@@ -1200,19 +1204,20 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   const rocketEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
   const toneMapped = !rocketEffects.bloomEnabled
   if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= getParticleLimit() * 0.88) return false
-  playRocketLaunchSound()
+  const spiral = Boolean(getFireworkPreset(presetId).spiral)
+  playRocketLaunchSound(spiral)
   const start = target.clone(); start.y = -14
   const group = new THREE.Group()
   const presetColor = new THREE.Color((customShape?.length ? undefined : getFireworkPreset(presetId).color) ?? selectedColor)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: presetColor, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped }))
   group.add(head)
   const trailGeometry = new THREE.BufferGeometry()
-  trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3))
+  trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((spiral ? 40 : 8) * 3), 3))
   const trail = new THREE.Line(trailGeometry, new THREE.LineBasicMaterial({ color: 0xffb45a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped }))
   group.add(trail)
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)
-  const history = Array.from({ length: 8 }, () => start.clone())
+  const history = Array.from({ length: spiral ? 40 : 8 }, () => start.clone())
   rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId, customShape: customShape ? cloneDrawing(customShape) : undefined })
   return true
 }
@@ -1429,12 +1434,19 @@ function animate() {
         rockets.splice(i, 1)
         continue
       }
-      rocket.trail.shift(); rocket.trail.push(rocket.position.clone())
-      rocket.group.position.copy(rocket.position)
+      // 旋转类只改变看到的位置，飞行轨道和爆点仍按直线计算。
+      const shown = rocket.position.clone()
+      if (getFireworkPreset(rocket.presetId).spiral) {
+        const radius = Math.min(1, rocket.age * 2) * 0.9
+        shown.x += Math.cos(rocket.age * 30) * radius
+        shown.z += Math.sin(rocket.age * 30) * radius
+      }
+      rocket.trail.shift(); rocket.trail.push(shown.clone())
+      rocket.group.position.copy(shown)
       const trail = rocket.group.children[1] as THREE.Line
       const attr = trail.geometry.attributes.position as THREE.BufferAttribute
       for (let j = 0; j < rocket.trail.length; j++) {
-        const point = rocket.trail[j].clone().sub(rocket.position)
+        const point = rocket.trail[j].clone().sub(shown)
         attr.setXYZ(j, point.x, point.y, point.z)
       }
       attr.needsUpdate = true
@@ -1732,7 +1744,17 @@ function animate() {
   }
   if (renderEffects.bloomEnabled) composer.render()
   else renderer.render(scene, camera)
-  if ((sessionCapturePending && particles.length > 0) || (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount)) captureFireworkSessionFrame()
+  // 爆开瞬间只有一团闪光；星体数量创新高后稍等花形展开，再截作品预览图。
+  if (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount) {
+    sessionPeakParticleCount = particles.length
+    sessionCaptureAt = simulationElapsed + 0.45
+  }
+  const captureDue = sessionCaptureAt > 0 && simulationElapsed >= sessionCaptureAt
+  // 还没有任何预览图时先截一张保底。
+  if (particles.length > 0 && (captureDue || (sessionCapturePending && !sessionThumbnail))) {
+    if (captureDue) sessionCaptureAt = 0
+    captureFireworkSessionFrame()
+  }
   if (fireworkSession && !sessionFinished && !sessionCapturePending && !hasActiveFireworkObjects()) finishFireworkSession()
   fpsFrames++
   const now = performance.now()
@@ -1853,6 +1875,7 @@ function finishFireworkSession() {
 
 function resetFireworkSession() {
   fireworkSession = null
+  sessionCaptureAt = 0
   sessionCapturePending = false
   sessionThumbnail = ''
   sessionFinished = false
