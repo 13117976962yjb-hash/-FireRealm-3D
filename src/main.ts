@@ -467,7 +467,8 @@ camera.position.set(0, 8, 34)
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
 renderer.autoClear = true
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH_DEVICE ? 1.5 : 1.8))
-renderer.setSize(stage.clientWidth, stage.clientHeight)
+// 第三个参数 false：画布显示尺寸交给 CSS，否则会停在打开页面时的大小。
+renderer.setSize(stage.clientWidth, stage.clientHeight, false)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.08
 const composer = new EffectComposer(renderer)
