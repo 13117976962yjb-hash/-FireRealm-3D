@@ -3,9 +3,9 @@ import { FIREWORK_PRESETS, getCakeShots, getFireworkPreset } from './fireworks'
 import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticleLifetime, getFireworkTrailSampleInterval, getRainbowCloudColor, getFireworkStarSizeScale, getFireworkTrailIntensity, getFireworkGravityScale } from './firework-visuals'
 
 describe('商业烟花效果预设目录', () => {
-  it('目录包含 43 种有独立 ID 的预设', () => {
-    expect(FIREWORK_PRESETS).toHaveLength(43)
-    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(43)
+  it('目录包含 48 种有独立 ID 的预设', () => {
+    expect(FIREWORK_PRESETS).toHaveLength(48)
+    expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(48)
   })
 
   it('每个预设都有完整且有效的表现参数', () => {
@@ -200,5 +200,25 @@ describe('组合烟花发射时序', () => {
     for (const formation of ['fan', 'v'] as const) {
       expect(getCakeShots(formation).reduce((sum, shot) => sum + shot.velocityX, 0)).toBeCloseTo(0)
     }
+  })
+})
+
+describe('图案弹、雷鸣弹与笛音', () => {
+  it('心形、五角星、笑脸都排在正对镜头的平面上且方向有效', () => {
+    for (const pattern of ['heart', 'star', 'smiley'] as const) {
+      for (let i = 0; i < 100; i++) {
+        const sample = getFireworkDirection(pattern, i, 100, 0.5, 0.5)
+        expect(sample.direction[2]).toBe(0)
+        expect(Math.hypot(...sample.direction)).toBeCloseTo(1, 8)
+        expect(sample.speedScale).toBeGreaterThan(0)
+        expect(sample.speedScale).toBeLessThanOrEqual(1.05)
+      }
+    }
+  })
+
+  it('雷鸣弹星体少而短命，笛音弹螺旋升空', () => {
+    expect(getFireworkBurstParticleCount('salute', 'salute', 145)).toBeLessThan(60)
+    expect(getFireworkParticleLifetime('salute', 0, 1, 1)).toBeLessThan(0.6)
+    expect(getFireworkPreset('whistle-tourbillon').spiral).toBe(true)
   })
 })

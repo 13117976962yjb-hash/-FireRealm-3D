@@ -246,6 +246,20 @@ try {
   await page.waitForFunction(() => !document.documentElement.classList.contains('firework-viewing'), { timeout: 5_000 })
   await page.locator('#toolbar-quality [data-quality="均衡"]').click()
 
+  // Sky sketch: draw two strokes directly on the sky and let them launch by themselves.
+  await page.locator('#sketch-open').click()
+  const sketchBounds = await page.locator('#sketch-canvas').boundingBox()
+  if (!sketchBounds) throw new Error('Sky sketch canvas is not visible')
+  for (const [from, to] of [[0.3, 0.4], [0.6, 0.7]]) {
+    await page.mouse.move(sketchBounds.x + sketchBounds.width * from, sketchBounds.y + sketchBounds.height * 0.3)
+    await page.mouse.down()
+    await page.mouse.move(sketchBounds.x + sketchBounds.width * to, sketchBounds.y + sketchBounds.height * 0.5, { steps: 4 })
+    await page.mouse.up()
+  }
+  await page.waitForFunction(() => Number(document.querySelector('#stage')?.dataset.sketchBurstCount ?? 0) > 0, { timeout: 30_000 })
+  await page.locator('#sketch-close').click()
+  await page.locator('#clear').click()
+
   // Exercise the real hand-drawing path: draw a star, launch it, and prove
   // that a custom rocket and a custom-shaped burst were actually created.
   await page.locator('#draw-mode').click()
