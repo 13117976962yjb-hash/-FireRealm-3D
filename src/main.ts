@@ -20,6 +20,8 @@ import { createSeededRandom } from './seeded-random'
 import { createDrawingStamp, createCustomFireworkPoints, createSymmetricStrokes, eraseDrawingAtPoint, extractImageStrokes, fillClosedDrawingAtPoint, findDrawingStrokeAtPoint, moveDrawingStroke, scaleDrawingStroke, resampleStrokes, smoothDrawingStroke, transformDrawing, type DrawingStroke } from './drawing'
 import { createShowProjectFromPlan, validateShowProject } from './show-project'
 import './style.css'
+import { buildSketch, getSpeedForDistance, type Sketch, type SketchStroke } from './sketch'
+import { setupSketchMode } from './sketch-ui'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, cancelPendingSounds, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
@@ -27,7 +29,8 @@ import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CA
 
 type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
-type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[] }
+type Rocket = { group: THREE.Group; position: THREE.Vector3; velocity: THREE.Vector3; trail: THREE.Vector3[]; age: number; presetId: string; customShape?: DrawingStroke[]; sketch?: SketchRise }
+type SketchRise = { art: Sketch; from: THREE.Vector3; to: THREE.Vector3; worldRadius: number }
 type PendingLaunch = { delay: number; target: THREE.Vector3; presetId: string; velocityX?: number }
 type PendingBurst = { delay: number; origin: THREE.Vector3; presetId: string; count: number }
 type FountainEmitter = { position: THREE.Vector3; remaining: number; accumulator: number; presetId: string; effect?: GroundEffectKind; elapsed: number }
@@ -939,7 +942,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   }
 }
 
-function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[], sampler?: (index: number, count: number) => GroundSample): boolean {
+function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[], sampler?: (index: number, count: number) => GroundSample, colorAt?: (index: number, count: number) => string): boolean {
   if (playSound) playBurstSound(presetId, camera.position.distanceTo(origin))
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
@@ -1078,6 +1081,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
         : preset.pattern === 'glitter'
           ? color.clone().lerp(new THREE.Color('#f4f8ff'), 0.45 + random() * 0.35)
           : color.clone().lerp(new THREE.Color('#fff0cf'), random() * 0.28)
+    if (colorAt) c.set(colorAt(i, count))
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
@@ -1089,7 +1093,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       ? 0.985 + random() * 0.03
       : getFireworkVelocityVariation(preset.pattern, random(), random())
     const velocity = d.multiplyScalar(speed * (depth > 0 ? 0.5 : 1) * velocityVariation)
-    const maxLife = isCustomBurst ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
+    const maxLife = isCustomBurst || colorAt ? 2.8 + random() * 0.12 : getFireworkParticleLifetime(preset.pattern, depth, random(), preset.lifeScale)
     const position = origin.clone()
     const sample = sampler?.(i, count)
     if (sample) {
@@ -1101,7 +1105,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
   // 倒影与真实粒子分离管理，限制数量，避免长期演出造成显存累积。
-  if (viewingMode && depth === 0 && !sampler) {
+  if (viewingMode && depth === 0 && (!sampler || colorAt)) {
     const reflected = particles.slice(-count)
     const stride = Math.max(1, Math.ceil(reflected.length / 150))
     const linePositions: number[] = []
@@ -1151,14 +1155,14 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     }
   }
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
-  if (depth === 0 && preset.pattern !== 'fountain') createSmokeCloud(origin, color, isCustomBurst)
+  if (depth === 0 && preset.pattern !== 'fountain' && !colorAt) createSmokeCloud(origin, color, isCustomBurst)
   if (depth === 0 && preset.pattern !== 'fountain') {
     const previous = cinemaPass.uniforms.uFlash.value as number
     skyFlashColor.lerp(color, previous > 0 ? 0.6 : 1)
     cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, isCustomBurst ? 0.2 : preset.pattern === 'salute' ? 0.85 : 0.55)
   }
   // Emissive star points are unlit; render an actual additive sprite instead of an ineffective PointLight.
-  if (!isCustomBurst && !sampler) {
+  if (!isCustomBurst && (!sampler || colorAt)) {
     const material = new THREE.SpriteMaterial({
       map: burstFlashTexture,
       color,
@@ -1272,6 +1276,56 @@ function launchShow() {
   const autoButton = document.querySelector<HTMLButtonElement>('#auto')
   if (autoButton) { autoButton.textContent = '自动演示：关'; autoButton.classList.remove('active') }
 }
+
+/** 把手画的图案送上夜空：在画的位置、按画的大小绽放。 */
+function launchSketch(strokes: SketchStroke[]) {
+  if (rockets.length >= MAX_ACTIVE_ROCKETS || particles.length >= getParticleLimit() * 0.88) return false
+  const art = buildSketch(strokes, quality === '省电' ? 200 : quality === '均衡' ? 380 : 560)
+  if (!art) return false
+  const rect = renderer.domElement.getBoundingClientRect()
+  pointer.set((art.centerX / rect.width) * 2 - 1, -(art.centerY / rect.height) * 2 + 1)
+  raycaster.setFromCamera(pointer, camera)
+  const forward = camera.getWorldDirection(new THREE.Vector3())
+  const depth = 46
+  const to = raycaster.ray.at(depth / raycaster.ray.direction.dot(forward), new THREE.Vector3())
+  const worldPerPixel = (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / rect.height
+  const worldRadius = THREE.MathUtils.clamp(art.radius * worldPerPixel, 1.5, 20)
+  const from = new THREE.Vector3(to.x, Math.min(-14, to.y - 8), to.z)
+  if (!spawnRocket(to, 'smiley', new THREE.Vector3())) return false
+  const rocket = rockets[rockets.length - 1]
+  rocket.sketch = { art, from, to, worldRadius }
+  rocket.position.copy(from)
+  rocket.trail.forEach(point => point.copy(from))
+  ;((rocket.group.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(art.stars[0].color)
+  return true
+}
+
+function burstSketch({ art, to, worldRadius }: SketchRise) {
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+  const star = (i: number, count: number) => art.stars[Math.floor((i * art.stars.length) / count)]
+  stage.dataset.sketchBurstCount = String(Number(stage.dataset.sketchBurstCount ?? 0) + 1)
+  burst(to.clone(), 0, 'smiley', art.stars.length, true, undefined, (i, count) => {
+    const { x, y } = star(i, count)
+    const radius = Math.hypot(x, y)
+    const speed = radius > 0 ? getSpeedForDistance(radius * worldRadius) / radius : 0
+    const velocity = right.clone().multiplyScalar(x * speed).addScaledVector(up, y * speed)
+    return { offset: [0, 0, 0], velocity: [velocity.x, velocity.y, velocity.z] }
+  }, (i, count) => star(i, count).color)
+}
+
+setupSketchMode(stage, {
+  onEnter: () => {
+    // 连续作画时不弹出“作品已留存”，避免打断。
+    if (fireworkSession && !sessionFinished) resetFireworkSession()
+    document.querySelector<HTMLElement>('#firework-result')!.hidden = true
+    if (drawingMode) setDrawingMode(false)
+    // 画画时工具栏是隐藏的，先解除暂停和自动演示。
+    if (paused) document.querySelector<HTMLButtonElement>('#pause')!.click()
+    if (auto) document.querySelector<HTMLButtonElement>('#auto')!.click()
+  },
+  onLaunch: strokes => { unlockAudio(); return launchSketch(strokes) },
+})
 
 function launchAt(clientX: number, clientY: number) {
   const rect = renderer.domElement.getBoundingClientRect()
@@ -1420,7 +1474,13 @@ function animate() {
     for (let i = rockets.length - 1; i >= 0; i--) {
       const rocket = rockets[i]
       rocket.age = safeFinite(rocket.age + dt, 4.1)
-      const reachedApogee = stepRocket(rocket.position, rocket.velocity, dt)
+      let reachedApogee: boolean
+      if (rocket.sketch) {
+        // 画的图案要立刻看到：固定 0.8 秒升到画的位置。
+        const t = Math.min(1, rocket.age / 0.8)
+        rocket.position.lerpVectors(rocket.sketch.from, rocket.sketch.to, 1 - (1 - t) ** 2)
+        reachedApogee = t >= 1
+      } else reachedApogee = stepRocket(rocket.position, rocket.velocity, dt)
       if (!isFiniteVector3(rocket.position) || !isFiniteVector3(rocket.velocity) || rocket.position.y < -1000) {
         rocket.group.traverse(object => {
           if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
@@ -1462,7 +1522,8 @@ function animate() {
         })
         scene.remove(rocket.group)
         rockets.splice(i, 1)
-        burst(burstPosition, 0, rocket.presetId, undefined, true, rocket.customShape)
+        if (rocket.sketch) burstSketch(rocket.sketch)
+        else burst(burstPosition, 0, rocket.presetId, undefined, true, rocket.customShape)
       }
     }
     for (let i = smokeClouds.length - 1; i >= 0; i--) {

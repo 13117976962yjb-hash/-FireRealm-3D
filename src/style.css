@@ -517,3 +517,29 @@ html.firework-viewing .stage-wrap{min-height:0;padding:0}
 @media(min-width:681px) and (min-height:501px){
   .panel-collapsed .stage-wrap>.stage{height:min(82dvh,900px)}
 }
+
+/* 画烟花模式 */
+#sketch-open{position:absolute;left:20px;bottom:96px;z-index:15;min-height:44px;padding:0 18px;border:1px solid #ffd08a88;border-radius:999px;background:#120d1ccc;color:#ffe2b0;font-size:13px;cursor:pointer;backdrop-filter:blur(8px)}
+#sketch-layer{position:absolute;inset:0;z-index:20}
+#sketch-canvas{width:100%;height:100%;touch-action:none;cursor:crosshair}
+#sketch-hint{position:absolute;left:0;right:0;top:18%;margin:0;padding:0 16px;text-align:center;color:#cbd5ee99;font-size:14px;pointer-events:none}
+#sketch-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;width:max-content;max-width:calc(100% - 20px);padding:10px 14px;border:1px solid #ffffff22;border-radius:14px;background:#0a0d18e0}
+#sketch-colors,#sketch-actions{display:flex;align-items:center;justify-content:center;gap:8px}
+#sketch-colors button{width:30px;height:30px;padding:0;border:2px solid #ffffff22;border-radius:50%;background:var(--c);cursor:pointer}
+#sketch-colors button.active{border-color:#fff;box-shadow:0 0 0 2px #ffffff55}
+#sketch-actions label{display:flex;align-items:center;gap:4px;color:#aeb9d0;font-size:12px}
+#sketch-actions button{min-height:38px;padding:0 14px;border:1px solid #ffffff26;border-radius:9px;background:#ffffff0a;color:#d9e1f1;font-size:12px;cursor:pointer}
+#sketch-actions #sketch-launch{background:linear-gradient(90deg,#ffd9a0,#e8a35c) left/100% 100% no-repeat,#e8a35c;border:0;color:#1a1008;font-weight:700}
+#sketch-actions #sketch-launch.counting{background-image:linear-gradient(#fff6e2,#fff6e2);animation:sketch-count 1.3s linear forwards}
+#sketch-actions #sketch-launch:disabled{opacity:.4}
+@keyframes sketch-count{from{background-size:0 100%}to{background-size:100% 100%}}
+html.sketch-mode #stage-toolbar,html.sketch-mode #control-panel,html.sketch-mode .stage-hint{display:none!important}
+@media(max-width:680px){
+  #sketch-open{left:auto;right:12px;bottom:14px}
+  #app:not(.panel-collapsed) #sketch-open{display:none}
+  .firework-viewing #sketch-open{bottom:118px}
+  #sketch-colors{gap:6px}
+  #sketch-colors button{width:32px;height:32px}
+  #sketch-actions button{padding:0 11px}
+}
+html.firework-immersive #sketch-open{display:none}
