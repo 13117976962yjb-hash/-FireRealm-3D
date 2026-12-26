@@ -56,8 +56,8 @@ describe('档位相关视觉后处理策略', () => {
     const { getVisualEffectsProfile } = await import('./render-profile')
     expect(getVisualEffectsProfile('省电', true, 'mobile-low').bloomEnabled).toBe(false)
     expect(getVisualEffectsProfile('均衡', true, 'mobile-low').bloomEnabled).toBe(false)
-    expect(getVisualEffectsProfile('均衡', true, 'mobile-standard').bloomScale).toBeLessThan(0.2)
-    expect(getVisualEffectsProfile('均衡', true, 'mobile-standard').ribbonTrails).toBe(false)
+    expect(getVisualEffectsProfile('均衡', true, 'mobile-standard').bloomScale).toBeLessThan(0.4)
+    expect(getVisualEffectsProfile('均衡', true, 'mobile-standard').ribbonTrails).toBe(true)
   })
   it('仅中高画质启用宽度拖尾', async () => {
     const { getVisualEffectsProfile } = await import('./render-profile')

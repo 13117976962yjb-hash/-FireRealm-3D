@@ -676,7 +676,7 @@ const THERMAL_WHITE_CORE_COLOR = new THREE.Color(0xfff2d6)
 const THERMAL_EMBER_COLOR = new THREE.Color(0x641b12)
 let physicsGravityMultiplier = 1
 let bloomStrengthMultiplier = 1
-const TRAIL_POINT_COUNT = IS_TOUCH_DEVICE ? 6 : 10
+const TRAIL_POINT_COUNT = IS_TOUCH_DEVICE ? 9 : 10
 const TRAIL_SEGMENT_COUNT = TRAIL_POINT_COUNT - 1
 // Reuse scratch vectors in the 120 Hz trail update; per-segment allocations caused avoidable GC pressure.
 const trailTangentScratch = new THREE.Vector3()
@@ -1574,7 +1574,7 @@ function animate() {
       const selfLight = getSmokeSelfLight(cloud.centerAge <= cloud.centerLife ? cloud.centerAge : cloud.puffs[0]?.age ?? 9) * cloud.lightStrength
       cloud.flash *= Math.exp(-dt / 0.45)
       const smokeColor = (cloud.points.material as THREE.PointsMaterial).color
-      smokeColor.copy(SMOKE_BASE_COLOR).lerp(cloud.lightColor, selfLight * 0.85).multiplyScalar(1 + selfLight * 2.2)
+      smokeColor.copy(SMOKE_BASE_COLOR).lerp(cloud.lightColor, selfLight * 0.85).multiplyScalar(1 + selfLight * 1.2)
       smokeColor.r += cloud.flashColor.r * cloud.flash * 1.6
       smokeColor.g += cloud.flashColor.g * cloud.flash * 1.6
       smokeColor.b += cloud.flashColor.b * cloud.flash * 1.6

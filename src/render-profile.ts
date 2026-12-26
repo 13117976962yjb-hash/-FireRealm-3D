@@ -126,8 +126,9 @@ export function getVisualEffectsProfile(quality: RenderQuality, isMobile: boolea
       : { bloomEnabled: false, bloomScale: 0, bloomStrength: 0, ribbonTrails: false }
   }
   return quality === '极致'
-    ? { bloomEnabled: true, bloomScale: 0.38, bloomStrength: 0.30, ribbonTrails: true }
-    : { bloomEnabled: true, bloomScale: 0.16, bloomStrength: 0.12, ribbonTrails: false }
+    ? { bloomEnabled: true, bloomScale: 0.45, bloomStrength: 0.40, ribbonTrails: true }
+    // 泛光缓冲太小时，强光周围会出现方形色块，所以不能低于 0.32。
+    : { bloomEnabled: true, bloomScale: 0.32, bloomStrength: 0.26, ribbonTrails: true }
 }
 
 
@@ -138,6 +139,6 @@ export function getBurstTargetParticleCount(
   tier: DeviceRenderProfile['tier'],
 ): number {
   if (quality === '省电') return isMobile ? 300 : 320
-  if (quality === '均衡') return isMobile ? 420 : 900
+  if (quality === '均衡') return isMobile ? 600 : 900
   return isMobile ? (tier === 'mobile-low' ? 1050 : 1100) : 1900
 }

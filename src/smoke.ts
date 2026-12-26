@@ -25,8 +25,8 @@ export function getSmokeBurstProfile(isCustom: boolean, quality: SmokeQuality): 
     return { count: 3, sizeScale: 0.55, opacityScale: 0.42 }
   }
   if (quality === '省电') return { count: 4, sizeScale: 0.64, opacityScale: 0.72 }
-  if (quality === '极致') return { count: 8, sizeScale: 0.72, opacityScale: 0.92 }
-  return { count: 6, sizeScale: 0.68, opacityScale: 0.82 }
+  if (quality === '极致') return { count: 8, sizeScale: 0.72, opacityScale: 0.6 }
+  return { count: 6, sizeScale: 0.68, opacityScale: 0.5 }
 }
 
 /** Create a small, low-energy smoke cloud around an aerial burst. */
