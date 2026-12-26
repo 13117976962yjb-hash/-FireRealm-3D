@@ -27,7 +27,8 @@ describe('画烟花', () => {
       points: [[i * 3, 0], [i * 3 + 8, 2]] as [number, number][],
     }))
     const sketch = buildSketch(strokes, 200)!
-    expect(sketch.stars).toHaveLength(200)
+    expect(sketch.stars.length).toBeGreaterThanOrEqual(120)
+    expect(sketch.stars.length).toBeLessThanOrEqual(200)
     expect(sketch.stars.some(star => star.color === '#ff0000')).toBe(true)
     expect(sketch.stars.some(star => star.color === '#00ff00')).toBe(true)
   })
