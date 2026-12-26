@@ -174,6 +174,9 @@ try {
   // Desktop controls must float over, not shrink, the main drawing stage.
   const desktopStageBefore = await page.locator('#stage').boundingBox()
   const desktopPanel = page.locator('#control-panel')
+  if (await desktopPanel.isVisible()) throw new Error('Desktop control panel should start collapsed')
+  await page.locator('#panel-reopen').click()
+  await desktopPanel.waitFor({ state: 'visible' })
   const desktopPanelRect = await desktopPanel.boundingBox()
   if (!desktopStageBefore || !desktopPanelRect || desktopStageBefore.width < 1200) {
     throw new Error(`Desktop canvas was unexpectedly narrowed by controls: ${JSON.stringify({ desktopStageBefore, desktopPanelRect })}`)

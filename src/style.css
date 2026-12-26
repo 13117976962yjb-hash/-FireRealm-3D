@@ -512,3 +512,8 @@ html.firework-viewing .stage-wrap{min-height:0;padding:0}
 }
 
 @media(max-width:340px){.brand small{display:none}}
+
+/* 电脑端开合设置面板时，舞台高度保持一致，避免画面跳动。 */
+@media(min-width:681px) and (min-height:501px){
+  .panel-collapsed .stage-wrap>.stage{height:min(82dvh,900px)}
+}
