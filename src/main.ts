@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER } from './cinema-pass'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
@@ -482,6 +483,11 @@ const composer = new EffectComposer(renderer)
 const scenePass = new RenderPass(scene, camera)
 scenePass.clear = true
 composer.addPass(scenePass)
+// 余晖：像相机曝光一样保留上一瞬的光，运动的星火连成光线，而不是一颗颗圆点。
+const persistencePass = new AfterimagePass(0)
+composer.addPass(persistencePass)
+/** 余晖衰减的时间常数（秒），按帧间隔换算，快慢手机看起来一致。 */
+const PERSISTENCE_SECONDS = 0.14
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.48, 0.4, 0.95)
 composer.addPass(bloomPass)
 const cinemaPass = new ShaderPass(CINEMA_SHADER)
@@ -701,6 +707,10 @@ let selectedColor = AUTO_COLOR
 const tint = () => selectedColor === AUTO_COLOR ? '#ffbd65' : selectedColor
 /** 组合与连发烟花按开花次序换色。 */
 const shellShots = new Map<string, number>()
+/** 即使是“干净”的星点也带一小段光痕；星头缩小，避免颗粒感。 */
+const MIN_STREAK = 1.4
+const HEAD_SCALE = 0.68
+const STREAK_BRIGHTNESS = 1.9
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
 let drawingMode = false
@@ -1043,10 +1053,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const haloMaterial = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.003,
-    size: quality === '极致' ? 2.4 : 2.1,
+    size: quality === '极致' ? 3.4 : 3,
     vertexColors: true,
     transparent: true,
-    opacity: 0.36,
+    opacity: 0.2,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true,
@@ -1140,7 +1150,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
       position.add(new THREE.Vector3(...sample.offset))
       velocity.set(...sample.velocity)
     }
-    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell?.tail ?? preset.trailScale, look: shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] * (shell?.size ?? 1) })
+    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell ? Math.max(shell.tail, MIN_STREAK) : preset.trailScale, look: shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] * (shell ? shell.size * HEAD_SCALE : 1) })
   }
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
@@ -1444,6 +1454,7 @@ function animate() {
   const frameDelta = Math.min(clock.getDelta(), MAX_FRAME_DELTA_SECONDS)
   if (!paused) simulationAccumulator += frameDelta
   if (!paused) {
+    persistencePass.damp = Math.exp(-frameDelta / PERSISTENCE_SECONDS)
     while (simulationAccumulator >= SIMULATION_STEP_SECONDS) {
       const dt = SIMULATION_STEP_SECONDS
       simulationAccumulator -= SIMULATION_STEP_SECONDS
@@ -1658,7 +1669,7 @@ function animate() {
         p.velocity.z += lateralZ * dt
       }
       p.trailAccumulator = safeFinite(p.trailAccumulator + dt)
-      const trailInterval = getFireworkTrailSampleInterval(p.pattern) * (p.look?.tailLength ?? 1)
+      const trailInterval = getFireworkTrailSampleInterval(p.pattern) * (p.look ? (p.look.tail > 0 ? p.look.tailLength : 0.9) : 1)
       if (p.trailAccumulator >= trailInterval) {
         p.trailAccumulator %= trailInterval
         p.trailCursor = (p.trailCursor + 1) % TRAIL_POINT_COUNT
@@ -1722,11 +1733,12 @@ function animate() {
       const headGlow = Math.sqrt(fade) * 1.5 * tipBoost * safeFinite(getFireworkStarBrightness(p.pattern, p.age, p.maxLife), 1)
       colorAttr.setXYZ(p.index, clampFireworkHdrChannel(displayColor.r * headGlow), clampFireworkHdrChannel(displayColor.g * headGlow), clampFireworkHdrChannel(displayColor.b * headGlow))
       for (let j = 0; j < TRAIL_SEGMENT_COUNT; j++) {
-        const a = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
-        const b = j + 1 < p.trailCount ? p.trail[(p.trailCursor - j - 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
+        // 第一段从星头当前位置接起，光痕和星头之间不留空隙。
+        const a = j === 0 ? p.position : j - 1 < p.trailCount ? p.trail[(p.trailCursor - j + 1 + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
+        const b = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
         const valid = Boolean(a && b) && isFiniteVector3(a!) && isFiniteVector3(b!) && Number.isFinite(a!.distanceToSquared(b!)) && a!.distanceToSquared(b!) > 1e-10
-        const trailFade = valid ? fade * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
+        const trailFade = valid ? fade * (p.look ? STREAK_BRIGHTNESS : 1) * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
         if (valid && ribbonTrailsEnabled) {
           // No per-segment Vector3/array allocations: this loop runs for every particle at 120 Hz.
           trailTangentScratch.subVectors(a!, b!)
@@ -2618,6 +2630,7 @@ document.querySelector('#clear')!.addEventListener('click', () => {
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
   cinemaPass.uniforms.uFlash.value = 0
   cinemaPass.uniforms.uLinger.value = 0
+  persistencePass.damp = 0
   plumes.clear()
   particles.length = 0
   for (const rocket of rockets) {
