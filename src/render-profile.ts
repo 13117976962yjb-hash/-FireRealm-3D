@@ -139,6 +139,6 @@ export function getBurstTargetParticleCount(
   tier: DeviceRenderProfile['tier'],
 ): number {
   if (quality === '省电') return isMobile ? 300 : 320
-  if (quality === '均衡') return isMobile ? 600 : 900
+  if (quality === '均衡') return isMobile ? 500 : 900
   return isMobile ? (tier === 'mobile-low' ? 1050 : 1100) : 1900
 }
