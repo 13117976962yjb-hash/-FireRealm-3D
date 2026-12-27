@@ -7,6 +7,8 @@ export const CINEMA_SHADER = {
     uAspect: { value: 1.78 },
     uFlash: { value: 0 },
     uFlashColor: { value: null },
+    uLinger: { value: 0 },
+    uLingerColor: { value: null },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -21,9 +23,24 @@ export const CINEMA_SHADER = {
     uniform float uAspect;
     uniform float uFlash;
     uniform vec3 uFlashColor;
+    uniform float uLinger;
+    uniform vec3 uLingerColor;
     varying vec2 vUv;
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+
+    // 低空云层与硝烟：平时几乎看不见，被烟花照亮时染上颜色。
+    float clouds(vec2 p) {
+      float n = noise(p) * 0.55 + noise(p * 2.3 + 7.1) * 0.3 + noise(p * 5.1 + 3.7) * 0.15;
+      return smoothstep(0.38, 0.82, n);
+    }
 
     // 一层楼群：返回遮挡度，并输出窗灯亮度。
     float skyline(vec2 p, float columns, float minHeight, float extra, float seed, out float window) {
@@ -53,6 +70,10 @@ export const CINEMA_SHADER = {
       color += vec3(0.010, 0.014, 0.030) * exp(-height * 6.0);
       // 爆开的光在低空雾气中散开。
       color += glow * (0.045 + 0.17 * exp(-height * 3.5));
+      float cloud = clouds(vec2(uv.x * uAspect * 3.4 + uTime * 0.012, height * 7.0 - uTime * 0.004));
+      cloud *= smoothstep(0.0, 0.06, height) * (1.0 - smoothstep(0.35, 0.8, height));
+      color += cloud * (vec3(0.004, 0.008, 0.012) + uLingerColor * uLinger * 0.11);
+      color += uLingerColor * uLinger * 0.012;
       vec2 p = vec2(uv.x, height);
       float window;
       float far = skyline(p, 34.0, 0.022, 0.06, 11.0, window);
