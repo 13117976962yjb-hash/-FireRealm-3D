@@ -20,8 +20,6 @@ describe('画烟花', () => {
     expect(buildSketch([], 60)).toBeNull()
   })
 
-<<<<<<< HEAD
-=======
 
   it('keeps the total number of samples within the requested particle budget for many short strokes', () => {
     const strokes = Array.from({ length: 120 }, (_, i) => ({
@@ -43,7 +41,6 @@ describe('画烟花', () => {
     expect(buildSketch(strokes, 4)).toBeNull()
   })
 
->>>>>>> origin/main
   it('反推出的初速度能让星点飞到指定距离', () => {
     for (const distance of [1, 5, 12]) expect(getTravelDistance(getSpeedForDistance(distance))).toBeCloseTo(distance, 1)
   })
