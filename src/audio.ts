@@ -60,7 +60,7 @@ export const SOUND_FAMILY: Record<string, 'single' | 'display' | 'silent'> = {
   dahlia: 'single', 'rocket-peony': 'single', 'rocket-willow': 'display',
   'roman-candle': 'single',
   // 喷泉不是空中爆炸，当前没有足够匹配的真实喷射录音，因此不播放错配爆响。
-  'color-smoke': 'display', heart: 'single', 'star-shell': 'single', smiley: 'single', salute: 'single', 'whistle-tourbillon': 'single',
+  heart: 'single', 'star-shell': 'single', smiley: 'single', salute: 'single', 'whistle-tourbillon': 'single',
   waterfall: 'silent', 'ground-spinner': 'silent', wheel: 'silent', sparkler: 'silent',
   'ground-fountain': 'silent', 'silver-fountain': 'silent', 'gold-fountain': 'silent',
   'color-core': 'display', 'emerald-peony': 'single', 'sapphire-chrysanthemum': 'display', mine: 'single',

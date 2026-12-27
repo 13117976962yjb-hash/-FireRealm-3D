@@ -550,3 +550,7 @@ html.firework-immersive #sketch-open{display:none}
   #app.panel-collapsed #sketch-open{bottom:116px}
   .panel-collapsed .stage-hint{bottom:172px}
 }
+
+/* “原”：使用每种烟花自带的配色。 */
+.colors .color.color-auto,#toolbar-colors .color.color-auto{display:inline-grid;place-items:center;background:conic-gradient(#ff3b55,#ffd23f,#2dff8a,#3d8bff,#d06bff,#ff3b55);color:#fff;font-size:10px;font-weight:700;line-height:1;text-shadow:0 0 3px #000}
+@media(max-width:400px){#toolbar-colors .color{width:19px;height:19px;min-width:19px}#toolbar-colors .colors{gap:3px}}

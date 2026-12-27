@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createPlumes, getPlumePoint, PLUME_COLORS } from './plumes'
 import { createSeededRandom } from './seeded-random'
 
-describe('彩云烟花', () => {
+describe('七彩祥云', () => {
   it('生成指定数量、颜色有效的烟束，并横向铺开', () => {
     const plumes = createPlumes([0, 17, -12], 90, 30, createSeededRandom(7))
     expect(plumes).toHaveLength(90)

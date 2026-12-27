@@ -114,7 +114,7 @@ export function getFireworkDirection(
     speedScale = 0.72 + safeV * 0.18
   } else if (pattern === 'falling-leaves') {
     // Slow, broad distribution; gravity and low initial speed create drifting leaves.
-    y = y * 0.3 - 0.72
+    y = y * 0.85 - 0.12
     speedScale = 0.42 + safeV * 0.24
   } else if (pattern === 'bees') {
     // Compact energetic stars; the renderer adds irregular per-star velocity.

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-/** 彩云烟花：每颗星拖出一束彩色烟丝，像羽毛一样在夜空里铺开。 */
+/** 七彩祥云：每颗星拖出一束彩色烟丝，像羽毛一样在夜空里铺开。 */
 
 export const PLUME_COLORS = ['#ff2d3c', '#ffb018', '#ffe23a', '#35c95a', '#2b8cff', '#9a55e8', '#ff5fa8', '#f4e2c0']
 export const PLUME_LIFE = 5.6
