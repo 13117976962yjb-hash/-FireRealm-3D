@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER } from './cinema-pass'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
+import { createPlumeSystem, PLUME_COLORS } from './plumes'
 import { stepAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile, getBurstTargetParticleCount, type AdaptiveDprState } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
 import { getAllowedParticleCount, getRocketLaunchSpeed, stepParticle, stepRocket } from './physics'
@@ -485,8 +486,10 @@ cinemaPass.enabled = false
 composer.addPass(cinemaPass)
 const waterlineScratch = new THREE.Vector3()
 const skyFlashColor = new THREE.Color()
+const lingerColor = new THREE.Color()
 const skyFlashClock = new THREE.Clock()
 cinemaPass.uniforms.uFlashColor.value = skyFlashColor
+cinemaPass.uniforms.uLingerColor.value = lingerColor
 composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 backgroundSelect.value = CINEMA_BACKGROUND_ID
@@ -645,6 +648,7 @@ const MAX_WATER_REFLECTIONS = 5
 const particles: Particle[] = []
 let nextParticleFlickerId = 1
 const smokeClouds: SmokeCloud[] = []
+const plumes = createPlumeSystem(scene)
 const burstFlashes: BurstFlash[] = []
 const MAX_BURST_FLASHES = 10
 const MAX_SMOKE_CLOUDS = 8
@@ -942,11 +946,32 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   }
 }
 
+/** 爆开瞬间照亮天空；云层的余光比闪光消退得慢。 */
+function lightSky(color: THREE.Color, strength: number) {
+  const previous = cinemaPass.uniforms.uFlash.value as number
+  skyFlashColor.lerp(color, previous > 0 ? 0.6 : 1)
+  cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, strength)
+  const linger = cinemaPass.uniforms.uLinger.value as number
+  lingerColor.lerp(color, linger > 0.05 ? 0.6 : 1)
+  cinemaPass.uniforms.uLinger.value = Math.min(1, linger + strength)
+}
+
 function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() * 10, -8 - random() * 24), depth = 0, presetId = selectedPresetId, countOverride?: number, playSound = true, customShape?: DrawingStroke[], sampler?: (index: number, count: number) => GroundSample, colorAt?: (index: number, count: number) => string): boolean {
   if (playSound) playBurstSound(presetId, camera.position.distanceTo(origin))
   // Real-photo backgrounds replace the former synthetic water reflection overlay.
 
   const preset = getFireworkPreset(presetId)
+  if (preset.pattern === 'plume') {
+    const low = quality === '省电'
+    const full = quality === '极致'
+    const count = IS_TOUCH_DEVICE ? (low ? 45 : full ? 110 : 80) : (low ? 70 : full ? 170 : 120)
+    const strands = low ? 6 : IS_TOUCH_DEVICE ? 9 : 13
+    // 花带按当前画面宽度铺开，手机竖屏和电脑宽屏都能铺满。
+    const visibleWidth = 2 * camera.position.distanceTo(new THREE.Vector3(0, 15, -12)) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect
+    plumes.launch(new THREE.Vector3(0, 15, -12), count, Math.min(42, visibleWidth * 0.78), strands, random)
+    lightSky(new THREE.Color(PLUME_COLORS[7]), 0.4)
+    return true
+  }
   const renderProfile = getCurrentRenderProfile()
   const burstEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, renderProfile.tier)
   const toneMapped = !burstEffects.bloomEnabled
@@ -1157,9 +1182,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
   if (depth === 0 && preset.pattern !== 'fountain' && !colorAt) createSmokeCloud(origin, color, isCustomBurst)
   if (depth === 0 && preset.pattern !== 'fountain') {
-    const previous = cinemaPass.uniforms.uFlash.value as number
-    skyFlashColor.lerp(color, previous > 0 ? 0.6 : 1)
-    cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, isCustomBurst ? 0.2 : preset.pattern === 'salute' ? 0.85 : 0.55)
+    lightSky(color, isCustomBurst ? 0.2 : preset.pattern === 'salute' ? 0.85 : 0.55)
   }
   // Emissive star points are unlit; render an actual additive sprite instead of an ineffective PointLight.
   if (!isCustomBurst && (!sampler || colorAt)) {
@@ -1408,6 +1431,8 @@ function animate() {
       const dt = SIMULATION_STEP_SECONDS
       simulationAccumulator -= SIMULATION_STEP_SECONDS
       simulationElapsed += dt
+      plumes.step(dt)
+      if (cinemaPass.uniforms.uLinger.value > 0) cinemaPass.uniforms.uLinger.value *= Math.exp(-dt / 1.5)
       const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + pendingBursts.length * 90 + fountainEmitters.length * 120 + showQueue.length * 90) / getParticleLimit())
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
     if (auto && !showRunning && occupancy < 0.92 && simulationElapsed - lastLaunch > launchInterval) {
@@ -1794,6 +1819,7 @@ function animate() {
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   updateBackdrop()
   const renderEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
+  plumes.render(renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)))
   if (cinemaPass.enabled) {
     // 水面线跟随摄像机视角。
     waterlineScratch.set(0, -14, -30).project(camera)
@@ -1806,13 +1832,13 @@ function animate() {
   if (renderEffects.bloomEnabled) composer.render()
   else renderer.render(scene, camera)
   // 爆开瞬间只有一团闪光；星体数量创新高后稍等花形展开，再截作品预览图。
-  if (fireworkSession && !sessionFinished && particles.length > sessionPeakParticleCount) {
-    sessionPeakParticleCount = particles.length
-    sessionCaptureAt = simulationElapsed + 0.45
+  if (fireworkSession && !sessionFinished && particles.length + plumes.count > sessionPeakParticleCount) {
+    sessionPeakParticleCount = particles.length + plumes.count
+    sessionCaptureAt = simulationElapsed + (plumes.count ? 1.5 : 0.45)
   }
   const captureDue = sessionCaptureAt > 0 && simulationElapsed >= sessionCaptureAt
   // 还没有任何预览图时先截一张保底。
-  if (particles.length > 0 && (captureDue || (sessionCapturePending && !sessionThumbnail))) {
+  if (particles.length + plumes.count > 0 && (captureDue || (sessionCapturePending && !sessionThumbnail))) {
     if (captureDue) sessionCaptureAt = 0
     captureFireworkSessionFrame()
   }
@@ -1879,7 +1905,7 @@ function cloneDrawing(strokes: DrawingStroke[]): DrawingStroke[] {
 }
 
 function hasActiveFireworkObjects(): boolean {
-  return rockets.length > 0 || particles.length > 0 || smokeClouds.length > 0 ||
+  return rockets.length > 0 || particles.length > 0 || smokeClouds.length > 0 || plumes.count > 0 ||
     burstFlashes.length > 0 || pendingLaunches.length > 0 || pendingBursts.length > 0 || fountainEmitters.length > 0 || showQueue.length > 0 ||
     showRunning || waterReflections.length > 0
 }
@@ -1899,7 +1925,7 @@ function beginFireworkSession(kind: FireworkSession['kind'], strokes: DrawingStr
 
 function captureFireworkSessionFrame() {
   sessionCapturePending = false
-  sessionPeakParticleCount = Math.max(sessionPeakParticleCount, particles.length)
+  sessionPeakParticleCount = Math.max(sessionPeakParticleCount, particles.length + plumes.count)
   try {
     const source = renderer.domElement
     const width = Math.min(960, source.width)
@@ -2557,6 +2583,8 @@ document.querySelector('#clear')!.addEventListener('click', () => {
   cancelPendingSounds()
   for (const group of [...groupParticleCounts.keys()]) disposeParticleGroup(group)
   cinemaPass.uniforms.uFlash.value = 0
+  cinemaPass.uniforms.uLinger.value = 0
+  plumes.clear()
   particles.length = 0
   for (const rocket of rockets) {
     rocket.group.traverse(object => {

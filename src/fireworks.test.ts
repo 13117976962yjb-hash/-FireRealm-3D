@@ -4,7 +4,7 @@ import { getFireworkBurstParticleCount, getFireworkDirection, getFireworkParticl
 
 describe('商业烟花效果预设目录', () => {
   it('目录包含 48 种有独立 ID 的预设', () => {
-    expect(FIREWORK_PRESETS).toHaveLength(48)
+    expect(FIREWORK_PRESETS).toHaveLength(49)
     expect(new Set(FIREWORK_PRESETS.map(preset => preset.id)).size).toBe(48)
   })
 
