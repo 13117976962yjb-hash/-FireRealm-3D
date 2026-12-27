@@ -54,7 +54,7 @@ export function createPlumes(center: [number, number, number], count: number, wi
       vz: (random() - 0.5) * 3,
       delay: c.delay + random() * 0.12,
       color: Math.floor(random() * PLUME_COLORS.length) % PLUME_COLORS.length,
-      sparkle: random() < 0.16,
+      sparkle: random() < 0.22,
       seed: random(),
     }
   })
@@ -159,15 +159,18 @@ export function createPlumeSystem(scene: THREE.Scene) {
       for (let k = 0; k < show.strands; k++) {
         const lane = k / Math.max(1, show.strands - 1) - 0.5
         const wiggle = Math.sin(plume.seed * 90 + k * 2.4)
+        // 每根烟丝长短不一、略有抖动，边缘才会像羽毛一样散开。
+        const reachLimit = 0.55 + 0.45 * Math.abs(Math.sin(plume.seed * 57 + k * 5.1))
         for (let j = 0; j < TAIL_SEGMENTS; j++) {
           for (let end = 0; end < 2; end++) {
             const n = j + end
             const u = n / TAIL_SEGMENTS
-            const off = (lane + wiggle * 0.08) * spread * Math.pow(u, 0.75)
+            const fray = Math.sin(plume.seed * 31 + k * 7.3) * 0.28 * u * u
+            const off = (lane * 1.25 + wiggle * 0.12 + fray) * spread * Math.pow(u, 0.75)
             linePos.setXYZ(l, path[n][0] + path[n][3] * off, path[n][1] + path[n][4] * off - u * u * 0.35 * (1 + wiggle * 0.5), path[n][2])
             // 靠近星头处偏奶白，向后逐渐转为本色并淡出。
             const warm = Math.max(0, 1 - u * 3)
-            lineColor.setXYZW(l, color.r + (cream.r - color.r) * warm, color.g + (cream.g - color.g) * warm, color.b + (cream.b - color.b) * warm, fade * (1 - u * u) * (0.6 + 0.3 * Math.abs(wiggle)))
+            lineColor.setXYZW(l, color.r + (cream.r - color.r) * warm, color.g + (cream.g - color.g) * warm, color.b + (cream.b - color.b) * warm, fade * Math.max(0, 1 - (u / reachLimit) ** 2) * (0.55 + 0.45 * Math.abs(wiggle)))
             l++
           }
         }
@@ -177,7 +180,7 @@ export function createPlumeSystem(scene: THREE.Scene) {
         const head = j === 0 ? 1 : 0
         const mix = head ? 0.75 : 0
         puffPos.setXYZ(p, path[j][0], path[j][1] - u * u * 0.35, path[j][2])
-        puffColor.setXYZW(p, color.r + (cream.r - color.r) * mix, color.g + (cream.g - color.g) * mix, color.b + (cream.b - color.b) * mix, fade * (head ? 0.85 : 0.5 * (1 - u)))
+        puffColor.setXYZW(p, color.r + (cream.r - color.r) * mix, color.g + (cream.g - color.g) * mix, color.b + (cream.b - color.b) * mix, fade * (head ? 0.85 : 0.26 * (1 - u)))
         puffSize.setX(p, head ? 0.5 : 0.55 + spread * u * 1.05)
         p++
       }
@@ -187,7 +190,7 @@ export function createPlumeSystem(scene: THREE.Scene) {
         const lit = plume.sparkle && t > 0.25 ? fade * flicker : 0
         sparkPos.setXYZ(s, path[0][0] + Math.sin(phase) * 0.9 * spread, path[0][1] + Math.cos(phase * 1.3) * 0.75 * spread, path[0][2])
         sparkColor.setXYZW(s, 3, 2.7, 2.1, lit)
-        sparkSize.setX(s, k === 0 ? 0.75 : 0.28)
+        sparkSize.setX(s, k === 0 ? 0.55 : 0.16)
         s++
       }
     }
