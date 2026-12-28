@@ -6,9 +6,11 @@ const NOISE_SIZE = 256
 /** 云层和水波用的随机纹理。在 CPU 上生成，避免部分显卡用 sin 哈希算出方块状色斑。 */
 export function createNoiseTexture() {
   const random = createSeededRandom('fire-realm:noise')
-  const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE * 4)
+  // The shader samples only .r. Store one channel instead of four RGBA
+  // channels to cut this lookup texture's CPU/GPU storage and upload by 75%.
+  const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE)
   for (let i = 0; i < data.length; i++) data[i] = Math.floor(random() * 256)
-  const texture = new THREE.DataTexture(data, NOISE_SIZE, NOISE_SIZE)
+  const texture = new THREE.DataTexture(data, NOISE_SIZE, NOISE_SIZE, THREE.RedFormat)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
   texture.magFilter = texture.minFilter = THREE.LinearFilter
   texture.needsUpdate = true
