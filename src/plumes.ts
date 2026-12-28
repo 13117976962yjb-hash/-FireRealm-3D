@@ -80,7 +80,8 @@ const PUFF_FRAGMENT = `
 varying vec4 vColor;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
-  float a = vColor.a * (1.0 - smoothstep(0.15, 1.0, d));
+  // 柔和的高斯边缘：读起来是发光的烟，而不是纸片。
+  float a = vColor.a * exp(-d * d * 3.2) * (1.0 - smoothstep(0.75, 1.0, d));
   if (a < 0.004) discard;
   gl_FragColor = vec4(vColor.rgb, a);
   #include <colorspace_fragment>
@@ -115,8 +116,8 @@ export function createPlumeSystem(scene: THREE.Scene) {
 
   function launch(center: THREE.Vector3, count: number, width: number, strands: number, random: () => number) {
     const plumes = createPlumes([center.x, center.y, center.z], count, width, random)
-    const lines = new THREE.LineSegments(geometry(count * strands * TAIL_SEGMENTS * 2), material(LINE_FRAGMENT))
-    const puffs = new THREE.Points(geometry(count * (TAIL_SEGMENTS + 1)), material(PUFF_FRAGMENT))
+    const lines = new THREE.LineSegments(geometry(count * strands * TAIL_SEGMENTS * 2), material(LINE_FRAGMENT, THREE.AdditiveBlending))
+    const puffs = new THREE.Points(geometry(count * (TAIL_SEGMENTS + 1)), material(PUFF_FRAGMENT, THREE.AdditiveBlending))
     const sparks = new THREE.Points(geometry(count * 8), material(PUFF_FRAGMENT, THREE.AdditiveBlending))
     ;[puffs, lines, sparks].forEach((object, i) => {
       object.frustumCulled = false
@@ -166,11 +167,13 @@ export function createPlumeSystem(scene: THREE.Scene) {
             const n = j + end
             const u = n / TAIL_SEGMENTS
             const fray = Math.sin(plume.seed * 31 + k * 7.3) * 0.28 * u * u
-            const off = (lane * 1.25 + wiggle * 0.12 + fray) * spread * Math.pow(u, 0.75)
+            // 气流把烟丝越往后吹得越弯，并随时间缓缓翻卷。
+            const curl = Math.sin(u * 5.5 + plume.seed * 40 + k * 0.45 + show.age * 1.1) * 0.55 * u
+            const off = (lane * 1.25 + wiggle * 0.12 + fray + curl) * spread * Math.pow(u, 0.75)
             linePos.setXYZ(l, path[n][0] + path[n][3] * off, path[n][1] + path[n][4] * off - u * u * 0.35 * (1 + wiggle * 0.5), path[n][2])
             // 靠近星头处偏奶白，向后逐渐转为本色并淡出。
-            const warm = Math.max(0, 1 - u * 3)
-            lineColor.setXYZW(l, color.r + (cream.r - color.r) * warm, color.g + (cream.g - color.g) * warm, color.b + (cream.b - color.b) * warm, fade * Math.max(0, 1 - (u / reachLimit) ** 2) * (0.55 + 0.45 * Math.abs(wiggle)))
+            const warm = Math.max(0, 1 - u * 5) * 0.7
+            lineColor.setXYZW(l, color.r + (cream.r - color.r) * warm, color.g + (cream.g - color.g) * warm, color.b + (cream.b - color.b) * warm, fade * 0.42 * Math.max(0, 1 - (u / reachLimit) ** 2) * (0.55 + 0.45 * Math.abs(wiggle)))
             l++
           }
         }
@@ -180,8 +183,8 @@ export function createPlumeSystem(scene: THREE.Scene) {
         const head = j === 0 ? 1 : 0
         const mix = head ? 0.75 : 0
         puffPos.setXYZ(p, path[j][0], path[j][1] - u * u * 0.35, path[j][2])
-        puffColor.setXYZW(p, color.r + (cream.r - color.r) * mix, color.g + (cream.g - color.g) * mix, color.b + (cream.b - color.b) * mix, fade * (head ? 0.85 : 0.26 * (1 - u)))
-        puffSize.setX(p, head ? 0.5 : 0.55 + spread * u * 1.05)
+        puffColor.setXYZW(p, color.r + (cream.r - color.r) * mix, color.g + (cream.g - color.g) * mix, color.b + (cream.b - color.b) * mix, fade * (head ? 0.45 : 0.065 * (1 - u * 0.8)))
+        puffSize.setX(p, head ? 0.8 : 1.3 + spread * u * 2.6)
         p++
       }
       for (let k = 0; k < 8; k++) {

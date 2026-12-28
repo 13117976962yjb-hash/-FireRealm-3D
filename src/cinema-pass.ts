@@ -9,6 +9,7 @@ export const CINEMA_SHADER = {
     uFlashColor: { value: null },
     uLinger: { value: 0 },
     uLingerColor: { value: null },
+    uBurst: { value: null },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -25,6 +26,7 @@ export const CINEMA_SHADER = {
     uniform vec3 uFlashColor;
     uniform float uLinger;
     uniform vec3 uLingerColor;
+    uniform vec2 uBurst;
     varying vec2 vUv;
 
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -67,20 +69,21 @@ export const CINEMA_SHADER = {
       float height = uv.y - uHorizon;
       vec3 color = texture2D(tDiffuse, uv).rgb;
       vec3 glow = uFlashColor * uFlash;
-      color += vec3(0.010, 0.014, 0.030) * exp(-height * 6.0);
-      // 爆开的光在低空雾气中散开。
-      color += glow * (0.045 + 0.17 * exp(-height * 3.5));
+      color += vec3(0.006, 0.009, 0.022) * exp(-height * 6.0);
+      // 光只照亮爆点周围和低空薄雾，远处的夜空保持深黑。
+      vec2 away = vec2((uv.x - uBurst.x) * uAspect, uv.y - uBurst.y);
+      float halo = exp(-dot(away, away) * 11.0);
+      color += glow * (0.002 + 0.016 * halo + 0.028 * exp(-height * 10.0));
       float cloud = clouds(vec2(uv.x * uAspect * 3.4 + uTime * 0.012, height * 7.0 - uTime * 0.004));
       cloud *= smoothstep(0.0, 0.06, height) * (1.0 - smoothstep(0.35, 0.8, height));
-      color += cloud * (vec3(0.004, 0.008, 0.012) + uLingerColor * uLinger * 0.11);
-      color += uLingerColor * uLinger * 0.012;
+      color += cloud * (vec3(0.002, 0.004, 0.007) + uLingerColor * uLinger * (0.004 + 0.035 * halo));
       vec2 p = vec2(uv.x, height);
       float window;
       float far = skyline(p, 34.0, 0.022, 0.06, 11.0, window);
-      vec3 farWall = vec3(0.004, 0.006, 0.013) + glow * 0.11;
+      vec3 farWall = vec3(0.004, 0.006, 0.013) + glow * 0.035;
       color = mix(color, farWall + vec3(0.9, 0.55, 0.22) * window * 0.10 + color * 0.10, far);
       float near = skyline(p, 17.0, 0.008, 0.05, 47.0, window);
-      vec3 nearWall = vec3(0.0012, 0.0017, 0.0035) + glow * 0.035;
+      vec3 nearWall = vec3(0.0012, 0.0017, 0.0035) + glow * 0.012;
       vec3 lamp = mix(vec3(0.9, 0.5, 0.18), vec3(0.35, 0.55, 0.9), step(0.8, hash(floor(vec2(uv.x * 90.0, height * 60.0)))));
       color = mix(color, nearWall + lamp * window * 0.28 + color * 0.04, near);
       return color;
@@ -88,23 +91,30 @@ export const CINEMA_SHADER = {
 
     void main() {
       if (vUv.y >= uHorizon) {
-        gl_FragColor = vec4(aboveWater(vUv), 1.0);
+        // 加一点抖动，避免深色夜空出现色带。
+        gl_FragColor = vec4(aboveWater(vUv) + (hash(gl_FragCoord.xy) - 0.5) * 0.0012, 1.0);
         return;
       }
       float depth = uHorizon - vUv.y;
-      // 越靠近观察者，水波越宽、倒影扭曲越明显。
-      float wave = sin(depth * 520.0 / (1.0 + depth * 7.0) - uTime * 1.7 + sin(vUv.x * 41.0 + uTime * 0.4) * 1.8);
-      float ripple = wave * (0.0015 + depth * 0.022);
+      // 透视：越靠近水平线，水波越细密；越靠近观察者，越宽、扭曲越大。
+      vec2 surface = vec2((vUv.x - 0.5) * uAspect * (9.0 + 3.0 / (depth + 0.06)), 2.6 / (depth + 0.022));
+      float swell = noise(surface * vec2(0.55, 0.8) + vec2(uTime * 0.21, -uTime * 0.55));
+      float chop = noise(surface * vec2(1.9, 2.3) + vec2(-uTime * 0.4, -uTime * 1.1));
+      float ripple = (swell - 0.5 + (chop - 0.5) * 0.6) * (0.004 + depth * 0.11);
       vec3 reflected = vec3(0.0);
-      for (int i = 0; i < 5; i++) {
-        float spread = (float(i) - 2.0) * (0.002 + depth * 0.035);
-        reflected += aboveWater(vec2(vUv.x + ripple, clamp(uHorizon + depth * 1.15 + spread, uHorizon, 1.0)));
+      for (int i = 0; i < 7; i++) {
+        // 倒影主要沿竖直方向拉长，形成水面光柱。
+        float spread = (float(i) - 3.0) * (0.002 + depth * 0.045);
+        reflected += aboveWater(vec2(vUv.x + ripple + (hash(vec2(float(i), floor(surface.y * 3.0))) - 0.5) * depth * 0.012,
+          clamp(uHorizon + depth * 1.15 + spread, uHorizon, 1.0)));
       }
-      reflected /= 5.0;
-      float fade = 0.75 * (1.0 - smoothstep(0.0, uHorizon * 1.4, depth) * 0.6);
-      vec3 water = vec3(0.001, 0.003, 0.008) + reflected * fade * (0.82 + 0.18 * wave);
+      reflected /= 7.0;
+      float fade = 0.8 * (1.0 - smoothstep(0.0, uHorizon * 1.4, depth) * 0.6);
+      float glint = smoothstep(0.42, 0.78, chop * 0.6 + swell * 0.4);
+      vec3 water = vec3(0.001, 0.003, 0.008) + reflected * fade * (0.55 + 0.9 * glint);
       // 水面波峰反射爆开瞬间的颜色。
-      water += uFlashColor * uFlash * (0.035 + 0.11 * max(wave, 0.0)) * (1.0 - smoothstep(0.0, uHorizon, depth) * 0.7);
+      float under = exp(-pow((vUv.x - uBurst.x) * uAspect * 3.0, 2.0));
+      water += uFlashColor * uFlash * (0.003 + 0.05 * glint * under) * (1.0 - smoothstep(0.0, uHorizon, depth) * 0.7);
       // 保留水平线以下原有的喷泉与升空尾焰。
       gl_FragColor = vec4(water + texture2D(tDiffuse, vUv).rgb, 1.0);
     }`,
