@@ -1,3 +1,20 @@
+import * as THREE from 'three'
+import { createSeededRandom } from './seeded-random'
+
+const NOISE_SIZE = 256
+
+/** 云层和水波用的随机纹理。在 CPU 上生成，避免部分显卡用 sin 哈希算出方块状色斑。 */
+export function createNoiseTexture() {
+  const random = createSeededRandom('fire-realm:noise')
+  const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE * 4)
+  for (let i = 0; i < data.length; i++) data[i] = Math.floor(random() * 256)
+  const texture = new THREE.DataTexture(data, NOISE_SIZE, NOISE_SIZE)
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 /** “电影夜景·水面”场景：在辉光之后绘制城市剪影，并让烟花倒映在水面上。 */
 export const CINEMA_SHADER = {
   uniforms: {
@@ -10,6 +27,7 @@ export const CINEMA_SHADER = {
     uLinger: { value: 0 },
     uLingerColor: { value: null },
     uBurst: { value: null },
+    uNoise: { value: null },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -27,15 +45,22 @@ export const CINEMA_SHADER = {
     uniform float uLinger;
     uniform vec3 uLingerColor;
     uniform vec2 uBurst;
+    uniform sampler2D uNoise;
     varying vec2 vUv;
 
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    // 不用 sin 的哈希：在各种显卡上结果一致。
+    float hash(vec2 p) {
+      vec3 q = fract(vec3(p.xyx) * 0.1031);
+      q += dot(q, q.yzx + 33.33);
+      return fract((q.x + q.y) * q.z);
+    }
 
+    // 平滑噪声直接从随机纹理插值读取，格子之间一定连续。
     float noise(vec2 p) {
       vec2 i = floor(p);
       vec2 f = fract(p);
       f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      return texture2D(uNoise, (i + f + 0.5) / 256.0).r;
     }
 
     // 低空云层与硝烟：平时几乎看不见，被烟花照亮时染上颜色。

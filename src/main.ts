@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'
 import { getBurstFlashVisual } from './burst-flash'
-import { CINEMA_SHADER } from './cinema-pass'
+import { CINEMA_SHADER, createNoiseTexture } from './cinema-pass'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { createPlumeSystem, PLUME_COLORS } from './plumes'
 import { createSparkSystem } from './sparks'
@@ -505,6 +505,7 @@ const skyFlashClock = new THREE.Clock()
 cinemaPass.uniforms.uFlashColor.value = skyFlashColor
 cinemaPass.uniforms.uLingerColor.value = lingerColor
 cinemaPass.uniforms.uBurst.value = new THREE.Vector2(0.5, 0.65)
+cinemaPass.uniforms.uNoise.value = createNoiseTexture()
 composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 backgroundSelect.value = CINEMA_BACKGROUND_ID
@@ -664,6 +665,10 @@ const particles: Particle[] = []
 let nextParticleFlickerId = 1
 const smokeClouds: SmokeCloud[] = []
 const plumes = createPlumeSystem(scene)
+// 离镜头近的背景星星在大屏幕上会变成小方块，限制最大像素。
+;(stars.material as THREE.PointsMaterial).onBeforeCompile = shader => {
+  shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', 'gl_PointSize = clamp(gl_PointSize, 1.0, 2.5);\n#include <fog_vertex>')
+}
 const sparks = createSparkSystem(scene, IS_TOUCH_DEVICE ? 1600 : 3200, getSparkTexture())
 /** 金色细火花：给定中心速度与散开幅度。 */
 function emitSpark(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, color: [number, number, number], gravity: number, drag: number, streak = 0.05) {
