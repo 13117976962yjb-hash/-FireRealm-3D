@@ -187,10 +187,13 @@ export function getFireworkDirection(
     // Seven broad comet arms: far fewer, thicker rays than a spherical peony.
     const branchCount = Math.min(7, safeCount)
     const branch = safeIndex % branchCount
-    const branchAngle = (branch / branchCount) * Math.PI * 2 + (safeU - 0.5) * 0.12
+    // 主枝在朝向观众的平面里张开成树冠，略带前后层次。
+    const branchAngle = Math.PI / 2 + (branch / branchCount) * Math.PI * 2 + (safeU - 0.5) * 0.09
     x = Math.cos(branchAngle)
-    z = Math.sin(branchAngle)
-    y = 0.2 + safeV * 0.4
+    y = Math.sin(branchAngle) * 0.75 + 0.42
+    z = Math.sin(branch * 2.3) * 0.3 + (safeU - 0.5) * 0.05
+    // 同一主枝上的星快慢不一，连成一根粗枝。
+    speedScale = 0.55 + ((Math.floor(safeIndex / branchCount) * 0.618) % 1) * 0.55
   } else if (pattern === 'multi-break') {
     y = y * 0.82 + (safeIndex % 2 === 0 ? 0.18 : -0.18)
   }

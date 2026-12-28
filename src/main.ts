@@ -6,9 +6,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'
 import { getBurstFlashVisual } from './burst-flash'
-import { CINEMA_SHADER } from './cinema-pass'
+import { CINEMA_SHADER, createNoiseTexture } from './cinema-pass'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { createPlumeSystem, PLUME_COLORS } from './plumes'
+import { createSparkSystem } from './sparks'
 import { getShellLook, getStarColor, type ShellLook } from './shell-looks'
 import { stepAdaptivePixelRatio, getDeviceRenderProfile, getVisualEffectsProfile, getBurstTargetParticleCount, type AdaptiveDprState } from './render-profile'
 import { disposeFireworkGroupResources } from './firework-resources'
@@ -71,6 +72,8 @@ type Particle = {
   displayColor: THREE.Color
   custom: boolean
   baseSizeScale: number
+  /** 手绘图案的星点：尾迹短、会闪烁。 */
+  drawn?: boolean
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!
@@ -104,6 +107,7 @@ root.innerHTML = `
         </div>
         
         <div class="loading" id="loading">正在点亮三维夜空…</div>
+        <button id="result-chip" class="result-chip" type="button" hidden>★ 保存这一发</button>
         <section id="firework-result" class="overlay-panel result-panel" hidden aria-live="polite">
           <div class="overlay-eyebrow">FIREWORK COMPLETE</div><h2>这一刻，已为你留存</h2>
           <img id="result-preview" alt="本场烟花作品截图" />
@@ -500,6 +504,8 @@ const shellChangeColor = new THREE.Color()
 const skyFlashClock = new THREE.Clock()
 cinemaPass.uniforms.uFlashColor.value = skyFlashColor
 cinemaPass.uniforms.uLingerColor.value = lingerColor
+cinemaPass.uniforms.uBurst.value = new THREE.Vector2(0.5, 0.65)
+cinemaPass.uniforms.uNoise.value = createNoiseTexture()
 composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 backgroundSelect.value = CINEMA_BACKGROUND_ID
@@ -659,10 +665,23 @@ const particles: Particle[] = []
 let nextParticleFlickerId = 1
 const smokeClouds: SmokeCloud[] = []
 const plumes = createPlumeSystem(scene)
+// 离镜头近的背景星星在大屏幕上会变成小方块，限制最大像素。
+;(stars.material as THREE.PointsMaterial).onBeforeCompile = shader => {
+  shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', 'gl_PointSize = clamp(gl_PointSize, 1.0, 2.5);\n#include <fog_vertex>')
+}
+const sparks = createSparkSystem(scene, IS_TOUCH_DEVICE ? 1600 : 3200, getSparkTexture())
+/** 金色细火花：给定中心速度与散开幅度。 */
+function emitSpark(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, color: [number, number, number], gravity: number, drag: number, streak = 0.05) {
+  sparks.emit({ x, y, z, vx, vy, vz, age: 0, life, r: color[0], g: color[1], b: color[2], gravity, drag, streak, seed: Math.random() })
+}
+/** 按每秒数量换算本帧应喷出的火花数；省电档减少。 */
+function sparkCount(perSecond: number, dt: number) {
+  return Math.floor(perSecond * dt * (quality === '省电' ? 0.4 : 1) + Math.random())
+}
 const burstFlashes: BurstFlash[] = []
 const MAX_BURST_FLASHES = 10
 const MAX_SMOKE_CLOUDS = 8
-const SMOKE_BASE_COLOR = new THREE.Color(0x7b8796)
+const SMOKE_BASE_COLOR = new THREE.Color(0x46536a)
 const rockets: Rocket[] = []
 const pendingLaunches: PendingLaunch[] = []
 const pendingBursts: PendingBurst[] = []
@@ -891,8 +910,8 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   const puffs = createSmokePuffs(origin, profile.count, Math.random, isCustom)
   // 烟团随花球大小散开；手绘图案保持紧凑，避免遮住轮廓。
   if (!isCustom) for (const puff of puffs) {
-    puff.position.sub(origin).multiplyScalar(2.1).add(origin)
-    puff.velocity.multiplyScalar(1.8)
+    puff.position.sub(origin).multiplyScalar(1.25).add(origin)
+    puff.velocity.multiplyScalar(1.5)
   }
   const layerCount = SMOKE_LAYER_COUNT
   const vertexCount = puffs.length * layerCount
@@ -935,7 +954,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
     cloud.flash = light
     cloud.flashColor.copy(burstColor)
   }
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : 17, vertexColors: true, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : 21, vertexColors: true, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -966,7 +985,9 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
 }
 
 /** 爆开瞬间照亮天空；云层的余光比闪光消退得慢。 */
-function lightSky(color: THREE.Color, strength: number) {
+function lightSky(color: THREE.Color, strength: number, origin: THREE.Vector3) {
+  const screen = origin.clone().project(camera)
+  ;(cinemaPass.uniforms.uBurst.value as THREE.Vector2).set((screen.x + 1) / 2, (screen.y + 1) / 2)
   const previous = cinemaPass.uniforms.uFlash.value as number
   skyFlashColor.lerp(color, previous > 0 ? 0.6 : 1)
   cinemaPass.uniforms.uFlash.value = addSkyFlash(previous, strength)
@@ -987,8 +1008,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     const strands = low ? 6 : IS_TOUCH_DEVICE ? 9 : 13
     // 花带按当前画面宽度铺开，手机竖屏和电脑宽屏都能铺满。
     const visibleWidth = 2 * camera.position.distanceTo(new THREE.Vector3(0, 15, -12)) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect
-    plumes.launch(new THREE.Vector3(0, 15, -12), count, Math.min(42, visibleWidth * 0.78), strands, random)
-    lightSky(new THREE.Color(PLUME_COLORS[7]), 0.4)
+    plumes.launch(new THREE.Vector3(0, 15, -12), count, Math.min(42, visibleWidth * 0.66), strands, random)
+    lightSky(new THREE.Color(PLUME_COLORS[7]), 0.3, new THREE.Vector3(0, 15, -12))
     return true
   }
   const renderProfile = getCurrentRenderProfile()
@@ -1068,6 +1089,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const halo = new THREE.Points(geometry, haloMaterial)
   halo.frustumCulled = false
   halo.renderOrder = -1
+  halo.visible = !colorAt
 
   const material = new THREE.PointsMaterial({
     map: sparkTexture,
@@ -1149,8 +1171,14 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     if (sample) {
       position.add(new THREE.Vector3(...sample.offset))
       velocity.set(...sample.velocity)
+      // 手绘图案略微打散，读起来是一颗颗星，而不是一根灯管。
+      if (colorAt) {
+        velocity.multiplyScalar(0.975 + random() * 0.05)
+        position.x += (random() - 0.5) * 0.3
+        position.y += (random() - 0.5) * 0.3
+      }
     }
-    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell ? Math.max(shell.tail, MIN_STREAK) : preset.trailScale, look: shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, baseSizeScale: starSizes[i] * (shell ? shell.size * HEAD_SCALE : 1) })
+    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell ? Math.max(shell.tail, MIN_STREAK) : preset.trailScale, look: shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, drawn: Boolean(colorAt), baseSizeScale: starSizes[i] * (shell ? shell.size * HEAD_SCALE : 1) * (colorAt ? 1.25 : 1) })
   }
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
@@ -1206,13 +1234,13 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   }
   // 空中礼花弹留下轻微、缓慢上升的烟雾；地面喷泉和子爆裂不重复堆烟。
   // 组合烟花连发很多颗，每三发才留一团烟、闪光也更弱，避免糊成一片白。
-  const volley = preset.launchMode === 'cake'
+  const volley = preset.launchMode === 'cake' || preset.launchMode === 'roman-candle'
   if (depth === 0 && preset.pattern !== 'fountain' && !colorAt && (!volley || shot % 3 === 0)) createSmokeCloud(origin, color, isCustomBurst)
   if (depth === 0 && preset.pattern !== 'fountain') {
-    lightSky(color, isCustomBurst ? 0.2 : preset.pattern === 'salute' ? 0.85 : volley ? 0.16 : 0.5)
+    lightSky(color, isCustomBurst || colorAt ? 0.2 : preset.pattern === 'salute' ? 0.85 : volley ? 0.16 : 0.5, origin)
   }
   // Emissive star points are unlit; render an actual additive sprite instead of an ineffective PointLight.
-  if (!isCustomBurst && (!sampler || colorAt)) {
+  if (!isCustomBurst && !sampler) {
     const material = new THREE.SpriteMaterial({
       map: burstFlashTexture,
       color,
@@ -1272,6 +1300,7 @@ function spawnRocket(target: THREE.Vector3, presetId: string, launchVelocity?: T
   scene.add(group)
   const velocity = launchVelocity?.clone() ?? new THREE.Vector3((random() - 0.5) * 0.7, getRocketLaunchSpeed(start.y, target.y) * (0.98 + random() * 0.04), (random() - 0.5) * 0.7)
   const history = Array.from({ length: spiral ? 40 : 8 }, () => start.clone())
+  group.position.copy(start)
   rockets.push({ group, position: start, velocity, trail: history, age: 0, presetId, customShape: customShape ? cloneDrawing(customShape) : undefined })
   return true
 }
@@ -1287,7 +1316,7 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHo
     spawnRocket(target, preset.id)
   } else if (preset.launchMode === 'roman-candle') {
     if (pendingLaunches.length + 5 > MAX_PENDING_LAUNCHES) return
-    for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 1.2, 0, 0)), presetId: preset.id })
+    for (let i = 0; i < 5; i++) pendingLaunches.push({ delay: i * 0.34, target: target.clone().add(new THREE.Vector3((i - 2) * 4.2 * getHorizontalSpread(), (i % 2) * 2.5 - 1, 0)), presetId: preset.id })
   } else if (preset.launchMode === 'cake') {
     const shots = getCakeShots(preset.formation ?? 'straight')
     if (pendingLaunches.length + shots.length > MAX_PENDING_LAUNCHES) return
@@ -1368,6 +1397,7 @@ setupSketchMode(stage, {
   onEnter: () => {
     // 连续作画时不弹出“作品已留存”，避免打断。
     if (fireworkSession && !sessionFinished) resetFireworkSession()
+    hideResultChip()
     document.querySelector<HTMLElement>('#firework-result')!.hidden = true
     if (drawingMode) setDrawingMode(false)
     // 画画时工具栏是隐藏的，先解除暂停和自动演示。
@@ -1388,7 +1418,7 @@ function launchAt(clientX: number, clientY: number) {
     target.x = THREE.MathUtils.clamp(target.x, -28, 28)
     launchSelected(target)
   } else launchSelected()
-  if (!fireworkSession && hasActiveFireworkObjects()) beginFireworkSession('single')
+  if (hasActiveFireworkObjects()) beginFireworkSession('single')
 }
 
 let previousStageWidth = 0
@@ -1460,6 +1490,7 @@ function animate() {
       simulationAccumulator -= SIMULATION_STEP_SECONDS
       simulationElapsed += dt
       plumes.step(dt)
+      sparks.step(dt)
       if (cinemaPass.uniforms.uLinger.value > 0) cinemaPass.uniforms.uLinger.value *= Math.exp(-dt / 1.5)
       const occupancy = Math.min(1, (particles.length + rockets.length * 100 + pendingLaunches.length * 100 + pendingBursts.length * 90 + fountainEmitters.length * 120 + showQueue.length * 90) / getParticleLimit())
     const launchInterval = (quality === '极致' ? 0.8 : 1.15) * (1 + Math.min(occupancy, 1) * 2)
@@ -1485,6 +1516,30 @@ function animate() {
       emitter.accumulator += dt
       emitter.elapsed += dt
       const effect = emitter.effect
+      if (effect === 'waterfall' && emitter.remaining > 0) {
+        const half = 23 * getHorizontalSpread()
+        const { x, y, z } = emitter.position
+        // 悬挂的药线与倾泻而下的银色火花。
+        for (let n = sparkCount(420, dt); n > 0; n--) {
+          emitSpark(x + (Math.random() * 2 - 1) * half, y, z, (Math.random() - 0.5) * 0.8, -1 - Math.random() * 5, 0, 1.2 + Math.random() * 1.8, [1, 1.1, 1.4], 6, 0.5, 0.12)
+        }
+        for (let n = sparkCount(220, dt); n > 0; n--) {
+          emitSpark(x + (Math.random() * 2 - 1) * half, y + (Math.random() - 0.5) * 0.3, z, 0, 0, 0, 0.12, [1.8, 1.7, 1.5], 0, 0)
+        }
+      }
+      if (effect === 'sparkler' && emitter.remaining > 0) {
+        const { x, y, z } = emitter.position
+        // 手持细棒、灼热的火芯与分叉的短火星。
+        emitSpark(x, y, z, 2, 9, 0, 0.02, [0.8, 0.52, 0.3], 0, 0, 1)
+        for (let n = sparkCount(90, dt); n > 0; n--) {
+          emitSpark(x + (Math.random() - 0.5) * 0.4, y + (Math.random() - 0.5) * 0.4, z, 0, 0, 0, 0.06, [2.4, 2, 1.4], 0, 0)
+        }
+        for (let n = sparkCount(380, dt); n > 0; n--) {
+          const angle = Math.random() * Math.PI * 2
+          const speed = 9 + Math.random() * 30
+          emitSpark(x, y, z, Math.cos(angle) * speed, Math.sin(angle) * speed, (Math.random() - 0.5) * speed * 0.4, 0.07 + Math.random() * 0.22, [1.8, 1.35, 0.75], 4, 4, 0.06)
+        }
+      }
       if (effect) {
         const config = GROUND_EFFECTS[effect]
         while (emitter.accumulator >= config.interval && emitter.remaining > 0) {
@@ -1555,6 +1610,14 @@ function animate() {
         shown.z += Math.sin(rocket.age * 30) * radius
       }
       rocket.trail.shift(); rocket.trail.push(shown.clone())
+      // 升空尾焰：不断抛落会闪烁的金色火花。
+      const previous = rocket.group.position
+      for (let n = sparkCount(150, dt); n > 0; n--) {
+        const along = Math.random()
+        emitSpark(shown.x + (previous.x - shown.x) * along, shown.y + (previous.y - shown.y) * along, shown.z,
+          (Math.random() - 0.5) * 2.2, -1 - Math.random() * 4, (Math.random() - 0.5) * 1.5,
+          0.35 + Math.random() * 0.8, [1.5, 0.95, 0.42], 5, 1.8)
+      }
       rocket.group.position.copy(shown)
       const trail = rocket.group.children[1] as THREE.Line
       const attr = trail.geometry.attributes.position as THREE.BufferAttribute
@@ -1627,7 +1690,7 @@ function animate() {
       const selfLight = getSmokeSelfLight(cloud.centerAge <= cloud.centerLife ? cloud.centerAge : cloud.puffs[0]?.age ?? 9) * cloud.lightStrength
       cloud.flash *= Math.exp(-dt / 0.45)
       const smokeColor = (cloud.points.material as THREE.PointsMaterial).color
-      smokeColor.copy(SMOKE_BASE_COLOR).lerp(cloud.lightColor, selfLight * 0.85).multiplyScalar(1 + selfLight * 1.2)
+      smokeColor.copy(SMOKE_BASE_COLOR).lerp(cloud.lightColor, selfLight * 0.85).multiplyScalar(1 + selfLight * 0.7)
       smokeColor.r += cloud.flashColor.r * cloud.flash * 1.6
       smokeColor.g += cloud.flashColor.g * cloud.flash * 1.6
       smokeColor.b += cloud.flashColor.b * cloud.flash * 1.6
@@ -1719,7 +1782,14 @@ function animate() {
         if (pop) displayColor.set(shellLook.tipColor)
         tipBoost = pop ? 3.2 : 0.5
       }
+      if (p.drawn && p.age > 0.3) tipBoost *= Math.sin(simulationElapsed * 17 + p.flickerId * 5.9) > 0.35 ? 2.4 : 0.85
       dirtyGroups.add(p.group)
+      // 棕榈主枝一路洒下金屑，才有粗壮、毛糙的树干质感。
+      if (p.pattern === 'palm' && lifeRatio > 0.3) {
+        for (let n = sparkCount(16, dt); n > 0; n--) {
+          emitSpark(p.position.x, p.position.y, p.position.z, p.velocity.x * 0.15 + (Math.random() - 0.5) * 1.6, p.velocity.y * 0.15 + (Math.random() - 0.5) * 1.6, p.velocity.z * 0.15, 0.4 + Math.random() * 0.8, [1.5, 0.85, 0.28], 3, 1.6)
+        }
+      }
 
       // 母爆炸的少量火星在下落途中触发一次子爆炸；子爆炸不再递归，控制粒子总量。 
       if (shouldTriggerParticleSplit(p.pattern, p.depth, p.hasSplit, p.life / p.maxLife)) {
@@ -1738,7 +1808,7 @@ function animate() {
         const b = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
         const valid = Boolean(a && b) && isFiniteVector3(a!) && isFiniteVector3(b!) && Number.isFinite(a!.distanceToSquared(b!)) && a!.distanceToSquared(b!) > 1e-10
-        const trailFade = valid ? fade * (p.look ? STREAK_BRIGHTNESS : 1) * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
+        const trailFade = valid ? fade * (p.drawn ? 0.55 : p.look ? STREAK_BRIGHTNESS : 1) * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
         if (valid && ribbonTrailsEnabled) {
           // No per-segment Vector3/array allocations: this loop runs for every particle at 120 Hz.
           trailTangentScratch.subVectors(a!, b!)
@@ -1865,6 +1935,7 @@ function animate() {
   waterUniforms.uFlashStrength.value = Math.exp(-waterPulseAge * 3.1)
   updateBackdrop()
   const renderEffects = getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier)
+  sparks.render(simulationElapsed)
   plumes.render(renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)))
   if (cinemaPass.enabled) {
     // 水面线跟随摄像机视角。
@@ -1951,12 +2022,14 @@ function cloneDrawing(strokes: DrawingStroke[]): DrawingStroke[] {
 }
 
 function hasActiveFireworkObjects(): boolean {
-  return rockets.length > 0 || particles.length > 0 || smokeClouds.length > 0 || plumes.count > 0 ||
+  return rockets.length > 0 || particles.length > 0 || smokeClouds.length > 0 || plumes.count > 0 || sparks.count > 0 ||
     burstFlashes.length > 0 || pendingLaunches.length > 0 || pendingBursts.length > 0 || fountainEmitters.length > 0 || showQueue.length > 0 ||
     showRunning || waterReflections.length > 0
 }
 
 function beginFireworkSession(kind: FireworkSession['kind'], strokes: DrawingStroke[] = [], showPlanId?: string) {
+  // 上一场已经结束且没打开保存窗口时，直接开始新的一场。
+  if (fireworkSession && sessionFinished && document.querySelector<HTMLElement>('#firework-result')!.hidden) resetFireworkSession()
   if (fireworkSession) return
   fireworkSession = {
     kind, strokes: cloneDrawing(strokes), presetId: selectedPresetId,
@@ -2003,7 +2076,18 @@ function finishFireworkSession() {
   status.textContent = sessionThumbnail
     ? '演出已结束。保存后可在作品库查看，并使用原始图案和参数重新发射。'
     : '演出已结束，但截图捕获失败；本次作品无法保存。'
-  panel.hidden = false
+  // 不再自动弹窗打断观赏，只在角落给一个几秒后消失的保存按钮。
+  const chip = document.querySelector<HTMLButtonElement>('#result-chip')!
+  chip.hidden = false
+  window.clearTimeout(resultChipTimer)
+  resultChipTimer = window.setTimeout(() => { chip.hidden = true }, 6000)
+  panel.hidden = true
+}
+
+let resultChipTimer = 0
+function hideResultChip() {
+  window.clearTimeout(resultChipTimer)
+  document.querySelector<HTMLElement>('#result-chip')!.hidden = true
 }
 
 function resetFireworkSession() {
@@ -2012,6 +2096,7 @@ function resetFireworkSession() {
   sessionCapturePending = false
   sessionThumbnail = ''
   sessionFinished = false
+  hideResultChip()
   document.querySelector<HTMLElement>('#firework-result')!.hidden = true
   document.querySelector<HTMLElement>('#gallery-panel')!.hidden = true
 }
@@ -2127,6 +2212,11 @@ function replayGalleryWork(work: GalleryWork) {
   if (hasActiveFireworkObjects()) beginFireworkSession('single')
 }
 
+document.querySelector('#result-chip')!.addEventListener('click', event => {
+  event.stopPropagation()
+  hideResultChip()
+  document.querySelector<HTMLElement>('#firework-result')!.hidden = false
+})
 document.querySelector('#result-save')!.addEventListener('click', () => { void saveCurrentFirework() })
 document.querySelector('#result-replay')!.addEventListener('click', () => {
   if (!fireworkSession) return
@@ -2632,6 +2722,7 @@ document.querySelector('#clear')!.addEventListener('click', () => {
   cinemaPass.uniforms.uLinger.value = 0
   persistencePass.damp = 0
   plumes.clear()
+  sparks.clear()
   particles.length = 0
   for (const rocket of rockets) {
     rocket.group.traverse(object => {
@@ -2718,6 +2809,8 @@ presetSelect.addEventListener('change', () => {
   selectedPresetId = presetSelect.value
   const chosen = getFireworkPreset(selectedPresetId)
   presetDescription.textContent = chosen.description + (chosen.color ? '（固定颜色）' : '')
+  // 换烟花时回到“原”配色，免得之前点过的颜色让每种烟花看起来一样。
+  document.querySelector<HTMLButtonElement>('.color-auto')?.click()
 })
 document.querySelectorAll<HTMLButtonElement>('.color').forEach(btn => btn.addEventListener('click', () => {
   document.querySelector('.color.active')?.classList.remove('active')
