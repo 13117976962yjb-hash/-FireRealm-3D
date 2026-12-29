@@ -86,7 +86,10 @@ export const CINEMA_SHADER = {
       if (uPhoto > 0.5) {
         vec2 from = vec2((uv.x - uBurst.x) * uAspect, uv.y - uBurst.y);
         float near = exp(-dot(from, from) * 5.0);
-        return color + min(color, vec3(0.5)) * glow * (0.5 + 2.2 * near + 1.0 * exp(-max(height, 0.0) * 7.0)) + glow * 0.006 * near;
+        // 闪光之外再留一层慢慢退去的余光，照亮的过程才看得清。
+        vec3 light = glow + uLingerColor * uLinger * 0.3;
+        vec3 scene = min(color, vec3(0.5));
+        return color + scene * light * (1.0 + 4.0 * near + 2.0 * exp(-max(height, 0.0) * 7.0)) + light * 0.008 * near;
       }
       color += vec3(0.006, 0.009, 0.022) * exp(-height * 6.0);
       // 光只照亮爆点周围和低空薄雾，远处的夜空保持深黑。

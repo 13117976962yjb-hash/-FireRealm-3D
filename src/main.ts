@@ -354,6 +354,10 @@ backgroundControls.innerHTML = `
 const backgroundDimmer = document.createElement('div')
 backgroundDimmer.className = 'background-dimmer'
 backgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="70" value="45" />'
+const backgroundMove = document.createElement('div')
+backgroundMove.className = 'background-dimmer'
+backgroundMove.hidden = true
+backgroundMove.innerHTML = '<label for="background-position">照片位置</label><span></span><input id="background-position" type="range" min="0" max="100" value="50" />'
 const backgroundWater = document.createElement('div')
 backgroundWater.className = 'background-dimmer'
 backgroundWater.hidden = true
@@ -363,7 +367,12 @@ const backgroundSheet = document.createElement('div')
 backgroundSheet.id = 'background-sheet'
 backgroundSheet.className = 'background-sheet'
 backgroundSheet.hidden = true
-backgroundSheet.append(backgroundControls, backgroundDimmer, backgroundWater)
+backgroundSheet.append(backgroundControls, backgroundDimmer, backgroundMove, backgroundWater)
+const positionRange = backgroundMove.querySelector<HTMLInputElement>('#background-position')!
+positionRange.addEventListener('input', () => {
+  backgroundPosition = Number(positionRange.value) / 100
+  if (activeBackgroundTexture) fitBackgroundTexture(activeBackgroundTexture)
+})
 const backgroundOpen = document.createElement('button')
 backgroundOpen.id = 'background-open'
 backgroundOpen.type = 'button'
@@ -397,6 +406,8 @@ const backgroundTextureLoader = new THREE.TextureLoader()
 let activeBackgroundObjectUrl: string | null = null
 let activeBackgroundTexture: THREE.Texture | null = null
 let backgroundRequestId = 0
+/** 照片比画面宽或高时，决定露出哪一段：0.5 为居中。 */
+let backgroundPosition = 0.5
 function fitBackgroundTexture(texture: THREE.Texture) {
   const image = texture.image as HTMLImageElement
   const imageAspect = image.width / Math.max(1, image.height)
@@ -405,10 +416,10 @@ function fitBackgroundTexture(texture: THREE.Texture) {
   texture.offset.set(0, 0)
   if (imageAspect > planeAspect) {
     texture.repeat.x = planeAspect / imageAspect
-    texture.offset.x = (1 - texture.repeat.x) / 2
+    texture.offset.x = (1 - texture.repeat.x) * backgroundPosition
   } else {
     texture.repeat.y = imageAspect / planeAspect
-    texture.offset.y = (1 - texture.repeat.y) / 2
+    texture.offset.y = (1 - texture.repeat.y) * backgroundPosition
   }
 }
 const bundledBackgrounds = REAL_SCENE_BACKGROUNDS.map(background => ({
@@ -441,6 +452,7 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     cinemaPass.enabled = true
     cinemaPass.uniforms.uPhoto.value = 1
     backgroundWater.hidden = false
+    backgroundMove.hidden = false
     previous?.dispose()
     if (objectUrl) {
       if (activeBackgroundObjectUrl) URL.revokeObjectURL(activeBackgroundObjectUrl)
@@ -461,6 +473,7 @@ function selectCinemaBackground() {
   cinemaPass.enabled = true
   cinemaPass.uniforms.uPhoto.value = 0
   backgroundWater.hidden = true
+  backgroundMove.hidden = true
   backgroundCredit.textContent = '程序生成场景 · 均衡/极致画质下显示水面倒影'
 }
 function selectBundledBackground(id: string) {
@@ -485,7 +498,31 @@ function showUserPhoto() {
 function addUserPhotoOption() {
   if (!backgroundSelect.querySelector(`option[value="${USER_BACKGROUND_ID}"]`)) backgroundSelect.add(new Option('我的照片', USER_BACKGROUND_ID), 1)
 }
+// 暗度、照片位置和水面设置也记住，下次打开不用重调。
+const SETTINGS_KEY = 'fire-realm-background-settings'
+const rememberedControls = [backgroundDimmerRange, positionRange, waterToggle, waterHeight]
+function saveBackgroundSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(rememberedControls.map(control => control.type === 'checkbox' ? control.checked : control.value))) } catch { /* 无痕模式下不记忆 */ }
+}
+function setRememberedControl(control: HTMLInputElement, value: unknown) {
+  if (control.type === 'checkbox') control.checked = value === true
+  else if (typeof value === 'string') control.value = value
+  control.dispatchEvent(new Event('input'))
+}
+try {
+  const stored: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null')
+  if (Array.isArray(stored)) {
+    // 拖水面高度会自动勾选倒影，所以勾选框放在最后恢复。
+    for (const index of [0, 1, 3, 2]) setRememberedControl(rememberedControls[index], stored[index])
+  }
+} catch { /* 读不到就用默认 */ }
+for (const control of rememberedControls) control.addEventListener('input', saveBackgroundSettings)
+/** 换了另一张照片时，位置回到居中。 */
+function centerBackground() {
+  setRememberedControl(positionRange, '50')
+}
 backgroundSelect.addEventListener('change', () => {
+  centerBackground()
   rememberBackground(backgroundSelect.value)
   if (backgroundSelect.value === USER_BACKGROUND_ID) showUserPhoto()
   else selectBundledBackground(backgroundSelect.value)
@@ -503,6 +540,7 @@ backgroundFile.addEventListener('change', async () => {
     return
   }
   addUserPhotoOption()
+  centerBackground()
   backgroundSelect.value = USER_BACKGROUND_ID
   rememberBackground(USER_BACKGROUND_ID)
   showUserPhoto()
@@ -2078,6 +2116,8 @@ function animate() {
     cinemaPass.uniforms.uTime.value = simulationElapsed
     // 用照片当背景时不叠加假星星。
     stars.visible = !cinemaPass.uniforms.uPhoto.value
+    // 照片上也不叠加地面网格。
+    floor.visible = !viewingMode && !cinemaPass.uniforms.uPhoto.value
     if (!paused) cinemaPass.uniforms.uFlash.value = decaySkyFlash(cinemaPass.uniforms.uFlash.value as number, skyFlashClock.getDelta())
     else skyFlashClock.getDelta()
     cinemaPass.uniforms.uAspect.value = camera.aspect
