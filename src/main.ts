@@ -8,6 +8,7 @@ import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER, createNoiseTexture } from './cinema-pass'
 import { createSkylineTexture } from './skyline'
+import { loadUserBackground, preparePhoto, saveUserBackground, type UserBackground } from './user-background'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { createPlumeSystem, PLUME_COLORS } from './plumes'
 import { createSparkSystem } from './sparks'
@@ -346,15 +347,45 @@ backgroundControls.className = 'real-background-controls'
 backgroundControls.innerHTML = `
   <label for="real-background-select">实景背景</label>
   <select id="real-background-select" aria-label="选择实景燃放背景"></select>
-  <button id="real-background-upload" type="button">上传实景照片</button>
-  <input id="real-background-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+  <button id="real-background-upload" type="button">＋ 上传我的照片</button>
+  <input id="real-background-file" type="file" accept="image/*" hidden />
   <small id="real-background-credit">背景摄影：加载中</small>
 `
-controlPanelElement.prepend(backgroundControls)
 const backgroundDimmer = document.createElement('div')
 backgroundDimmer.className = 'background-dimmer'
 backgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="70" value="45" />'
-controlPanelElement.insertBefore(backgroundDimmer, backgroundControls.nextSibling)
+const backgroundWater = document.createElement('div')
+backgroundWater.className = 'background-dimmer'
+backgroundWater.hidden = true
+backgroundWater.innerHTML = '<label class="background-check"><input id="background-water" type="checkbox" /> 水面倒影</label><output id="background-water-value">25%</output><input id="background-water-height" type="range" min="8" max="45" value="25" aria-label="水面高度" />'
+// 背景设置放在画面上的浮层里，观赏时也能随时换。
+const backgroundSheet = document.createElement('div')
+backgroundSheet.id = 'background-sheet'
+backgroundSheet.className = 'background-sheet'
+backgroundSheet.hidden = true
+backgroundSheet.append(backgroundControls, backgroundDimmer, backgroundWater)
+const backgroundOpen = document.createElement('button')
+backgroundOpen.id = 'background-open'
+backgroundOpen.type = 'button'
+backgroundOpen.textContent = '🖼 换背景'
+backgroundOpen.setAttribute('aria-controls', 'background-sheet')
+backgroundOpen.setAttribute('aria-expanded', 'false')
+function setBackgroundSheet(open: boolean) {
+  backgroundSheet.hidden = !open
+  backgroundOpen.setAttribute('aria-expanded', String(open))
+}
+backgroundOpen.addEventListener('click', () => setBackgroundSheet(backgroundSheet.hidden !== false))
+stage.append(backgroundSheet, backgroundOpen)
+// 点夜空时收起浮层，这一下不发射烟花。
+stage.addEventListener('pointerdown', event => {
+  if (backgroundSheet.hidden || !(event.target instanceof HTMLCanvasElement)) return
+  event.stopPropagation()
+  setBackgroundSheet(false)
+}, { capture: true })
+const waterToggle = backgroundWater.querySelector<HTMLInputElement>('#background-water')!
+const waterHeight = backgroundWater.querySelector<HTMLInputElement>('#background-water-height')!
+const waterHeightValue = backgroundWater.querySelector<HTMLOutputElement>('#background-water-value')!
+waterHeight.addEventListener('input', () => { waterHeightValue.value = waterHeight.value + '%'; waterToggle.checked = true })
 const backgroundDimmerRange = backgroundDimmer.querySelector<HTMLInputElement>('#background-dimmer-range')!
 const backgroundDimmerValue = backgroundDimmer.querySelector<HTMLOutputElement>('#background-dimmer-value')!
 backgroundDimmerRange.addEventListener('input', () => { backgroundOverlayMaterial.opacity = Number(backgroundDimmerRange.value) / 100; backgroundDimmerValue.value = backgroundDimmerRange.value + '%' })
@@ -407,7 +438,9 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     material.color.set(0xffffff)
     material.needsUpdate = true
     activeBackgroundTexture = texture
-    cinemaPass.enabled = false
+    cinemaPass.enabled = true
+    cinemaPass.uniforms.uPhoto.value = 1
+    backgroundWater.hidden = false
     previous?.dispose()
     if (objectUrl) {
       if (activeBackgroundObjectUrl) URL.revokeObjectURL(activeBackgroundObjectUrl)
@@ -426,6 +459,8 @@ function selectCinemaBackground() {
   activeBackgroundTexture?.dispose()
   activeBackgroundTexture = null
   cinemaPass.enabled = true
+  cinemaPass.uniforms.uPhoto.value = 0
+  backgroundWater.hidden = true
   backgroundCredit.textContent = '程序生成场景 · 均衡/极致画质下显示水面倒影'
 }
 function selectBundledBackground(id: string) {
@@ -438,19 +473,41 @@ function selectBundledBackground(id: string) {
   }
   applyRealBackground(background.url, `实景摄影：${background.photographer} · ${background.location} · Unsplash`)
 }
-backgroundSelect.addEventListener('change', () => selectBundledBackground(backgroundSelect.value))
+const USER_BACKGROUND_ID = 'my-photo'
+let userPhoto: UserBackground | null = null
+function rememberBackground(id: string) {
+  try { localStorage.setItem('fire-realm-background', id) } catch { /* 无痕模式下不记忆 */ }
+}
+function showUserPhoto() {
+  if (!userPhoto) return
+  applyRealBackground(URL.createObjectURL(userPhoto.blob), `我的照片：${userPhoto.name}（只保存在本机）`, true)
+}
+function addUserPhotoOption() {
+  if (!backgroundSelect.querySelector(`option[value="${USER_BACKGROUND_ID}"]`)) backgroundSelect.add(new Option('我的照片', USER_BACKGROUND_ID), 1)
+}
+backgroundSelect.addEventListener('change', () => {
+  rememberBackground(backgroundSelect.value)
+  if (backgroundSelect.value === USER_BACKGROUND_ID) showUserPhoto()
+  else selectBundledBackground(backgroundSelect.value)
+})
 backgroundUpload.addEventListener('click', () => backgroundFile.click())
-backgroundFile.addEventListener('change', () => {
+backgroundFile.addEventListener('change', async () => {
   const file = backgroundFile.files?.[0]
   if (!file) return
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    backgroundCredit.textContent = '仅支持 JPG、PNG、WebP 实景照片'
-    backgroundFile.value = ''
+  backgroundFile.value = ''
+  backgroundCredit.textContent = '正在处理照片…'
+  try {
+    userPhoto = { blob: await preparePhoto(file), name: file.name }
+  } catch {
+    backgroundCredit.textContent = '这张照片打不开，请换一张 JPG 或 PNG 照片'
     return
   }
-  const objectUrl = URL.createObjectURL(file)
-  applyRealBackground(objectUrl, `用户上传实景：${file.name}`, true)
-  backgroundSelect.selectedIndex = -1
+  addUserPhotoOption()
+  backgroundSelect.value = USER_BACKGROUND_ID
+  rememberBackground(USER_BACKGROUND_ID)
+  showUserPhoto()
+  // 存不下（空间不足、无痕模式）也照样能用，只是下次要重新上传。
+  void saveUserBackground(userPhoto).catch(() => undefined)
 })
 let viewingMode = false
 function enterViewingMode() {
@@ -514,6 +571,17 @@ composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 backgroundSelect.value = CINEMA_BACKGROUND_ID
 selectCinemaBackground()
+// 恢复上次选的背景。
+void loadUserBackground().catch(() => null).then(photo => {
+  if (photo) { userPhoto = photo; addUserPhotoOption() }
+  let saved: string | null = null
+  try { saved = localStorage.getItem('fire-realm-background') } catch { /* 读不到就用默认 */ }
+  if (!saved || saved === CINEMA_BACKGROUND_ID || backgroundSelect.value !== CINEMA_BACKGROUND_ID) return
+  if (saved === USER_BACKGROUND_ID && !userPhoto) return
+  backgroundSelect.value = saved
+  if (saved === USER_BACKGROUND_ID) showUserPhoto()
+  else selectBundledBackground(saved)
+})
 
 scene.add(new THREE.AmbientLight(0x9aa9ff, 0.5))
 const pointLight = new THREE.PointLight(0x5278ff, 18, 100)
@@ -2005,7 +2073,11 @@ function animate() {
     // 水面线跟随摄像机视角。
     waterlineScratch.set(0, -14, -30).project(camera)
     cinemaPass.uniforms.uHorizon.value = THREE.MathUtils.clamp((waterlineScratch.y + 1) / 2, 0.08, 0.45)
+    cinemaPass.uniforms.uWater.value = cinemaPass.uniforms.uPhoto.value && !waterToggle.checked ? 0 : 1
+    if (cinemaPass.uniforms.uPhoto.value) cinemaPass.uniforms.uHorizon.value = Number(waterHeight.value) / 100
     cinemaPass.uniforms.uTime.value = simulationElapsed
+    // 用照片当背景时不叠加假星星。
+    stars.visible = !cinemaPass.uniforms.uPhoto.value
     if (!paused) cinemaPass.uniforms.uFlash.value = decaySkyFlash(cinemaPass.uniforms.uFlash.value as number, skyFlashClock.getDelta())
     else skyFlashClock.getDelta()
     cinemaPass.uniforms.uAspect.value = camera.aspect
