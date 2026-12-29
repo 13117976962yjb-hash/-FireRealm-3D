@@ -1322,6 +1322,20 @@ function getHorizontalSpread() {
   return THREE.MathUtils.clamp(camera.aspect / 1.6, 0.3, 1)
 }
 
+/** 地面烟花的落脚高度：不低于 lowest，并保证底座不被底部按钮挡住。 */
+function groundLevel(z: number, lowest: number) {
+  const canvasRect = renderer.domElement.getBoundingClientRect()
+  const bar = document.querySelector('#stage-toolbar')?.getBoundingClientRect()
+  if (!bar?.height || !canvasRect.height) return lowest
+  // 工具条上方还有提示条和画笔按钮，所以多留 100 像素。
+  const clearY = bar.top - canvasRect.top - 100
+  camera.updateMatrixWorld()
+  raycaster.setFromCamera(pointer.set(0, 1 - (2 * clearY) / canvasRect.height), camera)
+  const { origin, direction } = raycaster.ray
+  const y = origin.y + direction.y * ((z - origin.z) / direction.z)
+  return Number.isFinite(y) ? THREE.MathUtils.clamp(y, lowest, lowest + 8) : lowest
+}
+
 function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHorizontalSpread(), 14, -12 - random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
@@ -1334,16 +1348,17 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHo
     if (pendingLaunches.length + shots.length > MAX_PENDING_LAUNCHES) return
     for (const shot of shots) pendingLaunches.push({ delay: shot.delay, target: target.clone().add(new THREE.Vector3(shot.offsetX * getHorizontalSpread(), 0, 0)), presetId: preset.id, velocityX: shot.velocityX * getHorizontalSpread() })
   } else if (preset.launchMode === 'mine') {
-    const ground = target.clone(); ground.y = -14
+    const ground = target.clone(); ground.y = groundLevel(ground.z, -14)
     burst(ground, 0, preset.id)
   } else if (preset.launchMode === 'ground' && preset.groundEffect) {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const config = GROUND_EFFECTS[preset.groundEffect]
     const position = new THREE.Vector3(preset.groundEffect === 'waterfall' ? 0 : target.x * 0.6, config.height + (1 - getHorizontalSpread()) * 4, config.depth)
+    if (preset.groundEffect === 'spinner') position.y = groundLevel(position.z, position.y) + 1.5
     fountainEmitters.push({ position, remaining: config.duration, accumulator: config.interval, presetId: preset.id, effect: preset.groundEffect, elapsed: 0 })
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
-    const ground = target.clone(); ground.y = -14
+    const ground = target.clone(); ground.y = groundLevel(ground.z, -14)
     fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id, elapsed: 0 })
   } else {
     // 普通空中礼花弹也必须先从地面升空，再在目标高度绽放。
@@ -1808,6 +1823,25 @@ function animate() {
       if (p.look?.sparkle && lifeRatio < 0.24 && p.index % 3 === 0) {
         for (let n = sparkCount(9, dt); n > 0; n--) {
           emitSpark(p.position.x + (Math.random() - 0.5) * 0.9, p.position.y + (Math.random() - 0.5) * 0.9, p.position.z, 0, -0.6, 0, 0.07 + Math.random() * 0.1, [2.2, 2, 1.6], 0, 0)
+        }
+      }
+      // 响雷花纹：星体后半段在周围不断炸出小白花，形成“噼里啪啦”的一片。
+      if (p.pattern === 'crackle' && lifeRatio < 0.5 && p.index % 3 === 0) {
+        for (let n = sparkCount(5, dt); n > 0; n--) {
+          const x = p.position.x + (Math.random() - 0.5) * 2.4
+          const y = p.position.y + (Math.random() - 0.5) * 2.4
+          // 长短、角度都随机的几根细碎火星，避免画成整齐的十字。
+          for (let ray = 0; ray < 5; ray++) {
+            const angle = Math.random() * Math.PI * 2
+            const speed = 3 + Math.random() * 8
+            emitSpark(x, y, p.position.z, Math.cos(angle) * speed, Math.sin(angle) * speed, 0, 0.06 + Math.random() * 0.1, [2.6, 2.1, 1.1], 0, 3, 0.05)
+          }
+        }
+      }
+      // 蜜蜂：每隔一颗留下细碎光痕，看得出乱飞的路线。
+      if (p.presetId === 'bees' && lifeRatio > 0.15 && p.index % 2 === 0) {
+        for (let n = sparkCount(18, dt); n > 0; n--) {
+          emitSpark(p.position.x, p.position.y, p.position.z, p.velocity.x * 0.4, p.velocity.y * 0.4, p.velocity.z * 0.4, 0.35 + Math.random() * 0.25, [p.color.r * 2.6, p.color.g * 2.6, p.color.b * 2.6], 0, 4, 0.14)
         }
       }
       // 棕榈主枝一路洒下金屑，才有粗壮、毛糙的树干质感。

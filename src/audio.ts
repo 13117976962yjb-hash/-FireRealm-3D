@@ -93,6 +93,20 @@ export function getBurstSoundFile(presetId = 'peony', variation = 0): string | n
   return clips.display[index]
 }
 
+/** 同一段真实录音按弹型改变快慢：小弹清脆（大于 1），大弹低沉（小于 1）。 */
+const SOUND_TONE: Record<string, number> = {
+  bees: 1.3, 'darting-stars': 1.26, 'roman-candle': 1.22, comet: 1.18, strobe: 1.16, glitter: 1.14, 'fan-cake': 1.12, 'z-cake': 1.08,
+  'straight-barrage': 1.05, smiley: 1.1, heart: 1.04, ring: 1.1, 'double-ring': 0.96, 'emerald-peony': 0.94, 'star-shell': 0.98,
+  'color-change': 1.02, 'rocket-peony': 0.92, crossette: 1.08, mine: 0.86, 'whistle-tourbillon': 1.2,
+  pistil: 1.06, 'color-core': 1.02, chrysanthemum: 0.98, 'double-peony': 0.94, 'sapphire-chrysanthemum': 0.92, dahlia: 1,
+  'falling-leaves': 1.1, palm: 0.88, horsetail: 0.9, willow: 0.86, 'silver-willow': 0.9, 'rocket-willow': 0.88,
+  kamuro: 0.82, 'golden-brocade': 0.84, 'multi-break': 0.95, 'v-cake': 1.04, 'finale-barrage': 0.8, 'rainbow-cloud': 0.9,
+}
+
+export function getSoundTone(presetId: string): number {
+  return SOUND_TONE[presetId] ?? 1
+}
+
 function audioUrl(file: string, folder: 'audio' | 'audio-review' = 'audio-review') {
   return baseUrl + folder + '/' + file
 }
@@ -171,14 +185,15 @@ export function playBurstSound(presetId = 'peony', distance = 35) {
   lastByFamily.set(presetId, (lastByFamily.get(presetId) ?? 0) + 1)
   const gain = getDistanceGain(distance)
   const folder = presetId === 'crackle' ? 'audio-review' : 'audio'
+  const tone = getSoundTone(presetId)
   later(getSoundDelay(distance), () => {
     // 雷鸣弹：音量更大、音调压低。
     if (presetId === 'salute') playClip(file, Math.min(1, gain), folder, 0.82)
-    else playClip(file, (presetId === 'crackle' ? 0.42 : 0.6) * gain, folder)
+    else playClip(file, (presetId === 'crackle' ? 0.42 : 0.6) * gain, folder, tone)
     // 分裂子爆会在瞬间连续触发，回声限流以免占满声道。
     if (Date.now() - lastEcho < 500) return
     lastEcho = Date.now()
-    later(0.45, () => playClip(file, 0.16 * gain, folder, 0.72))
+    later(0.45, () => playClip(file, 0.16 * gain, folder, 0.72 * tone))
     if (CRACKLING.has(presetId) && presetId !== 'crackle') later(0.8, () => playClip('750682-firework-crackle.ogg', 0.3 * gain))
   })
 }
