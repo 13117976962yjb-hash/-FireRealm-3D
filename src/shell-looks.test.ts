@@ -14,6 +14,13 @@ describe('烟花外观', () => {
     expect(new Set(signatures).size).toBe(aerial.length)
   })
 
+  it('花心颜色与外层不同', () => {
+    for (const preset of aerial) {
+      const look = getShellLook(preset.id)!
+      if (look.core) expect(look.palette, preset.id).not.toContain(look.core)
+    }
+  })
+
   it('内外层分色，组合烟花逐发换色', () => {
     const layered = getShellLook('double-peony')!
     expect(getStarColor(layered, 1, 0, 0)).not.toBe(getStarColor(layered, 0.6, 0, 0))

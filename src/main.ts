@@ -1141,6 +1141,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   group.add(lineCloud)
 
   const particleColors: THREE.Color[] = []
+  // 花心：每五颗星里有一颗飞得近、颜色不同，和外层同时开出两层。
+  const coreColor = ownColors && depth === 0 && !sampler ? shell.core : undefined
+  const isCore = (i: number) => coreColor !== undefined && i % 5 === 0
+  const coreLook = shell && { ...shell, change: undefined }
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
     const sample = getFireworkDirection(preset.pattern, i, count, random(), random(), depth)
@@ -1150,6 +1154,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     const d = drawn
       ? new THREE.Vector3(drawn[0], drawn[1], 0)
       : new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
+    if (isCore(i)) d.multiplyScalar(0.42)
     directions.push(d)
     const pistilCoreCount = Math.max(1, Math.round(count * 0.3))
     const c = ownColors
@@ -1160,6 +1165,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
           ? color.clone().lerp(new THREE.Color('#f4f8ff'), 0.45 + random() * 0.35)
           : color.clone().lerp(new THREE.Color('#fff0cf'), random() * 0.28)
     if (colorAt) c.set(colorAt(i, count))
+    if (isCore(i)) c.set(coreColor!)
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
@@ -1184,7 +1190,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
         position.y += (random() - 0.5) * 0.3
       }
     }
-    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell ? Math.max(shell.tail, MIN_STREAK) : preset.trailScale, look: shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, drawn: Boolean(colorAt), baseSizeScale: starSizes[i] * (shell ? shell.size * HEAD_SCALE : 1) * (colorAt ? 1.25 : 1) })
+    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell ? Math.max(shell.tail, MIN_STREAK) : preset.trailScale, look: isCore(i) ? coreLook : shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, drawn: Boolean(colorAt), baseSizeScale: starSizes[i] * (shell ? shell.size * HEAD_SCALE : 1) * (colorAt ? 1.25 : 1) })
   }
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
@@ -1484,9 +1490,14 @@ const SIMULATION_STEP_SECONDS = 1 / 120
 const MAX_FRAME_DELTA_SECONDS = 0.25
 let simulationAccumulator = 0
 let simulationElapsed = 0
+let ratioResizePending = false
 
 function animate() {
   requestAnimationFrame(animate)
+  if (ratioResizePending) {
+    ratioResizePending = false
+    resize()
+  }
   const frameDelta = Math.min(clock.getDelta(), MAX_FRAME_DELTA_SECONDS)
   if (!paused) simulationAccumulator += frameDelta
   if (!paused) {
@@ -1790,6 +1801,15 @@ function animate() {
       }
       if (p.drawn && p.age > 0.3) tipBoost *= Math.sin(simulationElapsed * 17 + p.flickerId * 5.9) > 0.35 ? 2.4 : 0.85
       dirtyGroups.add(p.group)
+      // 垂柳、锦冠这类又长又密的光丝容易叠成一团白光：压低亮度；刚炸开挤在一起时再压一些。
+      const longTail = p.pattern === 'willow' || p.pattern === 'kamuro' || p.pattern === 'horsetail' || p.pattern === 'brocade'
+      const streakLevel = (longTail ? 0.45 : 1) * (0.5 + 0.5 * Math.min(1, p.age / 0.7))
+      // 熄灭前的细碎闪光。
+      if (p.look?.sparkle && lifeRatio < 0.24 && p.index % 3 === 0) {
+        for (let n = sparkCount(9, dt); n > 0; n--) {
+          emitSpark(p.position.x + (Math.random() - 0.5) * 0.9, p.position.y + (Math.random() - 0.5) * 0.9, p.position.z, 0, -0.6, 0, 0.07 + Math.random() * 0.1, [2.2, 2, 1.6], 0, 0)
+        }
+      }
       // 棕榈主枝一路洒下金屑，才有粗壮、毛糙的树干质感。
       if (p.pattern === 'palm' && lifeRatio > 0.3) {
         for (let n = sparkCount(16, dt); n > 0; n--) {
@@ -1814,7 +1834,7 @@ function animate() {
         const b = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
         const valid = Boolean(a && b) && isFiniteVector3(a!) && isFiniteVector3(b!) && Number.isFinite(a!.distanceToSquared(b!)) && a!.distanceToSquared(b!) > 1e-10
-        const trailFade = valid ? fade * (p.drawn ? 0.55 : p.look ? STREAK_BRIGHTNESS : 1) * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
+        const trailFade = valid ? fade * (p.drawn ? 0.55 : p.look ? STREAK_BRIGHTNESS * streakLevel : 1) * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
         if (valid && ribbonTrailsEnabled) {
           // No per-segment Vector3/array allocations: this loop runs for every particle at 120 Hz.
           trailTangentScratch.subVectors(a!, b!)
@@ -1825,7 +1845,7 @@ function animate() {
           if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.set(1, 0, 0)
           else trailSideScratch.normalize()
           const sideX = trailSideScratch.x, sideY = trailSideScratch.y, sideZ = trailSideScratch.z
-          const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale) * STREAK_WIDTH
+          const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale) * (longTail ? 1 : STREAK_WIDTH)
           const halfWidth = width * 0.5
           const ax = a!.x + sideX * halfWidth, ay = a!.y + sideY * halfWidth, az = a!.z + sideZ * halfWidth
           const bx = a!.x - sideX * halfWidth, by = a!.y - sideY * halfWidth, bz = a!.z - sideZ * halfWidth
@@ -1848,7 +1868,7 @@ function animate() {
           for (let k = 0; k < 12; k++) {
             const tint = TRAIL_VERTEX_TINTS[k] * trailFade
             // 靠近星头的光丝发白发热，往后才是本色。
-            const hot = TRAIL_VERTEX_TINTS[k] === 1 ? (j === 0 ? 0.5 : j === 1 ? 0.22 : 0) : 0
+            const hot = !longTail && TRAIL_VERTEX_TINTS[k] === 1 ? (j === 0 ? 0.5 : j === 1 ? 0.22 : 0) : 0
             trailColorAttr.setXYZ(vertex + k, clampFireworkHdrChannel((displayColor.r + (1 - displayColor.r) * hot) * tint), clampFireworkHdrChannel((displayColor.g + (0.92 - displayColor.g) * hot) * tint), clampFireworkHdrChannel((displayColor.b + (0.8 - displayColor.b) * hot) * tint))
           }
         } else {
@@ -1985,7 +2005,8 @@ function animate() {
     adaptiveDprState = adaptiveStep.state
     if (Math.abs(adaptiveStep.nextPixelRatio - renderer.getPixelRatio()) >= 0.01) {
       adaptivePixelRatio = adaptiveStep.nextPixelRatio
-      resize()
+      // 改清晰度会清空画布，留到下一帧绘制前再做，避免画面闪黑。
+      ratioResizePending = true
     }
     fpsFrames = 0
     fpsLastTime = now
