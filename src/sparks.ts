@@ -63,16 +63,30 @@ export function createSparkSystem(scene: THREE.Scene, capacity: number, texture:
         const s = sparks[i]
         const left = Math.max(0, 1 - s.age / s.life)
         const light = Math.sqrt(left) * (0.65 + 0.35 * Math.sin(time * 37 + s.seed * 91))
-        linePositions.set([s.x, s.y, s.z, s.x - s.vx * s.streak, s.y - s.vy * s.streak, s.z - s.vz * s.streak], i * 6)
-        lineColors.set([s.r * light, s.g * light, s.b * light, 0, 0, 0], i * 6)
-        headPositions.set([s.x, s.y, s.z], i * 3)
-        headColors.set([s.r * light, s.g * light, s.b * light], i * 3)
+        // 逐项写入，避免每帧为每颗火花创建临时数组。
+        const l = i * 6
+        const h = i * 3
+        const r = s.r * light, g = s.g * light, b = s.b * light
+        linePositions[l] = headPositions[h] = s.x
+        linePositions[l + 1] = headPositions[h + 1] = s.y
+        linePositions[l + 2] = headPositions[h + 2] = s.z
+        linePositions[l + 3] = s.x - s.vx * s.streak
+        linePositions[l + 4] = s.y - s.vy * s.streak
+        linePositions[l + 5] = s.z - s.vz * s.streak
+        lineColors[l] = headColors[h] = r
+        lineColors[l + 1] = headColors[h + 1] = g
+        lineColors[l + 2] = headColors[h + 2] = b
       }
       lineGeometry.setDrawRange(0, sparks.length * 2)
       headGeometry.setDrawRange(0, sparks.length)
       for (const geometry of [lineGeometry, headGeometry]) {
-        geometry.attributes.position.needsUpdate = true
-        geometry.attributes.color.needsUpdate = true
+        // 只上传正在使用的那一段。
+        const used = sparks.length * (geometry === lineGeometry ? 6 : 3)
+        for (const item of [geometry.attributes.position, geometry.attributes.color] as THREE.BufferAttribute[]) {
+          item.clearUpdateRanges()
+          item.addUpdateRange(0, Math.max(3, used))
+          item.needsUpdate = true
+        }
       }
     },
     get count() { return sparks.length },
