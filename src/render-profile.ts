@@ -128,7 +128,7 @@ export function getVisualEffectsProfile(quality: RenderQuality, isMobile: boolea
   return quality === '极致'
     ? { bloomEnabled: true, bloomScale: 0.45, bloomStrength: 0.40, ribbonTrails: true }
     // 泛光缓冲太小时，强光周围会出现方形色块，所以不能低于 0.32。
-    : { bloomEnabled: true, bloomScale: 0.32, bloomStrength: 0.26, ribbonTrails: true }
+    : { bloomEnabled: true, bloomScale: 0.32, bloomStrength: 0.5, ribbonTrails: true }
 }
 
 

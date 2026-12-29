@@ -26,8 +26,8 @@ const base: ShellLook = { palette: ['#ffbd65'], mode: 'solid', tail: 1.6, tailLe
 const look = (palette: string[], extra: Partial<ShellLook> = {}): ShellLook => ({ ...base, palette, ...extra })
 
 export const SHELL_LOOKS: Record<string, ShellLook> = {
-  // 牡丹类：干净的彩色星点，几乎没有尾巴。
-  peony: look(['#ff3b55'], { tail: 0, size: 1.45 }),
+  // 牡丹类：干净的彩色星点，只带一小段光尾。
+  peony: look(['#ff3b55'], { tail: 0.8, tailLength: 1.35, size: 1.6 }),
   'emerald-peony': look(['#2dff8a'], { tail: 0, size: 1.35, tip: 'flash' }),
   dahlia: look(['#ff3fd0'], { tail: 0.5, size: 2.5, density: 0.55 }),
   'double-peony': look(['#2f7dff', '#ff4438'], { mode: 'layers', tail: 0, size: 1.35 }),

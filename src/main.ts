@@ -730,9 +730,12 @@ const tint = () => selectedColor === AUTO_COLOR ? '#ffbd65' : selectedColor
 /** 组合与连发烟花按开花次序换色。 */
 const shellShots = new Map<string, number>()
 /** 即使是“干净”的星点也带一小段光痕；星头缩小，避免颗粒感。 */
-const MIN_STREAK = 1.4
+const MIN_STREAK = 2
 const HEAD_SCALE = 0.68
-const STREAK_BRIGHTNESS = 1.9
+const STREAK_BRIGHTNESS = IS_TOUCH_DEVICE ? 3 : 2.2
+// 手机屏幕上的光丝要更宽、更长才看得出拖尾（几乎不增加负担）。
+const STREAK_WIDTH = IS_TOUCH_DEVICE ? 1.7 : 1
+const STREAK_STRETCH = IS_TOUCH_DEVICE ? 1.5 : 1.15
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
 let drawingMode = false
@@ -957,7 +960,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
     cloud.flash = light
     cloud.flashColor.copy(burstColor)
   }
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : IS_TOUCH_DEVICE ? 15 : 21, vertexColors: true, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : IS_TOUCH_DEVICE ? 15 : 21, vertexColors: true, transparent: true, opacity: IS_TOUCH_DEVICE ? 0.09 : 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -1735,7 +1738,7 @@ function animate() {
         p.velocity.z += lateralZ * dt
       }
       p.trailAccumulator = safeFinite(p.trailAccumulator + dt)
-      const trailInterval = getFireworkTrailSampleInterval(p.pattern) * (p.look ? (p.look.tail > 0 ? p.look.tailLength : 0.9) : 1)
+      const trailInterval = getFireworkTrailSampleInterval(p.pattern) * (p.look ? (p.look.tail > 0 ? p.look.tailLength : 1.1) : 1) * (p.drawn ? 1 : STREAK_STRETCH)
       if (p.trailAccumulator >= trailInterval) {
         p.trailAccumulator %= trailInterval
         p.trailCursor = (p.trailCursor + 1) % TRAIL_POINT_COUNT
@@ -1822,7 +1825,7 @@ function animate() {
           if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.set(1, 0, 0)
           else trailSideScratch.normalize()
           const sideX = trailSideScratch.x, sideY = trailSideScratch.y, sideZ = trailSideScratch.z
-          const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale)
+          const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale) * STREAK_WIDTH
           const halfWidth = width * 0.5
           const ax = a!.x + sideX * halfWidth, ay = a!.y + sideY * halfWidth, az = a!.z + sideZ * halfWidth
           const bx = a!.x - sideX * halfWidth, by = a!.y - sideY * halfWidth, bz = a!.z - sideZ * halfWidth
@@ -1844,7 +1847,9 @@ function animate() {
           trailPositionAttr.setXYZ(vertex + 11, dx, dy, dz)
           for (let k = 0; k < 12; k++) {
             const tint = TRAIL_VERTEX_TINTS[k] * trailFade
-            trailColorAttr.setXYZ(vertex + k, clampFireworkHdrChannel(displayColor.r * tint), clampFireworkHdrChannel(displayColor.g * tint), clampFireworkHdrChannel(displayColor.b * tint))
+            // 靠近星头的光丝发白发热，往后才是本色。
+            const hot = TRAIL_VERTEX_TINTS[k] === 1 ? (j === 0 ? 0.5 : j === 1 ? 0.22 : 0) : 0
+            trailColorAttr.setXYZ(vertex + k, clampFireworkHdrChannel((displayColor.r + (1 - displayColor.r) * hot) * tint), clampFireworkHdrChannel((displayColor.g + (0.92 - displayColor.g) * hot) * tint), clampFireworkHdrChannel((displayColor.b + (0.8 - displayColor.b) * hot) * tint))
           }
         } else {
           for (let k = 0; k < 12; k++) {
