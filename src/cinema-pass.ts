@@ -30,6 +30,7 @@ export const CINEMA_SHADER = {
     uLingerColor: { value: null },
     uBurst: { value: null },
     uNoise: { value: null },
+    uSkyline: { value: null },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -48,6 +49,7 @@ export const CINEMA_SHADER = {
     uniform vec3 uLingerColor;
     uniform vec2 uBurst;
     uniform sampler2D uNoise;
+    uniform sampler2D uSkyline;
     varying vec2 vUv;
 
     // 不用 sin 的哈希：在各种显卡上结果一致。
@@ -71,26 +73,6 @@ export const CINEMA_SHADER = {
       return smoothstep(0.38, 0.82, n);
     }
 
-    // 一层楼群：返回遮挡度，并输出窗灯亮度。
-    float skyline(vec2 p, float columns, float minHeight, float extra, float seed, out float window) {
-      float x = p.x * uAspect * columns + seed;
-      float column = floor(x);
-      float local = fract(x);
-      float roof = minHeight + pow(hash(vec2(column, seed)), 2.0) * extra;
-      // 部分楼顶收窄成塔楼，打破整齐的方块轮廓。
-      float inset = step(0.62, hash(vec2(column, seed + 1.0))) * 0.24;
-      float top = roof + step(inset, local) * step(local, 1.0 - inset) * step(0.001, inset) * extra * 0.3;
-      float wallMask = 1.0 - smoothstep(top - 0.0012, top + 0.0012, p.y);
-      vec2 grid = vec2(local * 5.0, p.y * 190.0);
-      vec2 cell = floor(grid);
-      vec2 f = fract(grid);
-      float pane = smoothstep(0.2, 0.35, f.x) * (1.0 - smoothstep(0.7, 0.85, f.x))
-                 * smoothstep(0.25, 0.4, f.y) * (1.0 - smoothstep(0.7, 0.85, f.y));
-      float lit = step(0.84, hash(cell + vec2(column * 13.0, seed)));
-      window = pane * lit * step(p.y, roof - 0.004) * (0.5 + 0.5 * hash(cell + 3.0));
-      return wallMask;
-    }
-
     // 天空、烟花与城市剪影；height 是离水平线的高度。
     vec3 aboveWater(vec2 uv) {
       float height = uv.y - uHorizon;
@@ -111,15 +93,13 @@ export const CINEMA_SHADER = {
       }
       // 楼群只占水平线上方一小条，更高处不必计算。
       if (height < 0.14) {
-        vec2 p = vec2(uv.x, height);
-        float window;
-        float far = skyline(p, 34.0, 0.022, 0.06, 11.0, window);
+        // 楼群已在启动时画进纹理：R 远楼、G 近楼、B 远灯、A 近灯。
+        vec4 city = texture2D(uSkyline, vec2(uv.x * uAspect / 2.0, height / 0.14));
         vec3 farWall = vec3(0.004, 0.006, 0.013) + glow * 0.035;
-        color = mix(color, farWall + vec3(0.9, 0.55, 0.22) * window * 0.10 + color * 0.10, far);
-        float near = skyline(p, 17.0, 0.008, 0.05, 47.0, window);
+        color = mix(color, farWall + vec3(0.9, 0.55, 0.22) * city.b * 0.17 + color * 0.10, city.r);
         vec3 nearWall = vec3(0.0012, 0.0017, 0.0035) + glow * 0.012;
         vec3 lamp = mix(vec3(0.9, 0.5, 0.18), vec3(0.35, 0.55, 0.9), step(0.8, hash(floor(vec2(uv.x * 90.0, height * 60.0)))));
-        color = mix(color, nearWall + lamp * window * 0.28 + color * 0.04, near);
+        color = mix(color, nearWall + lamp * city.a * 0.38 + color * 0.04, city.g);
       }
       return color;
     }

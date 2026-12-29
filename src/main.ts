@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER, createNoiseTexture } from './cinema-pass'
+import { createSkylineTexture } from './skyline'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { createPlumeSystem, PLUME_COLORS } from './plumes'
 import { createSparkSystem } from './sparks'
@@ -508,6 +509,7 @@ cinemaPass.uniforms.uFlashColor.value = skyFlashColor
 cinemaPass.uniforms.uLingerColor.value = lingerColor
 cinemaPass.uniforms.uBurst.value = new THREE.Vector2(0.5, 0.65)
 cinemaPass.uniforms.uNoise.value = createNoiseTexture()
+cinemaPass.uniforms.uSkyline.value = createSkylineTexture()
 composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 backgroundSelect.value = CINEMA_BACKGROUND_ID
