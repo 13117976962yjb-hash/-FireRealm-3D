@@ -101,18 +101,26 @@ export const CINEMA_SHADER = {
       vec2 away = vec2((uv.x - uBurst.x) * uAspect, uv.y - uBurst.y);
       float halo = exp(-dot(away, away) * 11.0);
       color += glow * (0.002 + 0.016 * halo + 0.028 * exp(-height * 10.0));
-      float cloud = clouds(vec2(uv.x * uAspect * 3.4 + uTime * 0.012, height * 7.0 - uTime * 0.004));
-      cloud *= smoothstep(0.0, 0.06, height) * (1.0 - smoothstep(0.35, 0.8, height));
-      color += cloud * (vec3(0.002, 0.004, 0.007) + uLingerColor * uLinger * (0.004 + 0.035 * halo));
-      vec2 p = vec2(uv.x, height);
-      float window;
-      float far = skyline(p, 34.0, 0.022, 0.06, 11.0, window);
-      vec3 farWall = vec3(0.004, 0.006, 0.013) + glow * 0.035;
-      color = mix(color, farWall + vec3(0.9, 0.55, 0.22) * window * 0.10 + color * 0.10, far);
-      float near = skyline(p, 17.0, 0.008, 0.05, 47.0, window);
-      vec3 nearWall = vec3(0.0012, 0.0017, 0.0035) + glow * 0.012;
-      vec3 lamp = mix(vec3(0.9, 0.5, 0.18), vec3(0.35, 0.55, 0.9), step(0.8, hash(floor(vec2(uv.x * 90.0, height * 60.0)))));
-      color = mix(color, nearWall + lamp * window * 0.28 + color * 0.04, near);
+      // 低空常驻的微光，让楼群轮廓分得清。
+      color += vec3(0.0016, 0.0030, 0.0052) * exp(-height * 9.0);
+      // 云只在被烟花照亮时计算，平时省下这部分开销。
+      if (uLinger > 0.005 && height < 0.8) {
+        float cloud = clouds(vec2(uv.x * uAspect * 3.4 + uTime * 0.012, height * 7.0 - uTime * 0.004));
+        cloud *= smoothstep(0.0, 0.06, height) * (1.0 - smoothstep(0.35, 0.8, height));
+        color += cloud * uLingerColor * uLinger * (0.004 + 0.035 * halo);
+      }
+      // 楼群只占水平线上方一小条，更高处不必计算。
+      if (height < 0.14) {
+        vec2 p = vec2(uv.x, height);
+        float window;
+        float far = skyline(p, 34.0, 0.022, 0.06, 11.0, window);
+        vec3 farWall = vec3(0.004, 0.006, 0.013) + glow * 0.035;
+        color = mix(color, farWall + vec3(0.9, 0.55, 0.22) * window * 0.10 + color * 0.10, far);
+        float near = skyline(p, 17.0, 0.008, 0.05, 47.0, window);
+        vec3 nearWall = vec3(0.0012, 0.0017, 0.0035) + glow * 0.012;
+        vec3 lamp = mix(vec3(0.9, 0.5, 0.18), vec3(0.35, 0.55, 0.9), step(0.8, hash(floor(vec2(uv.x * 90.0, height * 60.0)))));
+        color = mix(color, nearWall + lamp * window * 0.28 + color * 0.04, near);
+      }
       return color;
     }
 
@@ -128,14 +136,16 @@ export const CINEMA_SHADER = {
       float swell = noise(surface * vec2(0.55, 0.8) + vec2(uTime * 0.21, -uTime * 0.55));
       float chop = noise(surface * vec2(1.9, 2.3) + vec2(-uTime * 0.4, -uTime * 1.1));
       float ripple = (swell - 0.5 + (chop - 0.5) * 0.6) * (0.004 + depth * 0.11);
-      vec3 reflected = vec3(0.0);
-      for (int i = 0; i < 7; i++) {
-        // 倒影主要沿竖直方向拉长，形成水面光柱。
-        float spread = (float(i) - 3.0) * (0.002 + depth * 0.045);
-        reflected += aboveWater(vec2(vUv.x + ripple + (hash(vec2(float(i), floor(surface.y * 3.0))) - 0.5) * depth * 0.012,
-          clamp(uHorizon + depth * 1.15 + spread, uHorizon, 1.0)));
+      // 倒影主要沿竖直方向拉长。完整场景只算一次，其余几次只读画面，手机上才跑得动。
+      float column = vUv.x + ripple;
+      float mirrored = uHorizon + depth * 1.15;
+      vec3 reflected = aboveWater(vec2(column, clamp(mirrored, uHorizon, 1.0)));
+      for (int i = 0; i < 4; i++) {
+        float spread = (float(i) - 1.5) * (0.003 + depth * 0.08);
+        reflected += texture2D(tDiffuse, vec2(column, clamp(mirrored + spread, uHorizon, 1.0))).rgb
+          + vec3(0.002, 0.004, 0.008);
       }
-      reflected /= 7.0;
+      reflected /= 5.0;
       float fade = 0.8 * (1.0 - smoothstep(0.0, uHorizon * 1.4, depth) * 0.6);
       float glint = smoothstep(0.42, 0.78, chop * 0.6 + swell * 0.4);
       vec3 water = vec3(0.001, 0.003, 0.008) + reflected * fade * (0.55 + 0.9 * glint);

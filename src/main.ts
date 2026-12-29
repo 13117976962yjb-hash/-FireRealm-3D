@@ -489,6 +489,8 @@ scenePass.clear = true
 composer.addPass(scenePass)
 // 余晖：像相机曝光一样保留上一瞬的光，运动的星火连成光线，而不是一颗颗圆点。
 const persistencePass = new AfterimagePass(0)
+// 余辉要多两次全屏绘制，手机上关闭以保证帧率。
+persistencePass.enabled = !IS_TOUCH_DEVICE
 composer.addPass(persistencePass)
 /** 余晖衰减的时间常数（秒），按帧间隔换算，快慢手机看起来一致。 */
 const PERSISTENCE_SECONDS = 0.14
@@ -669,14 +671,15 @@ const plumes = createPlumeSystem(scene)
 ;(stars.material as THREE.PointsMaterial).onBeforeCompile = shader => {
   shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', 'gl_PointSize = clamp(gl_PointSize, 1.0, 2.5);\n#include <fog_vertex>')
 }
-const sparks = createSparkSystem(scene, IS_TOUCH_DEVICE ? 1600 : 3200, getSparkTexture())
+const sparks = createSparkSystem(scene, IS_TOUCH_DEVICE ? 1200 : 3200, getSparkTexture())
 /** 金色细火花：给定中心速度与散开幅度。 */
 function emitSpark(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, color: [number, number, number], gravity: number, drag: number, streak = 0.05) {
-  sparks.emit({ x, y, z, vx, vy, vz, age: 0, life, r: color[0], g: color[1], b: color[2], gravity, drag, streak, seed: Math.random() })
+  // 手机没有余辉效果，用更长的光痕补回拖尾感。
+  sparks.emit({ x, y, z, vx, vy, vz, age: 0, life, r: color[0], g: color[1], b: color[2], gravity, drag, streak: streak < 0.5 && IS_TOUCH_DEVICE ? streak * 1.7 : streak, seed: Math.random() })
 }
 /** 按每秒数量换算本帧应喷出的火花数；省电档减少。 */
 function sparkCount(perSecond: number, dt: number) {
-  return Math.floor(perSecond * dt * (quality === '省电' ? 0.4 : 1) + Math.random())
+  return Math.floor(perSecond * dt * (quality === '省电' ? 0.4 : IS_TOUCH_DEVICE ? 0.85 : 1) + Math.random())
 }
 const burstFlashes: BurstFlash[] = []
 const MAX_BURST_FLASHES = 10
@@ -954,7 +957,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
     cloud.flash = light
     cloud.flashColor.copy(burstColor)
   }
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : 21, vertexColors: true, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : IS_TOUCH_DEVICE ? 15 : 21, vertexColors: true, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -1004,8 +1007,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   if (preset.pattern === 'rainbow-cloud') {
     const low = quality === '省电'
     const full = quality === '极致'
-    const count = IS_TOUCH_DEVICE ? (low ? 45 : full ? 110 : 80) : (low ? 70 : full ? 170 : 120)
-    const strands = low ? 6 : IS_TOUCH_DEVICE ? 9 : 13
+    const count = IS_TOUCH_DEVICE ? (low ? 40 : full ? 90 : 60) : (low ? 70 : full ? 170 : 120)
+    const strands = low ? 6 : IS_TOUCH_DEVICE ? 7 : 13
     // 花带按当前画面宽度铺开，手机竖屏和电脑宽屏都能铺满。
     const visibleWidth = 2 * camera.position.distanceTo(new THREE.Vector3(0, 15, -12)) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect
     plumes.launch(new THREE.Vector3(0, 15, -12), count, Math.min(42, visibleWidth * 0.66), strands, random)
@@ -1074,7 +1077,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   const haloMaterial = new THREE.PointsMaterial({
     map: sparkTexture,
     alphaTest: 0.003,
-    size: quality === '极致' ? 3.4 : 3,
+    size: quality === '极致' ? 3.4 : IS_TOUCH_DEVICE ? 2.2 : 3,
     vertexColors: true,
     transparent: true,
     opacity: 0.2,
