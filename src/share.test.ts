@@ -8,6 +8,13 @@ const work: GalleryWork = {
   presetId: 'peony', color: '#ffbd65', power: 2, quality: '均衡',
 }
 
+function rawShareCode(strokes: unknown): string {
+  const payload = {
+    v: 1, k: 'custom', t: '边界测试', p: 'peony', c: '#ffbd65', w: 1, q: '均衡', s: strokes,
+  }
+  return 'j' + btoa(JSON.stringify(payload))
+}
+
 describe('share links', () => {
   it('round-trips a drawing with a Chinese title', async () => {
     const decoded = await decodeShareCode(await encodeShareCode(work))
@@ -20,6 +27,17 @@ describe('share links', () => {
     }
     expect(await decodeShareCode(await encodeShareCode({ ...work, color: 'red' }))).toBeNull()
     expect(await decodeShareCode(await encodeShareCode({ ...work, power: 1.5 }))).toBeNull()
+  })
+
+  it('rejects excessive stroke counts before constructing point objects', async () => {
+    const strokes = Array.from({ length: 501 }, () => [0, 0])
+    expect(await decodeShareCode(rawShareCode(strokes))).toBeNull()
+  })
+
+  it('rejects non-integer and out-of-range encoded coordinates', async () => {
+    expect(await decodeShareCode(rawShareCode([[0, 1.25]]))).toBeNull()
+    expect(await decodeShareCode(rawShareCode([[0, 1051]]))).toBeNull()
+    expect(await decodeShareCode(rawShareCode([[0, Number.MAX_SAFE_INTEGER + 1]]))).toBeNull()
   })
 
   it('thins very large drawings but keeps stroke ends', () => {
