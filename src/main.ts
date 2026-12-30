@@ -30,6 +30,7 @@ import './style.css'
 import { buildSketch, getSpeedForDistance, type Sketch, type SketchStroke } from './sketch'
 import { setupSketchMode } from './sketch-ui'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, cancelPendingSounds, toggleSound } from './audio'
+import { decodeShare, encodeShare, SHARE_PREFIX } from './share'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
 
@@ -115,7 +116,7 @@ root.innerHTML = `
           <img id="result-preview" alt="本场烟花作品截图" />
           <label for="result-title">作品名称</label><input id="result-title" maxlength="40" value="我的烟花作品" />
           <p id="result-status" class="overlay-status">演出已结束。保存后可在作品库查看并重播。</p>
-          <div class="overlay-actions"><button id="result-save" class="overlay-primary" type="button">保存到作品库</button><button id="result-replay" type="button">重新发射</button><button id="result-gallery" type="button">打开作品库</button><button id="result-create" type="button">继续创作</button></div>
+          <div class="overlay-actions"><button id="result-save" class="overlay-primary" type="button">保存到作品库</button><button id="result-share" type="button">分享链接</button><button id="result-replay" type="button">重新发射</button><button id="result-gallery" type="button">打开作品库</button><button id="result-create" type="button">继续创作</button></div>
         </section>
         <section id="gallery-panel" class="overlay-panel gallery-panel" hidden aria-label="作品库">
           <div class="gallery-heading"><div><div class="overlay-eyebrow">MY FIREWORKS</div><h2>作品库</h2></div><button id="gallery-close" type="button">关闭</button></div>
@@ -884,7 +885,7 @@ function launchCustomDrawing() {
   auto = false
   const autoButton = document.querySelector<HTMLButtonElement>('#auto')
   if (autoButton) {
-    autoButton.textContent = '自动演示：关'
+    autoButton.textContent = '演示'
     autoButton.classList.remove('active')
   }
   paused = false
@@ -1132,8 +1133,9 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     const strands = low ? 6 : IS_TOUCH_DEVICE ? 7 : 13
     // 花带按当前画面宽度铺开，手机竖屏和电脑宽屏都能铺满。
     const visibleWidth = 2 * camera.position.distanceTo(new THREE.Vector3(0, 15, -12)) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect
-    plumes.launch(new THREE.Vector3(0, 15 + burstLift, -12), count, Math.min(42, visibleWidth * 0.66), strands, random)
-    lightSky(new THREE.Color(PLUME_COLORS[7]), 0.3, new THREE.Vector3(0, 15 + burstLift, -12))
+    const center = new THREE.Vector3(0, liftedHeight(15, -12, 0.73), -12)
+    plumes.launch(center, count, Math.min(42, visibleWidth * 0.66), strands, random)
+    lightSky(new THREE.Color(PLUME_COLORS[7]), 0.3, center)
     return true
   }
   const renderProfile = getCurrentRenderProfile()
@@ -1450,6 +1452,12 @@ function worldHeightAt(fraction: number, z: number) {
   return Number.isFinite(y) ? y : -Infinity
 }
 
+/** 按“烟花高度”设置抬高或降低绽放点；抬高时最多到画面的 top 处，避免飞出屏幕。 */
+function liftedHeight(base: number, z: number, top: number) {
+  if (burstLift <= 0) return base + burstLift
+  return Math.max(base, Math.min(base + burstLift, worldHeightAt(top, z)))
+}
+
 /** 地面烟花的落脚高度：不低于 lowest，并保证底座不被底部按钮挡住。 */
 function groundLevel(z: number, lowest: number) {
   const canvasRect = renderer.domElement.getBoundingClientRect()
@@ -1464,7 +1472,13 @@ function groundLevel(z: number, lowest: number) {
   return Number.isFinite(y) ? THREE.MathUtils.clamp(y, lowest, lowest + 8) : lowest
 }
 
-function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHorizontalSpread(), 14 + burstLift, -12 - random() * 16)) {
+function defaultTarget() {
+  const x = (random() - 0.5) * 24 * getHorizontalSpread()
+  const z = -12 - random() * 16
+  return new THREE.Vector3(x, liftedHeight(14, z, 0.8), z)
+}
+
+function launchSelected(target = defaultTarget()) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
@@ -1508,7 +1522,7 @@ function launchShow() {
   if (showRunning) beginFireworkSession('show', [], plan.id)
   auto = false
   const autoButton = document.querySelector<HTMLButtonElement>('#auto')
-  if (autoButton) { autoButton.textContent = '自动演示：关'; autoButton.classList.remove('active') }
+  if (autoButton) { autoButton.textContent = '演示'; autoButton.classList.remove('active') }
 }
 
 /** 把手画的图案送上夜空：在画的位置、按画的大小绽放。 */
@@ -1664,7 +1678,7 @@ function animate() {
       while (showQueue.length && showQueue[0].at <= showElapsed) {
         const item = showQueue.shift()!
         const launch = item.launch
-        const launchTarget = new THREE.Vector3(launch.x, 8 + burstLift, launch.z)
+        const launchTarget = new THREE.Vector3(launch.x, liftedHeight(8, launch.z, 0.8), launch.z)
         const launchStartY = -14
         const velocity = new THREE.Vector3(launch.vx, getRocketLaunchSpeed(launchStartY, launchTarget.y), launch.vz)
         spawnRocket(launchTarget.clone(), launch.presetId, velocity)
@@ -2330,6 +2344,7 @@ async function saveCurrentFirework() {
 }
 
 async function openGallery() {
+  document.querySelector<HTMLElement>('#firework-result')!.hidden = true
   const panel = document.querySelector<HTMLElement>('#gallery-panel')!
   const list = document.querySelector<HTMLElement>('#gallery-list')!
   const status = document.querySelector<HTMLElement>('#gallery-status')!
@@ -2369,7 +2384,11 @@ async function openGallery() {
           status.textContent = error instanceof Error ? error.message : '删除失败。'
         }
       })
-      actions.append(replay, remove)
+      const share = document.createElement('button')
+      share.type = 'button'
+      share.textContent = '分享'
+      share.addEventListener('click', () => { void shareWork(work, status) })
+      actions.append(replay, share, remove)
       details.append(title, date, actions)
       card.append(image, details)
       list.append(card)
@@ -2377,6 +2396,48 @@ async function openGallery() {
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : '读取作品库失败。'
   }
+}
+
+/** 手机上调起系统分享，其他情况复制链接；都不行就把链接显示出来让用户长按复制。 */
+async function shareWork(work: GalleryWork, status: HTMLElement) {
+  const url = location.origin + location.pathname + encodeShare(work)
+  if (IS_TOUCH_DEVICE && navigator.share) {
+    try {
+      await navigator.share({ title: work.title, text: '送你一场烟花：' + work.title, url })
+      return
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') return
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    status.textContent = '链接已复制，发给朋友打开就能看到这发烟花。'
+  } catch {
+    status.textContent = '请长按复制这个链接：' + url
+    status.classList.add('share-link')
+  }
+}
+
+/** 打开别人分享的链接：先给一个按钮，点了才燃放（浏览器要点击后才能出声）。 */
+function receiveSharedWork() {
+  const work = decodeShare(location.hash)
+  if (!location.hash.startsWith(SHARE_PREFIX)) return
+  history.replaceState(null, '', location.pathname + location.search)
+  document.querySelector('.share-invite')?.remove()
+  const invite = document.createElement('div')
+  invite.className = 'share-invite'
+  const text = document.createElement('p')
+  text.textContent = work ? '有人送你一场烟花：' + work.title : '这个分享链接不完整，无法打开。'
+  const play = document.createElement('button')
+  play.type = 'button'
+  play.textContent = work ? '点这里燃放' : '知道了'
+  play.addEventListener('click', event => {
+    event.stopPropagation()
+    invite.remove()
+    if (work) replayGalleryWork(work)
+  })
+  invite.append(text, play)
+  stage.append(invite)
 }
 
 function replayGalleryWork(work: GalleryWork) {
@@ -2419,6 +2480,17 @@ document.querySelector('#result-chip')!.addEventListener('click', event => {
   document.querySelector<HTMLElement>('#firework-result')!.hidden = false
 })
 document.querySelector('#result-save')!.addEventListener('click', () => { void saveCurrentFirework() })
+document.querySelector('#result-share')!.addEventListener('click', () => {
+  if (!fireworkSession) return
+  void shareWork({
+    schemaVersion: 1, id: 'share-current', kind: fireworkSession.kind,
+    ...(fireworkSession.showPlanId ? { showPlanId: fireworkSession.showPlanId } : {}),
+    title: document.querySelector<HTMLInputElement>('#result-title')!.value.trim() || '我的烟花', createdAt: Date.now(),
+    thumbnail: sessionThumbnail || 'data:image/jpeg;base64,AA==',
+    strokes: cloneDrawing(fireworkSession.strokes), presetId: fireworkSession.presetId,
+    color: fireworkSession.color, power: fireworkSession.power, quality: fireworkSession.quality,
+  }, document.querySelector<HTMLElement>('#result-status')!)
+})
 document.querySelector('#result-replay')!.addEventListener('click', () => {
   if (!fireworkSession) return
   const current = fireworkSession
@@ -3129,3 +3201,6 @@ for (const flash of burstFlashes.splice(0)) {
   scene.remove(flash.sprite)
   flash.material.dispose()
 }
+
+receiveSharedWork()
+window.addEventListener('hashchange', receiveSharedWork)
