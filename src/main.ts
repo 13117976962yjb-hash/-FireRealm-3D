@@ -309,6 +309,16 @@ const backgroundMove = document.createElement('div')
 backgroundMove.className = 'background-dimmer'
 backgroundMove.hidden = true
 backgroundMove.innerHTML = '<label for="background-position">照片位置</label><span></span><input id="background-position" type="range" min="0" max="100" value="50" />'
+const backgroundTail = document.createElement('div')
+backgroundTail.className = 'background-dimmer'
+backgroundTail.hidden = true
+backgroundTail.innerHTML = '<label for="tail-start">尾焰从多高开始出现</label><output id="tail-start-value">45%</output><input id="tail-start" type="range" min="0" max="70" step="5" value="45" />'
+const tailRange = backgroundTail.querySelector<HTMLInputElement>('#tail-start')!
+let tailStart = 0.45
+tailRange.addEventListener('input', () => {
+  tailStart = Number(tailRange.value) / 100
+  backgroundTail.querySelector('output')!.value = tailRange.value + '%'
+})
 const backgroundWater = document.createElement('div')
 backgroundWater.className = 'background-dimmer'
 backgroundWater.hidden = true
@@ -328,7 +338,7 @@ const backgroundSheet = document.createElement('div')
 backgroundSheet.id = 'background-sheet'
 backgroundSheet.className = 'background-sheet'
 backgroundSheet.hidden = true
-backgroundSheet.append(backgroundControls, liftControl, backgroundDimmer, backgroundMove, backgroundWater)
+backgroundSheet.append(backgroundControls, liftControl, backgroundTail, backgroundDimmer, backgroundMove, backgroundWater)
 const positionRange = backgroundMove.querySelector<HTMLInputElement>('#background-position')!
 positionRange.addEventListener('input', () => {
   backgroundPosition = Number(positionRange.value) / 100
@@ -426,6 +436,7 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     cinemaPass.uniforms.uPhoto.value = 1
     backgroundWater.hidden = false
     backgroundMove.hidden = false
+    backgroundTail.hidden = false
     previous?.dispose()
     if (objectUrl) {
       if (activeBackgroundObjectUrl) URL.revokeObjectURL(activeBackgroundObjectUrl)
@@ -447,6 +458,7 @@ function selectCinemaBackground() {
   cinemaPass.uniforms.uPhoto.value = 0
   backgroundWater.hidden = true
   backgroundMove.hidden = true
+  backgroundTail.hidden = true
   backgroundCredit.textContent = '程序生成场景 · 均衡/极致画质下显示水面倒影'
 }
 function selectBundledBackground(id: string) {
@@ -473,7 +485,7 @@ function addUserPhotoOption() {
 }
 // 暗度、照片位置和水面设置也记住，下次打开不用重调。
 const SETTINGS_KEY = 'fire-realm-background-settings'
-const rememberedControls = [backgroundDimmerRange, positionRange, waterToggle, waterHeight, liftRange]
+const rememberedControls = [backgroundDimmerRange, positionRange, waterToggle, waterHeight, liftRange, tailRange]
 function saveBackgroundSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(rememberedControls.map(control => control.type === 'checkbox' ? control.checked : control.value))) } catch { /* 无痕模式下不记忆 */ }
 }
@@ -486,7 +498,7 @@ try {
   const stored: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null')
   if (Array.isArray(stored)) {
     // 拖水面高度会自动勾选倒影，所以勾选框放在最后恢复。
-    for (const index of [0, 1, 3, 2, 4]) setRememberedControl(rememberedControls[index], stored[index])
+    for (const index of [0, 1, 3, 2, 4, 5]) setRememberedControl(rememberedControls[index], stored[index])
   }
 } catch { /* 读不到就用默认 */ }
 for (const control of rememberedControls) control.addEventListener('input', saveBackgroundSettings)
@@ -1405,6 +1417,15 @@ function getHorizontalSpread() {
   return THREE.MathUtils.clamp(camera.aspect / 1.6, 0.3, 1)
 }
 
+/** 画面上某个高度（从底部算起 0 到 1）在纵深 z 处对应的世界高度。 */
+function worldHeightAt(fraction: number, z: number) {
+  camera.updateMatrixWorld()
+  raycaster.setFromCamera(pointer.set(0, fraction * 2 - 1), camera)
+  const { origin, direction } = raycaster.ray
+  const y = origin.y + direction.y * ((z - origin.z) / direction.z)
+  return Number.isFinite(y) ? y : -Infinity
+}
+
 /** 地面烟花的落脚高度：不低于 lowest，并保证底座不被底部按钮挡住。 */
 function groundLevel(z: number, lowest: number) {
   const canvasRect = renderer.domElement.getBoundingClientRect()
@@ -1726,9 +1747,11 @@ function animate() {
         shown.z += Math.sin(rocket.age * 30) * radius
       }
       rocket.trail.shift(); rocket.trail.push(shown.clone())
+      // 照片背景：尾焰升到设定高度以上才出现，像是从山或楼后面打上来的。
+      rocket.group.visible = !cinemaPass.uniforms.uPhoto.value || tailStart <= 0 || shown.y >= worldHeightAt(tailStart, shown.z)
       // 升空尾焰：不断抛落会闪烁的金色火花。
       const previous = rocket.group.position
-      for (let n = sparkCount(150, dt); n > 0; n--) {
+      for (let n = rocket.group.visible ? sparkCount(150, dt) : 0; n > 0; n--) {
         const along = Math.random()
         emitSpark(shown.x + (previous.x - shown.x) * along, shown.y + (previous.y - shown.y) * along, shown.z,
           (Math.random() - 0.5) * 2.2, -1 - Math.random() * 4, (Math.random() - 0.5) * 1.5,

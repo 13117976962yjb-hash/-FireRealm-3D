@@ -188,7 +188,7 @@ export function createPlumeSystem(scene: THREE.Scene) {
         const mix = head ? 0.75 : 0
         puffPos.setXYZ(p, path[j][0], path[j][1] - u * u * 0.35, path[j][2])
         puffColor.setXYZW(p, color.r + (cream.r - color.r) * mix, color.g + (cream.g - color.g) * mix, color.b + (cream.b - color.b) * mix, fade * (head ? 0.3 : 0.045 * (1 - u * 0.8)))
-        puffSize.setX(p, head ? 0.8 : 1.3 + spread * u * 2.6)
+        puffSize.setX(p, head ? 0.55 : 0.9 + spread * u * 1.9)
         p++
       }
       for (let k = 0; k < 8; k++) {
