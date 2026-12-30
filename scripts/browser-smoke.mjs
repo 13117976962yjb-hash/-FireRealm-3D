@@ -305,6 +305,32 @@ try {
     throw new Error(`Browser runtime errors:\npage: ${pageErrors.join('\n')}\nconsole: ${fatalConsole.join('\n')}`)
   }
 
+  // 分享链接端到端：打开链接 → 观看 → 保存 → 从作品库分享 → 打开生成的链接。
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl })
+  const sharePayload = {
+    v: 1, k: 'custom', t: '分享测试', p: 'peony', c: '#ffbd65', w: 1, q: '均衡',
+    s: [[-500, -500, 500, -500, 500, 500, -500, 500, -500, -500]],
+  }
+  const appUrl = page.url().split('#')[0]
+  await page.goto(`${appUrl}#w=j${Buffer.from(JSON.stringify(sharePayload)).toString('base64url')}`)
+  const sharedPanel = page.locator('#shared-panel')
+  await sharedPanel.getByText('收到烟花：分享测试').waitFor({ timeout: 10_000 })
+  await page.screenshot({ path: 'artifacts/fire-realm-share-received.png' })
+  await sharedPanel.getByRole('button', { name: '观看' }).click()
+  await sharedPanel.waitFor({ state: 'detached' })
+  await page.locator('#result-chip').click({ timeout: 90_000 })
+  await page.locator('#result-title').fill('分享往返')
+  await page.locator('#result-save').click()
+  await page.getByText('已保存到当前浏览器的本机作品库。').waitFor({ timeout: 10_000 })
+  await page.locator('#result-gallery').click()
+  await page.locator('.gallery-card').filter({ hasText: '分享往返' }).getByRole('button', { name: '分享' }).click()
+  await page.getByText('分享链接已复制').waitFor({ timeout: 10_000 })
+  const sharedLink = await page.evaluate(() => navigator.clipboard.readText())
+  if (!sharedLink.startsWith(`${appUrl}#w=`)) throw new Error(`Unexpected share link: ${sharedLink.slice(0, 120)}`)
+  await page.goto(sharedLink)
+  await sharedPanel.getByText('收到烟花：分享往返').waitFor({ timeout: 10_000 })
+  if (pageErrors.length) throw new Error(`Errors during share flow: ${pageErrors.join('\n')}`)
+
   console.log(JSON.stringify({ dimensions, glState, directRenderParticleCount, customBurst, drawingOverlayVisibility, desktopAudioAudit, pageErrors, fatalConsole, screenshot: 'artifacts/fire-realm-browser-smoke.png' }, null, 2))
 
   // Release the desktop WebGL context before creating mobile contexts. SwiftShader
