@@ -55,3 +55,26 @@ export async function loadUserBackground(): Promise<UserBackground | null> {
   const value = await withStore<UserBackground | undefined>('readonly', store => store.get(KEY))
   return value?.blob instanceof Blob ? value : null
 }
+
+/** 照片越亮，默认压暗得越多，烟花才不会糊成一片白。返回暗度百分比。 */
+export function suggestDimming(brightness: number): number {
+  if (!Number.isFinite(brightness)) return 45
+  return Math.round(Math.min(75, Math.max(35, 25 + brightness * 130)))
+}
+
+/** 取照片上半部分（天空所在处）的平均亮度，0 到 1。读不出来时返回 NaN。 */
+export function measureSkyBrightness(image: CanvasImageSource): number {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 24
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return NaN
+  try {
+    context.drawImage(image, 0, 0, 24, 24)
+    const { data } = context.getImageData(0, 0, 24, 14)
+    let total = 0
+    for (let i = 0; i < data.length; i += 4) total += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722
+    return total / (data.length / 4) / 255
+  } catch {
+    return NaN
+  }
+}
