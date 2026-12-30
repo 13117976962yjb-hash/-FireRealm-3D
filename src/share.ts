@@ -6,12 +6,14 @@ export const SHARE_PREFIX = '#w='
 export const MAX_SHARE_CODE_CHARS = 32_000
 const MAX_DECODED_BYTES = 1_000_000
 const MAX_SHARED_POINTS = 6_000
+const MAX_SHARED_STROKES = 500
+const MAX_DECODED_POINTS = 40_000
 const PLACEHOLDER_THUMBNAIL = 'data:image/jpeg;base64,AA=='
 
 const toBase64Url = (bytes: Uint8Array) => {
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '')
 }
 const fromBase64Url = (text: string) =>
   Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0))
@@ -55,7 +57,7 @@ export async function encodeShareCode(work: GalleryWork): Promise<string> {
   return code
 }
 
-/** 链接来自别人，内容一律按不可信数据校验；无效时返回 null。 */
+/** 链接来自别人，先限制结构和数值规模，再分配坐标对象。 */
 export async function decodeShareCode(code: string): Promise<GalleryWork | null> {
   try {
     if (!code || code.length > MAX_SHARE_CODE_CHARS) return null
@@ -63,11 +65,23 @@ export async function decodeShareCode(code: string): Promise<GalleryWork | null>
     if (code[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_DECODED_BYTES)
     else if (code[0] !== 'j') return null
     const data = JSON.parse(new TextDecoder().decode(bytes))
-    if (data?.v !== 1 || !Array.isArray(data.s)) return null
-    const strokes = data.s.map((flat: unknown) => {
-      if (!Array.isArray(flat) || flat.length % 2) throw new Error('笔画格式错误')
-      return Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2] / 1000, flat[i * 2 + 1] / 1000])
-    })
+    if (data?.v !== 1 || !Array.isArray(data.s) || data.s.length > MAX_SHARED_STROKES) return null
+
+    // Validate untrusted flat arrays before map()/Array.from() can amplify their
+    // memory footprint. Gallery validation below remains the final schema check.
+    let pointCount = 0
+    for (const flat of data.s) {
+      if (!Array.isArray(flat) || flat.length % 2 !== 0) return null
+      pointCount += flat.length / 2
+      if (pointCount > MAX_DECODED_POINTS) return null
+      for (const value of flat) {
+        if (!Number.isSafeInteger(value) || Math.abs(value) > 1050) return null
+      }
+    }
+
+    const strokes = data.s.map((flat: number[]) =>
+      Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2] / 1000, flat[i * 2 + 1] / 1000]),
+    )
     const work: unknown = {
       schemaVersion: 1, id: 'shared-work', createdAt: Date.now(), thumbnail: PLACEHOLDER_THUMBNAIL,
       kind: data.k, title: data.t, presetId: data.p, color: data.c, power: data.w, quality: data.q,
