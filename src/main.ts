@@ -9,7 +9,7 @@ import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER, createNoiseTexture } from './cinema-pass'
 import { createSkylineTexture } from './skyline'
 import { pinPrograms } from './program-cache'
-import { loadUserBackground, measureSkyBrightness, preparePhoto, saveUserBackground, suggestDimming, type UserBackground } from './user-background'
+import { deleteUserBackground, loadUserBackground, measureSkyBrightness, preparePhoto, saveUserBackground, suggestDimming, type UserBackground } from './user-background'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { createPlumeSystem, PLUME_COLORS } from './plumes'
 import { createSparkSystem } from './sparks'
@@ -300,6 +300,7 @@ backgroundControls.innerHTML = `
   <select id="real-background-select" aria-label="选择实景燃放背景"></select>
   <button id="real-background-upload" type="button">＋ 上传我的照片</button>
   <input id="real-background-file" type="file" accept="image/*" hidden />
+  <button id="real-background-delete" type="button" hidden>删除我的照片</button>
   <small id="real-background-credit">背景摄影：加载中</small>
 `
 const backgroundDimmer = document.createElement('div')
@@ -480,7 +481,30 @@ function showUserPhoto() {
   if (!userPhoto) return
   applyRealBackground(URL.createObjectURL(userPhoto.blob), `我的照片：${userPhoto.name}（只保存在本机）`, true)
 }
+const backgroundDelete = backgroundControls.querySelector<HTMLButtonElement>('#real-background-delete')!
+backgroundDelete.addEventListener('click', () => {
+  // 第一下只是确认，避免手滑删掉。
+  if (backgroundDelete.dataset.confirm !== 'yes') {
+    backgroundDelete.dataset.confirm = 'yes'
+    backgroundDelete.textContent = '再点一次确认删除'
+    return
+  }
+  delete backgroundDelete.dataset.confirm
+  backgroundDelete.textContent = '删除我的照片'
+  backgroundDelete.hidden = true
+  userPhoto = null
+  backgroundSelect.querySelector(`option[value="${USER_BACKGROUND_ID}"]`)?.remove()
+  backgroundSelect.value = CINEMA_BACKGROUND_ID
+  rememberBackground(CINEMA_BACKGROUND_ID)
+  selectCinemaBackground()
+  if (activeBackgroundObjectUrl) {
+    URL.revokeObjectURL(activeBackgroundObjectUrl)
+    activeBackgroundObjectUrl = null
+  }
+  void deleteUserBackground().catch(() => { backgroundCredit.textContent = '删除失败，请在浏览器设置里清除本站数据' })
+})
 function addUserPhotoOption() {
+  backgroundDelete.hidden = false
   if (!backgroundSelect.querySelector(`option[value="${USER_BACKGROUND_ID}"]`)) backgroundSelect.add(new Option('我的照片', USER_BACKGROUND_ID), 1)
 }
 // 暗度、照片位置和水面设置也记住，下次打开不用重调。
@@ -1108,8 +1132,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     const strands = low ? 6 : IS_TOUCH_DEVICE ? 7 : 13
     // 花带按当前画面宽度铺开，手机竖屏和电脑宽屏都能铺满。
     const visibleWidth = 2 * camera.position.distanceTo(new THREE.Vector3(0, 15, -12)) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect
-    plumes.launch(new THREE.Vector3(0, 15, -12), count, Math.min(42, visibleWidth * 0.66), strands, random)
-    lightSky(new THREE.Color(PLUME_COLORS[7]), 0.3, new THREE.Vector3(0, 15, -12))
+    plumes.launch(new THREE.Vector3(0, 15 + burstLift, -12), count, Math.min(42, visibleWidth * 0.66), strands, random)
+    lightSky(new THREE.Color(PLUME_COLORS[7]), 0.3, new THREE.Vector3(0, 15 + burstLift, -12))
     return true
   }
   const renderProfile = getCurrentRenderProfile()
@@ -1640,10 +1664,10 @@ function animate() {
       while (showQueue.length && showQueue[0].at <= showElapsed) {
         const item = showQueue.shift()!
         const launch = item.launch
-        const launchTarget = new THREE.Vector3(launch.x, 8, launch.z)
+        const launchTarget = new THREE.Vector3(launch.x, 8 + burstLift, launch.z)
         const launchStartY = -14
         const velocity = new THREE.Vector3(launch.vx, getRocketLaunchSpeed(launchStartY, launchTarget.y), launch.vz)
-        spawnRocket(new THREE.Vector3(launch.x, 8, launch.z), launch.presetId, velocity)
+        spawnRocket(launchTarget.clone(), launch.presetId, velocity)
       }
       if (showQueue.length === 0) showRunning = false
     }
