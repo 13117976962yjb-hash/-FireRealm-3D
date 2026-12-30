@@ -7,6 +7,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER, createNoiseTexture } from './cinema-pass'
+import { createSkylineTexture } from './skyline'
+import { loadUserBackground, preparePhoto, saveUserBackground, type UserBackground } from './user-background'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { createPlumeSystem, PLUME_COLORS } from './plumes'
 import { createSparkSystem } from './sparks'
@@ -345,15 +347,54 @@ backgroundControls.className = 'real-background-controls'
 backgroundControls.innerHTML = `
   <label for="real-background-select">实景背景</label>
   <select id="real-background-select" aria-label="选择实景燃放背景"></select>
-  <button id="real-background-upload" type="button">上传实景照片</button>
-  <input id="real-background-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+  <button id="real-background-upload" type="button">＋ 上传我的照片</button>
+  <input id="real-background-file" type="file" accept="image/*" hidden />
   <small id="real-background-credit">背景摄影：加载中</small>
 `
-controlPanelElement.prepend(backgroundControls)
 const backgroundDimmer = document.createElement('div')
 backgroundDimmer.className = 'background-dimmer'
 backgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="70" value="45" />'
-controlPanelElement.insertBefore(backgroundDimmer, backgroundControls.nextSibling)
+const backgroundMove = document.createElement('div')
+backgroundMove.className = 'background-dimmer'
+backgroundMove.hidden = true
+backgroundMove.innerHTML = '<label for="background-position">照片位置</label><span></span><input id="background-position" type="range" min="0" max="100" value="50" />'
+const backgroundWater = document.createElement('div')
+backgroundWater.className = 'background-dimmer'
+backgroundWater.hidden = true
+backgroundWater.innerHTML = '<label class="background-check"><input id="background-water" type="checkbox" /> 水面倒影</label><output id="background-water-value">25%</output><input id="background-water-height" type="range" min="8" max="45" value="25" aria-label="水面高度" />'
+// 背景设置放在画面上的浮层里，观赏时也能随时换。
+const backgroundSheet = document.createElement('div')
+backgroundSheet.id = 'background-sheet'
+backgroundSheet.className = 'background-sheet'
+backgroundSheet.hidden = true
+backgroundSheet.append(backgroundControls, backgroundDimmer, backgroundMove, backgroundWater)
+const positionRange = backgroundMove.querySelector<HTMLInputElement>('#background-position')!
+positionRange.addEventListener('input', () => {
+  backgroundPosition = Number(positionRange.value) / 100
+  if (activeBackgroundTexture) fitBackgroundTexture(activeBackgroundTexture)
+})
+const backgroundOpen = document.createElement('button')
+backgroundOpen.id = 'background-open'
+backgroundOpen.type = 'button'
+backgroundOpen.textContent = '🖼 换背景'
+backgroundOpen.setAttribute('aria-controls', 'background-sheet')
+backgroundOpen.setAttribute('aria-expanded', 'false')
+function setBackgroundSheet(open: boolean) {
+  backgroundSheet.hidden = !open
+  backgroundOpen.setAttribute('aria-expanded', String(open))
+}
+backgroundOpen.addEventListener('click', () => setBackgroundSheet(backgroundSheet.hidden !== false))
+stage.append(backgroundSheet, backgroundOpen)
+// 点夜空时收起浮层，这一下不发射烟花。
+stage.addEventListener('pointerdown', event => {
+  if (backgroundSheet.hidden || !(event.target instanceof HTMLCanvasElement)) return
+  event.stopPropagation()
+  setBackgroundSheet(false)
+}, { capture: true })
+const waterToggle = backgroundWater.querySelector<HTMLInputElement>('#background-water')!
+const waterHeight = backgroundWater.querySelector<HTMLInputElement>('#background-water-height')!
+const waterHeightValue = backgroundWater.querySelector<HTMLOutputElement>('#background-water-value')!
+waterHeight.addEventListener('input', () => { waterHeightValue.value = waterHeight.value + '%'; waterToggle.checked = true })
 const backgroundDimmerRange = backgroundDimmer.querySelector<HTMLInputElement>('#background-dimmer-range')!
 const backgroundDimmerValue = backgroundDimmer.querySelector<HTMLOutputElement>('#background-dimmer-value')!
 backgroundDimmerRange.addEventListener('input', () => { backgroundOverlayMaterial.opacity = Number(backgroundDimmerRange.value) / 100; backgroundDimmerValue.value = backgroundDimmerRange.value + '%' })
@@ -365,6 +406,8 @@ const backgroundTextureLoader = new THREE.TextureLoader()
 let activeBackgroundObjectUrl: string | null = null
 let activeBackgroundTexture: THREE.Texture | null = null
 let backgroundRequestId = 0
+/** 照片比画面宽或高时，决定露出哪一段：0.5 为居中。 */
+let backgroundPosition = 0.5
 function fitBackgroundTexture(texture: THREE.Texture) {
   const image = texture.image as HTMLImageElement
   const imageAspect = image.width / Math.max(1, image.height)
@@ -373,10 +416,10 @@ function fitBackgroundTexture(texture: THREE.Texture) {
   texture.offset.set(0, 0)
   if (imageAspect > planeAspect) {
     texture.repeat.x = planeAspect / imageAspect
-    texture.offset.x = (1 - texture.repeat.x) / 2
+    texture.offset.x = (1 - texture.repeat.x) * backgroundPosition
   } else {
     texture.repeat.y = imageAspect / planeAspect
-    texture.offset.y = (1 - texture.repeat.y) / 2
+    texture.offset.y = (1 - texture.repeat.y) * backgroundPosition
   }
 }
 const bundledBackgrounds = REAL_SCENE_BACKGROUNDS.map(background => ({
@@ -406,7 +449,10 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     material.color.set(0xffffff)
     material.needsUpdate = true
     activeBackgroundTexture = texture
-    cinemaPass.enabled = false
+    cinemaPass.enabled = true
+    cinemaPass.uniforms.uPhoto.value = 1
+    backgroundWater.hidden = false
+    backgroundMove.hidden = false
     previous?.dispose()
     if (objectUrl) {
       if (activeBackgroundObjectUrl) URL.revokeObjectURL(activeBackgroundObjectUrl)
@@ -425,6 +471,9 @@ function selectCinemaBackground() {
   activeBackgroundTexture?.dispose()
   activeBackgroundTexture = null
   cinemaPass.enabled = true
+  cinemaPass.uniforms.uPhoto.value = 0
+  backgroundWater.hidden = true
+  backgroundMove.hidden = true
   backgroundCredit.textContent = '程序生成场景 · 均衡/极致画质下显示水面倒影'
 }
 function selectBundledBackground(id: string) {
@@ -437,19 +486,66 @@ function selectBundledBackground(id: string) {
   }
   applyRealBackground(background.url, `实景摄影：${background.photographer} · ${background.location} · Unsplash`)
 }
-backgroundSelect.addEventListener('change', () => selectBundledBackground(backgroundSelect.value))
+const USER_BACKGROUND_ID = 'my-photo'
+let userPhoto: UserBackground | null = null
+function rememberBackground(id: string) {
+  try { localStorage.setItem('fire-realm-background', id) } catch { /* 无痕模式下不记忆 */ }
+}
+function showUserPhoto() {
+  if (!userPhoto) return
+  applyRealBackground(URL.createObjectURL(userPhoto.blob), `我的照片：${userPhoto.name}（只保存在本机）`, true)
+}
+function addUserPhotoOption() {
+  if (!backgroundSelect.querySelector(`option[value="${USER_BACKGROUND_ID}"]`)) backgroundSelect.add(new Option('我的照片', USER_BACKGROUND_ID), 1)
+}
+// 暗度、照片位置和水面设置也记住，下次打开不用重调。
+const SETTINGS_KEY = 'fire-realm-background-settings'
+const rememberedControls = [backgroundDimmerRange, positionRange, waterToggle, waterHeight]
+function saveBackgroundSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(rememberedControls.map(control => control.type === 'checkbox' ? control.checked : control.value))) } catch { /* 无痕模式下不记忆 */ }
+}
+function setRememberedControl(control: HTMLInputElement, value: unknown) {
+  if (control.type === 'checkbox') control.checked = value === true
+  else if (typeof value === 'string') control.value = value
+  control.dispatchEvent(new Event('input'))
+}
+try {
+  const stored: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null')
+  if (Array.isArray(stored)) {
+    // 拖水面高度会自动勾选倒影，所以勾选框放在最后恢复。
+    for (const index of [0, 1, 3, 2]) setRememberedControl(rememberedControls[index], stored[index])
+  }
+} catch { /* 读不到就用默认 */ }
+for (const control of rememberedControls) control.addEventListener('input', saveBackgroundSettings)
+/** 换了另一张照片时，位置回到居中。 */
+function centerBackground() {
+  setRememberedControl(positionRange, '50')
+}
+backgroundSelect.addEventListener('change', () => {
+  centerBackground()
+  rememberBackground(backgroundSelect.value)
+  if (backgroundSelect.value === USER_BACKGROUND_ID) showUserPhoto()
+  else selectBundledBackground(backgroundSelect.value)
+})
 backgroundUpload.addEventListener('click', () => backgroundFile.click())
-backgroundFile.addEventListener('change', () => {
+backgroundFile.addEventListener('change', async () => {
   const file = backgroundFile.files?.[0]
   if (!file) return
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    backgroundCredit.textContent = '仅支持 JPG、PNG、WebP 实景照片'
-    backgroundFile.value = ''
+  backgroundFile.value = ''
+  backgroundCredit.textContent = '正在处理照片…'
+  try {
+    userPhoto = { blob: await preparePhoto(file), name: file.name }
+  } catch {
+    backgroundCredit.textContent = '这张照片打不开，请换一张 JPG 或 PNG 照片'
     return
   }
-  const objectUrl = URL.createObjectURL(file)
-  applyRealBackground(objectUrl, `用户上传实景：${file.name}`, true)
-  backgroundSelect.selectedIndex = -1
+  addUserPhotoOption()
+  centerBackground()
+  backgroundSelect.value = USER_BACKGROUND_ID
+  rememberBackground(USER_BACKGROUND_ID)
+  showUserPhoto()
+  // 存不下（空间不足、无痕模式）也照样能用，只是下次要重新上传。
+  void saveUserBackground(userPhoto).catch(() => undefined)
 })
 let viewingMode = false
 function enterViewingMode() {
@@ -508,10 +604,22 @@ cinemaPass.uniforms.uFlashColor.value = skyFlashColor
 cinemaPass.uniforms.uLingerColor.value = lingerColor
 cinemaPass.uniforms.uBurst.value = new THREE.Vector2(0.5, 0.65)
 cinemaPass.uniforms.uNoise.value = createNoiseTexture()
+cinemaPass.uniforms.uSkyline.value = createSkylineTexture()
 composer.addPass(new OutputPass())
 stage.prepend(renderer.domElement)
 backgroundSelect.value = CINEMA_BACKGROUND_ID
 selectCinemaBackground()
+// 恢复上次选的背景。
+void loadUserBackground().catch(() => null).then(photo => {
+  if (photo) { userPhoto = photo; addUserPhotoOption() }
+  let saved: string | null = null
+  try { saved = localStorage.getItem('fire-realm-background') } catch { /* 读不到就用默认 */ }
+  if (!saved || saved === CINEMA_BACKGROUND_ID || backgroundSelect.value !== CINEMA_BACKGROUND_ID) return
+  if (saved === USER_BACKGROUND_ID && !userPhoto) return
+  backgroundSelect.value = saved
+  if (saved === USER_BACKGROUND_ID) showUserPhoto()
+  else selectBundledBackground(saved)
+})
 
 scene.add(new THREE.AmbientLight(0x9aa9ff, 0.5))
 const pointLight = new THREE.PointLight(0x5278ff, 18, 100)
@@ -730,9 +838,12 @@ const tint = () => selectedColor === AUTO_COLOR ? '#ffbd65' : selectedColor
 /** 组合与连发烟花按开花次序换色。 */
 const shellShots = new Map<string, number>()
 /** 即使是“干净”的星点也带一小段光痕；星头缩小，避免颗粒感。 */
-const MIN_STREAK = 1.4
+const MIN_STREAK = 2
 const HEAD_SCALE = 0.68
-const STREAK_BRIGHTNESS = 1.9
+const STREAK_BRIGHTNESS = IS_TOUCH_DEVICE ? 3 : 2.2
+// 手机屏幕上的光丝要更宽、更长才看得出拖尾（几乎不增加负担）。
+const STREAK_WIDTH = IS_TOUCH_DEVICE ? 1.7 : 1
+const STREAK_STRETCH = IS_TOUCH_DEVICE ? 1.5 : 1.15
 const COLOR_CHANGE_TARGET = new THREE.Color('#75dfff')
 let selectedPresetId = 'peony'
 let drawingMode = false
@@ -957,7 +1068,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
     cloud.flash = light
     cloud.flashColor.copy(burstColor)
   }
-  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : IS_TOUCH_DEVICE ? 15 : 21, vertexColors: true, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
+  const material = new THREE.PointsMaterial({ map: smokeTexture, color: smokeTint, size: isCustom ? 4 : IS_TOUCH_DEVICE ? 15 : 21, vertexColors: true, transparent: true, opacity: IS_TOUCH_DEVICE ? 0.09 : 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped })
   let smokeShader: SmokeCloud['shader']
   material.onBeforeCompile = shader => {
     const injected = injectSmokeAttributes(shader.vertexShader, shader.fragmentShader)
@@ -1138,6 +1249,10 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   group.add(lineCloud)
 
   const particleColors: THREE.Color[] = []
+  // 花心：每五颗星里有一颗飞得近、颜色不同，和外层同时开出两层。
+  const coreColor = ownColors && depth === 0 && !sampler ? shell.core : undefined
+  const isCore = (i: number) => coreColor !== undefined && i % 5 === 0
+  const coreLook = shell && { ...shell, change: undefined }
   const directions: THREE.Vector3[] = []
   for (let i = 0; i < count; i++) {
     const sample = getFireworkDirection(preset.pattern, i, count, random(), random(), depth)
@@ -1147,6 +1262,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
     const d = drawn
       ? new THREE.Vector3(drawn[0], drawn[1], 0)
       : new THREE.Vector3(...sample.direction).multiplyScalar(sample.speedScale)
+    if (isCore(i)) d.multiplyScalar(0.42)
     directions.push(d)
     const pistilCoreCount = Math.max(1, Math.round(count * 0.3))
     const c = ownColors
@@ -1157,6 +1273,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
           ? color.clone().lerp(new THREE.Color('#f4f8ff'), 0.45 + random() * 0.35)
           : color.clone().lerp(new THREE.Color('#fff0cf'), random() * 0.28)
     if (colorAt) c.set(colorAt(i, count))
+    if (isCore(i)) c.set(coreColor!)
     particleColors.push(c)
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
   }
@@ -1181,7 +1298,7 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
         position.y += (random() - 0.5) * 0.3
       }
     }
-    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell ? Math.max(shell.tail, MIN_STREAK) : preset.trailScale, look: shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, drawn: Boolean(colorAt), baseSizeScale: starSizes[i] * (shell ? shell.size * HEAD_SCALE : 1) * (colorAt ? 1.25 : 1) })
+    particles.push({ position, velocity, life: maxLife, color: particleColors[i], group, index: i, flickerId: nextParticleFlickerId++, trail: Array.from({ length: TRAIL_POINT_COUNT }, () => new THREE.Vector3()), trailCursor: 0, trailCount: 0, trailAccumulator: 0, depth, hasSplit: false, presetId: preset.id, pattern: preset.pattern, age: 0, maxLife, trailScale: shell ? Math.max(shell.tail, MIN_STREAK) : preset.trailScale, look: isCore(i) ? coreLook : shell, displayColor: particleColors[i].clone(), custom: isCustomBurst, drawn: Boolean(colorAt), baseSizeScale: starSizes[i] * (shell ? shell.size * HEAD_SCALE : 1) * (colorAt ? 1.25 : 1) })
   }
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
@@ -1313,6 +1430,20 @@ function getHorizontalSpread() {
   return THREE.MathUtils.clamp(camera.aspect / 1.6, 0.3, 1)
 }
 
+/** 地面烟花的落脚高度：不低于 lowest，并保证底座不被底部按钮挡住。 */
+function groundLevel(z: number, lowest: number) {
+  const canvasRect = renderer.domElement.getBoundingClientRect()
+  const bar = document.querySelector('#stage-toolbar')?.getBoundingClientRect()
+  if (!bar?.height || !canvasRect.height) return lowest
+  // 工具条上方还有提示条和画笔按钮，所以多留 100 像素。
+  const clearY = bar.top - canvasRect.top - 100
+  camera.updateMatrixWorld()
+  raycaster.setFromCamera(pointer.set(0, 1 - (2 * clearY) / canvasRect.height), camera)
+  const { origin, direction } = raycaster.ray
+  const y = origin.y + direction.y * ((z - origin.z) / direction.z)
+  return Number.isFinite(y) ? THREE.MathUtils.clamp(y, lowest, lowest + 8) : lowest
+}
+
 function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHorizontalSpread(), 14, -12 - random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
@@ -1325,16 +1456,17 @@ function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHo
     if (pendingLaunches.length + shots.length > MAX_PENDING_LAUNCHES) return
     for (const shot of shots) pendingLaunches.push({ delay: shot.delay, target: target.clone().add(new THREE.Vector3(shot.offsetX * getHorizontalSpread(), 0, 0)), presetId: preset.id, velocityX: shot.velocityX * getHorizontalSpread() })
   } else if (preset.launchMode === 'mine') {
-    const ground = target.clone(); ground.y = -14
+    const ground = target.clone(); ground.y = groundLevel(ground.z, -14)
     burst(ground, 0, preset.id)
   } else if (preset.launchMode === 'ground' && preset.groundEffect) {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
     const config = GROUND_EFFECTS[preset.groundEffect]
     const position = new THREE.Vector3(preset.groundEffect === 'waterfall' ? 0 : target.x * 0.6, config.height + (1 - getHorizontalSpread()) * 4, config.depth)
+    if (preset.groundEffect === 'spinner') position.y = groundLevel(position.z, position.y) + 1.5
     fountainEmitters.push({ position, remaining: config.duration, accumulator: config.interval, presetId: preset.id, effect: preset.groundEffect, elapsed: 0 })
   } else if (preset.launchMode === 'fountain') {
     if (fountainEmitters.length >= MAX_FOUNTAIN_EMITTERS) return
-    const ground = target.clone(); ground.y = -14
+    const ground = target.clone(); ground.y = groundLevel(ground.z, -14)
     fountainEmitters.push({ position: ground, remaining: 2.8, accumulator: 0, presetId: preset.id, elapsed: 0 })
   } else {
     // 普通空中礼花弹也必须先从地面升空，再在目标高度绽放。
@@ -1481,9 +1613,14 @@ const SIMULATION_STEP_SECONDS = 1 / 120
 const MAX_FRAME_DELTA_SECONDS = 0.25
 let simulationAccumulator = 0
 let simulationElapsed = 0
+let ratioResizePending = false
 
 function animate() {
   requestAnimationFrame(animate)
+  if (ratioResizePending) {
+    ratioResizePending = false
+    resize()
+  }
   const frameDelta = Math.min(clock.getDelta(), MAX_FRAME_DELTA_SECONDS)
   if (!paused) simulationAccumulator += frameDelta
   if (!paused) {
@@ -1735,7 +1872,7 @@ function animate() {
         p.velocity.z += lateralZ * dt
       }
       p.trailAccumulator = safeFinite(p.trailAccumulator + dt)
-      const trailInterval = getFireworkTrailSampleInterval(p.pattern) * (p.look ? (p.look.tail > 0 ? p.look.tailLength : 0.9) : 1)
+      const trailInterval = getFireworkTrailSampleInterval(p.pattern) * (p.look ? (p.look.tail > 0 ? p.look.tailLength : 1.1) : 1) * (p.drawn ? 1 : STREAK_STRETCH)
       if (p.trailAccumulator >= trailInterval) {
         p.trailAccumulator %= trailInterval
         p.trailCursor = (p.trailCursor + 1) % TRAIL_POINT_COUNT
@@ -1787,6 +1924,34 @@ function animate() {
       }
       if (p.drawn && p.age > 0.3) tipBoost *= Math.sin(simulationElapsed * 17 + p.flickerId * 5.9) > 0.35 ? 2.4 : 0.85
       dirtyGroups.add(p.group)
+      // 垂柳、锦冠这类又长又密的光丝容易叠成一团白光：压低亮度；刚炸开挤在一起时再压一些。
+      const longTail = p.pattern === 'willow' || p.pattern === 'kamuro' || p.pattern === 'horsetail' || p.pattern === 'brocade'
+      const streakLevel = (longTail ? 0.45 : 1) * (0.5 + 0.5 * Math.min(1, p.age / 0.7))
+      // 熄灭前的细碎闪光。
+      if (p.look?.sparkle && lifeRatio < 0.24 && p.index % 3 === 0) {
+        for (let n = sparkCount(9, dt); n > 0; n--) {
+          emitSpark(p.position.x + (Math.random() - 0.5) * 0.9, p.position.y + (Math.random() - 0.5) * 0.9, p.position.z, 0, -0.6, 0, 0.07 + Math.random() * 0.1, [2.2, 2, 1.6], 0, 0)
+        }
+      }
+      // 响雷花纹：星体后半段在周围不断炸出小白花，形成“噼里啪啦”的一片。
+      if (p.pattern === 'crackle' && lifeRatio < 0.5 && p.index % 3 === 0) {
+        for (let n = sparkCount(5, dt); n > 0; n--) {
+          const x = p.position.x + (Math.random() - 0.5) * 2.4
+          const y = p.position.y + (Math.random() - 0.5) * 2.4
+          // 长短、角度都随机的几根细碎火星，避免画成整齐的十字。
+          for (let ray = 0; ray < 5; ray++) {
+            const angle = Math.random() * Math.PI * 2
+            const speed = 3 + Math.random() * 8
+            emitSpark(x, y, p.position.z, Math.cos(angle) * speed, Math.sin(angle) * speed, 0, 0.06 + Math.random() * 0.1, [2.6, 2.1, 1.1], 0, 3, 0.05)
+          }
+        }
+      }
+      // 蜜蜂：每隔一颗留下细碎光痕，看得出乱飞的路线。
+      if (p.presetId === 'bees' && lifeRatio > 0.15 && p.index % 2 === 0) {
+        for (let n = sparkCount(18, dt); n > 0; n--) {
+          emitSpark(p.position.x, p.position.y, p.position.z, p.velocity.x * 0.4, p.velocity.y * 0.4, p.velocity.z * 0.4, 0.35 + Math.random() * 0.25, [p.color.r * 2.6, p.color.g * 2.6, p.color.b * 2.6], 0, 4, 0.14)
+        }
+      }
       // 棕榈主枝一路洒下金屑，才有粗壮、毛糙的树干质感。
       if (p.pattern === 'palm' && lifeRatio > 0.3) {
         for (let n = sparkCount(16, dt); n > 0; n--) {
@@ -1811,7 +1976,7 @@ function animate() {
         const b = j < p.trailCount ? p.trail[(p.trailCursor - j + TRAIL_POINT_COUNT) % TRAIL_POINT_COUNT] : undefined
         const vertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 12
         const valid = Boolean(a && b) && isFiniteVector3(a!) && isFiniteVector3(b!) && Number.isFinite(a!.distanceToSquared(b!)) && a!.distanceToSquared(b!) > 1e-10
-        const trailFade = valid ? fade * (p.drawn ? 0.55 : p.look ? STREAK_BRIGHTNESS : 1) * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
+        const trailFade = valid ? fade * (p.drawn ? 0.55 : p.look ? STREAK_BRIGHTNESS * streakLevel : 1) * getFireworkTrailIntensity(p.trailScale, j, TRAIL_SEGMENT_COUNT) * getFireworkTrailProfile(p.pattern, j, TRAIL_SEGMENT_COUNT, p.life / p.maxLife) : 0
         if (valid && ribbonTrailsEnabled) {
           // No per-segment Vector3/array allocations: this loop runs for every particle at 120 Hz.
           trailTangentScratch.subVectors(a!, b!)
@@ -1822,7 +1987,7 @@ function animate() {
           if (trailSideScratch.lengthSq() < 1e-12) trailSideScratch.set(1, 0, 0)
           else trailSideScratch.normalize()
           const sideX = trailSideScratch.x, sideY = trailSideScratch.y, sideZ = trailSideScratch.z
-          const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale)
+          const width = getFireworkTrailWidth(p.pattern, j, TRAIL_SEGMENT_COUNT, p.trailScale) * (longTail ? 1 : STREAK_WIDTH)
           const halfWidth = width * 0.5
           const ax = a!.x + sideX * halfWidth, ay = a!.y + sideY * halfWidth, az = a!.z + sideZ * halfWidth
           const bx = a!.x - sideX * halfWidth, by = a!.y - sideY * halfWidth, bz = a!.z - sideZ * halfWidth
@@ -1844,7 +2009,9 @@ function animate() {
           trailPositionAttr.setXYZ(vertex + 11, dx, dy, dz)
           for (let k = 0; k < 12; k++) {
             const tint = TRAIL_VERTEX_TINTS[k] * trailFade
-            trailColorAttr.setXYZ(vertex + k, clampFireworkHdrChannel(displayColor.r * tint), clampFireworkHdrChannel(displayColor.g * tint), clampFireworkHdrChannel(displayColor.b * tint))
+            // 靠近星头的光丝发白发热，往后才是本色。
+            const hot = !longTail && TRAIL_VERTEX_TINTS[k] === 1 ? (j === 0 ? 0.5 : j === 1 ? 0.22 : 0) : 0
+            trailColorAttr.setXYZ(vertex + k, clampFireworkHdrChannel((displayColor.r + (1 - displayColor.r) * hot) * tint), clampFireworkHdrChannel((displayColor.g + (0.92 - displayColor.g) * hot) * tint), clampFireworkHdrChannel((displayColor.b + (0.8 - displayColor.b) * hot) * tint))
           }
         } else {
           for (let k = 0; k < 12; k++) {
@@ -1944,7 +2111,13 @@ function animate() {
     // 水面线跟随摄像机视角。
     waterlineScratch.set(0, -14, -30).project(camera)
     cinemaPass.uniforms.uHorizon.value = THREE.MathUtils.clamp((waterlineScratch.y + 1) / 2, 0.08, 0.45)
+    cinemaPass.uniforms.uWater.value = cinemaPass.uniforms.uPhoto.value && !waterToggle.checked ? 0 : 1
+    if (cinemaPass.uniforms.uPhoto.value) cinemaPass.uniforms.uHorizon.value = Number(waterHeight.value) / 100
     cinemaPass.uniforms.uTime.value = simulationElapsed
+    // 用照片当背景时不叠加假星星。
+    stars.visible = !cinemaPass.uniforms.uPhoto.value
+    // 照片上也不叠加地面网格。
+    floor.visible = !viewingMode && !cinemaPass.uniforms.uPhoto.value
     if (!paused) cinemaPass.uniforms.uFlash.value = decaySkyFlash(cinemaPass.uniforms.uFlash.value as number, skyFlashClock.getDelta())
     else skyFlashClock.getDelta()
     cinemaPass.uniforms.uAspect.value = camera.aspect
@@ -1980,7 +2153,8 @@ function animate() {
     adaptiveDprState = adaptiveStep.state
     if (Math.abs(adaptiveStep.nextPixelRatio - renderer.getPixelRatio()) >= 0.01) {
       adaptivePixelRatio = adaptiveStep.nextPixelRatio
-      resize()
+      // 改清晰度会清空画布，留到下一帧绘制前再做，避免画面闪黑。
+      ratioResizePending = true
     }
     fpsFrames = 0
     fpsLastTime = now

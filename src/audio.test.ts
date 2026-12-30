@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIREWORK_PRESETS } from './fireworks'
-import { getBurstSoundFile, getRocketSoundFile, getSoundFamily, SOUND_FAMILY } from './audio'
+import { getBurstSoundFile, getRocketSoundFile, getSoundFamily, getSoundTone, SOUND_FAMILY } from './audio'
 
 describe('真实烟花录音映射', () => {
   it('每一种烟花预设都有明确的声音分类', () => {
@@ -21,6 +21,11 @@ describe('真实烟花录音映射', () => {
     expect(new Set(displayPresets).size).toBeGreaterThan(1)
     // Repeated launches of one preset cycle through the four available cuts.
     expect(new Set([0, 1, 2, 3].map(index => getBurstSoundFile('willow', index))).size).toBe(4)
+  })
+
+  it('同一段录音按弹型区分音调', () => {
+    expect(getSoundTone('bees')).toBeGreaterThan(getSoundTone('peony'))
+    expect(getSoundTone('kamuro')).toBeLessThan(getSoundTone('peony'))
   })
 
   it('火箭升空使用单独的真实升空录音', () => {

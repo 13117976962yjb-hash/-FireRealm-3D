@@ -37,23 +37,27 @@ export function createPlumes(center: [number, number, number], count: number, wi
   const centers = Array.from({ length: clusters }, (_, i) => {
     const across = clusters === 1 ? 0 : i / (clusters - 1) - 0.5
     return {
-      x: center[0] + across * width + (random() - 0.5) * width * 0.12,
-      y: center[1] + (random() - 0.5) * 9 + Math.cos(across * Math.PI) * 1.6,
+      x: center[0] + across * width + (random() - 0.5) * width * 0.22,
+      y: center[1] + (random() - 0.5) * 13 + Math.cos(across * Math.PI) * 1.6,
       z: center[2] + (random() - 0.5) * 5,
-      delay: random() * 0.7,
+      delay: random() * 1.1,
+      // 每一团云大小不同、偏向一种主色，看起来才不像等距排开的复制品。
+      size: 0.6 + random() * 0.75,
+      tint: Math.floor(random() * PLUME_COLORS.length) % PLUME_COLORS.length,
+      lean: (random() - 0.5) * 3.5,
     }
   })
   return Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => {
     const c = centers[i % clusters]
     const angle = random() * Math.PI * 2
-    const speed = 4 + random() * 7
+    const speed = (3 + random() * 8) * c.size
     return {
       x: c.x, y: c.y, z: c.z,
-      vx: Math.cos(angle) * speed,
+      vx: Math.cos(angle) * speed + c.lean,
       vy: Math.sin(angle) * speed * 0.85 + 1.6,
       vz: (random() - 0.5) * 3,
-      delay: c.delay + random() * 0.12,
-      color: Math.floor(random() * PLUME_COLORS.length) % PLUME_COLORS.length,
+      delay: c.delay + random() * 0.22,
+      color: random() < 0.55 ? c.tint : Math.floor(random() * PLUME_COLORS.length) % PLUME_COLORS.length,
       sparkle: random() < 0.22,
       seed: random(),
     }

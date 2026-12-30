@@ -558,3 +558,12 @@ html.firework-immersive #sketch-open{display:none}
 /* 演出结束后的小保存按钮：不挡画面，几秒后自动消失。 */
 .result-chip{position:absolute;z-index:9;right:14px;top:64px;min-height:36px;padding:0 14px;border:1px solid rgba(219,190,145,.4);border-radius:18px;background:rgba(7,13,25,.72);backdrop-filter:blur(10px);color:#ead4b2;font-size:12px;cursor:pointer}
 .result-chip[hidden]{display:none}
+
+/* 换背景：按钮与浮层 */
+#background-open{position:absolute;left:20px;bottom:170px;z-index:15;min-height:40px;padding:0 14px;border:1px solid #9fc2ff66;border-radius:999px;background:#0b1426cc;color:#dbe7ff;font-size:12px;cursor:pointer;backdrop-filter:blur(8px)}
+.background-sheet{position:absolute;z-index:20;left:12px;top:64px;width:min(340px,calc(100% - 24px));max-height:calc(100% - 180px);overflow:auto;padding:10px;border:1px solid #ffffff2b;border-radius:14px;background:#070d1bf0;backdrop-filter:blur(14px)}
+.background-sheet .background-dimmer{margin:9px 0 0}
+.background-check{display:flex;align-items:center;gap:6px}
+.background-dimmer .background-check input{grid-column:auto;width:auto;margin:0}
+@media(max-width:680px){#background-open{left:12px;bottom:112px}.firework-viewing #background-open{bottom:118px}#app:not(.panel-collapsed) #background-open{display:none}}
+html.firework-immersive #background-open,html.firework-immersive .background-sheet{display:none}
