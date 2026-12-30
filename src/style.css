@@ -547,3 +547,8 @@ html.firework-immersive #sketch-open{display:none}
 html.firework-immersive #background-open,html.firework-immersive .background-sheet{display:none}
 .background-sheet{max-height:calc(100% - 170px);z-index:21}
 .background-done{position:sticky;bottom:-10px;width:100%;min-height:38px;margin-top:9px;border:0;border-radius:9px;background:linear-gradient(110deg,#f2c17b,#d99552);color:#20170e;font-size:12px;font-weight:700}
+
+/* 触屏设备：动画画布上的毛玻璃每帧都要重新模糊，很耗性能。 */
+@media (pointer: coarse) {
+  *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
