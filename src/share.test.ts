@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import type { GalleryWork } from './gallery'
+import { decodeShareCode, encodeShareCode, thinStrokes } from './share'
+
+const work: GalleryWork = {
+  schemaVersion: 1, kind: 'custom', id: 'w', title: '新年快乐', createdAt: 1,
+  thumbnail: 'data:image/jpeg;base64,AA==', strokes: [[[-0.5, 0.25], [1, -1]]],
+  presetId: 'peony', color: '#ffbd65', power: 2, quality: '均衡',
+}
+
+describe('share links', () => {
+  it('round-trips a drawing with a Chinese title', async () => {
+    const decoded = await decodeShareCode(await encodeShareCode(work))
+    expect(decoded).toMatchObject({ kind: 'custom', title: '新年快乐', strokes: work.strokes, power: 2, color: '#ffbd65' })
+  })
+
+  it('rejects damaged or hostile input', async () => {
+    for (const code of ['', 'zzzz', 'x123', 'j' + btoa('{"v":1}'), 'j'.repeat(40_000)]) {
+      expect(await decodeShareCode(code)).toBeNull()
+    }
+    expect(await decodeShareCode(await encodeShareCode({ ...work, color: 'red' }))).toBeNull()
+    expect(await decodeShareCode(await encodeShareCode({ ...work, power: 1.5 }))).toBeNull()
+  })
+
+  it('thins very large drawings but keeps stroke ends', () => {
+    const long = Array.from({ length: 1000 }, (_, i) => [i / 1000, 0] as [number, number])
+    const [thinned] = thinStrokes([long], 100)
+    expect(thinned.length).toBeLessThanOrEqual(101)
+    expect(thinned.at(-1)).toEqual(long.at(-1))
+  })
+})

@@ -31,6 +31,7 @@ import { buildSketch, getSpeedForDistance, type Sketch, type SketchStroke } from
 import { setupSketchMode } from './sketch-ui'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, cancelPendingSounds, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
+import { decodeShareCode, encodeShareCode, SHARE_PREFIX } from './share'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
 
 type Quality = '省电' | '均衡' | '极致'
@@ -115,7 +116,7 @@ root.innerHTML = `
           <img id="result-preview" alt="本场烟花作品截图" />
           <label for="result-title">作品名称</label><input id="result-title" maxlength="40" value="我的烟花作品" />
           <p id="result-status" class="overlay-status">演出已结束。保存后可在作品库查看并重播。</p>
-          <div class="overlay-actions"><button id="result-save" class="overlay-primary" type="button">保存到作品库</button><button id="result-replay" type="button">重新发射</button><button id="result-gallery" type="button">打开作品库</button><button id="result-create" type="button">继续创作</button></div>
+          <div class="overlay-actions"><button id="result-save" class="overlay-primary" type="button">保存到作品库</button><button id="result-replay" type="button">重新发射</button><button id="result-share" type="button">分享链接</button><button id="result-gallery" type="button">打开作品库</button><button id="result-create" type="button">继续创作</button></div>
         </section>
         <section id="gallery-panel" class="overlay-panel gallery-panel" hidden aria-label="作品库">
           <div class="gallery-heading"><div><div class="overlay-eyebrow">MY FIREWORKS</div><h2>作品库</h2></div><button id="gallery-close" type="button">关闭</button></div>
@@ -2345,7 +2346,11 @@ async function openGallery() {
           status.textContent = error instanceof Error ? error.message : '删除失败。'
         }
       })
-      actions.append(replay, remove)
+      const share = document.createElement('button')
+      share.type = 'button'
+      share.textContent = '分享'
+      share.addEventListener('click', () => { void shareWork(work, status) })
+      actions.append(replay, share, remove)
       details.append(title, date, actions)
       card.append(image, details)
       list.append(card)
@@ -2407,6 +2412,31 @@ document.querySelector('#result-replay')!.addEventListener('click', () => {
     color: current.color, power: current.power, quality: current.quality,
   }
   replayGalleryWork(work)
+})
+async function shareWork(work: GalleryWork, status: HTMLElement) {
+  try {
+    const link = location.origin + location.pathname + SHARE_PREFIX + await encodeShareCode(work)
+    try {
+      await navigator.clipboard.writeText(link)
+      status.textContent = '分享链接已复制，发给朋友打开即可观看。'
+    } catch {
+      window.prompt('请复制下面的分享链接：', link)
+    }
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : '生成分享链接失败。'
+  }
+}
+document.querySelector('#result-share')!.addEventListener('click', () => {
+  if (!fireworkSession) return
+  const current = fireworkSession
+  void shareWork({
+    schemaVersion: 1, id: 'share-current', kind: current.kind,
+    ...(current.showPlanId ? { showPlanId: current.showPlanId } : {}),
+    title: document.querySelector<HTMLInputElement>('#result-title')!.value.trim() || '我的烟花',
+    createdAt: Date.now(), thumbnail: 'data:image/jpeg;base64,AA==',
+    strokes: cloneDrawing(current.strokes), presetId: current.presetId,
+    color: current.color, power: current.power, quality: current.quality,
+  }, document.querySelector<HTMLElement>('#result-status')!)
 })
 document.querySelector('#result-create')!.addEventListener('click', () => {
   resetFireworkSession()
@@ -3105,3 +3135,35 @@ for (const flash of burstFlashes.splice(0)) {
   scene.remove(flash.sprite)
   flash.material.dispose()
 }
+
+// 打开别人发来的分享链接：先问一下，点击后再播放（浏览器要求点击后才能出声）。
+async function openSharedLink() {
+  if (!location.hash.startsWith(SHARE_PREFIX)) return
+  const work = await decodeShareCode(location.hash.slice(SHARE_PREFIX.length))
+  history.replaceState(null, '', location.pathname + location.search)
+  document.querySelector('#shared-panel')?.remove()
+  const panel = document.createElement('section')
+  panel.id = 'shared-panel'
+  panel.className = 'overlay-panel result-panel'
+  const title = document.createElement('h2')
+  title.textContent = work ? '收到烟花：' + work.title : '这个分享链接无法打开'
+  const actions = document.createElement('div')
+  actions.className = 'overlay-actions'
+  if (work) {
+    const play = document.createElement('button')
+    play.type = 'button'
+    play.className = 'overlay-primary'
+    play.textContent = '观看'
+    play.addEventListener('click', () => { panel.remove(); unlockAudio(); replayGalleryWork(work) })
+    actions.append(play)
+  }
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.textContent = '关闭'
+  close.addEventListener('click', () => panel.remove())
+  actions.append(close)
+  panel.append(title, actions)
+  stage.append(panel)
+}
+window.addEventListener('hashchange', () => { void openSharedLink() })
+void openSharedLink()
