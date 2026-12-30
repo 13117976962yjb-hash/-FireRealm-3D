@@ -177,7 +177,7 @@ export function createPlumeSystem(scene: THREE.Scene) {
             linePos.setXYZ(l, path[n][0] + path[n][3] * off, path[n][1] + path[n][4] * off - u * u * 0.35 * (1 + wiggle * 0.5), path[n][2])
             // 靠近星头处偏奶白，向后逐渐转为本色并淡出。
             const warm = Math.max(0, 1 - u * 5) * 0.7
-            lineColor.setXYZW(l, color.r + (cream.r - color.r) * warm, color.g + (cream.g - color.g) * warm, color.b + (cream.b - color.b) * warm, fade * 0.42 * Math.max(0, 1 - (u / reachLimit) ** 2) * (0.55 + 0.45 * Math.abs(wiggle)))
+            lineColor.setXYZW(l, color.r + (cream.r - color.r) * warm, color.g + (cream.g - color.g) * warm, color.b + (cream.b - color.b) * warm, fade * 0.32 * Math.max(0, 1 - (u / reachLimit) ** 2) * (0.55 + 0.45 * Math.abs(wiggle)))
             l++
           }
         }
@@ -187,8 +187,8 @@ export function createPlumeSystem(scene: THREE.Scene) {
         const head = j === 0 ? 1 : 0
         const mix = head ? 0.75 : 0
         puffPos.setXYZ(p, path[j][0], path[j][1] - u * u * 0.35, path[j][2])
-        puffColor.setXYZW(p, color.r + (cream.r - color.r) * mix, color.g + (cream.g - color.g) * mix, color.b + (cream.b - color.b) * mix, fade * (head ? 0.45 : 0.065 * (1 - u * 0.8)))
-        puffSize.setX(p, head ? 0.8 : 1.3 + spread * u * 2.6)
+        puffColor.setXYZW(p, color.r + (cream.r - color.r) * mix, color.g + (cream.g - color.g) * mix, color.b + (cream.b - color.b) * mix, fade * (head ? 0.3 : 0.045 * (1 - u * 0.8)))
+        puffSize.setX(p, head ? 0.55 : 0.9 + spread * u * 1.9)
         p++
       }
       for (let k = 0; k < 8; k++) {

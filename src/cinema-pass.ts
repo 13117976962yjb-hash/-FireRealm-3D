@@ -82,14 +82,13 @@ export const CINEMA_SHADER = {
       float height = uv.y - uHorizon;
       vec3 color = texture2D(tDiffuse, uv).rgb;
       vec3 glow = uFlashColor * uFlash;
-      // 照片背景：烟花把照片里的景物照亮，离爆点越近越亮。
+      // 照片背景：只把爆点附近和低处景物轻轻照亮，不让整张照片变色。
       if (uPhoto > 0.5) {
         vec2 from = vec2((uv.x - uBurst.x) * uAspect, uv.y - uBurst.y);
-        float near = exp(-dot(from, from) * 5.0);
-        // 闪光之外再留一层慢慢退去的余光，照亮的过程才看得清。
-        vec3 light = glow + uLingerColor * uLinger * 0.3;
-        vec3 scene = min(color, vec3(0.5));
-        return color + scene * light * (1.0 + 4.0 * near + 2.0 * exp(-max(height, 0.0) * 7.0)) + light * 0.008 * near;
+        float near = exp(-dot(from, from) * 9.0);
+        vec3 light = glow + uLingerColor * uLinger * 0.12;
+        float amount = 0.55 * near + 0.3 * exp(-max(height, 0.0) * 9.0);
+        return color + min(color, vec3(0.35)) * light * amount + light * 0.002 * near;
       }
       color += vec3(0.006, 0.009, 0.022) * exp(-height * 6.0);
       // 光只照亮爆点周围和低空薄雾，远处的夜空保持深黑。

@@ -8,7 +8,8 @@ import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js'
 import { getBurstFlashVisual } from './burst-flash'
 import { CINEMA_SHADER, createNoiseTexture } from './cinema-pass'
 import { createSkylineTexture } from './skyline'
-import { loadUserBackground, preparePhoto, saveUserBackground, type UserBackground } from './user-background'
+import { pinPrograms } from './program-cache'
+import { loadUserBackground, measureSkyBrightness, preparePhoto, saveUserBackground, suggestDimming, type UserBackground } from './user-background'
 import { addSkyFlash, decaySkyFlash } from './sky-flash'
 import { createPlumeSystem, PLUME_COLORS } from './plumes'
 import { createSparkSystem } from './sparks'
@@ -31,7 +32,6 @@ import { setupSketchMode } from './sketch-ui'
 import { unlockAudio, playBurstSound, playRocketLaunchSound, cancelPendingSounds, toggleSound } from './audio'
 import { deleteGalleryWork, listGalleryWorks, saveGalleryWork, type GalleryWork } from './gallery'
 import { REAL_SCENE_BACKGROUNDS } from './backgrounds'
-import { AI_FIREWORK_PRODUCTION_BRIEFS, FIREWORK_MEDIA_ASSETS, FIREWORK_MEDIA_CATEGORIES, getFireworkMediaStatusCounts } from './firework-media'
 
 type Quality = '省电' | '均衡' | '极致'
 type FireworkSession = { kind: 'single' | 'custom' | 'show'; strokes: DrawingStroke[]; presetId: string; color: string; power: number; quality: Quality; showPlanId?: string }
@@ -160,16 +160,6 @@ root.innerHTML = `
             <p class="scene-description" id="image-status">图片只在本机浏览器处理，不会上传服务器；预览显示原图，轮廓在本机提取。</p>
           </div>
         </div>
-        <div class="control-block media-library-block">
-          <div class="label-row"><label>真实烟花高清素材库</label><span class="subtle">逐条核验，未达标不入库</span></div>
-          <div id="media-library-summary" class="media-library-summary"></div>
-          <div class="media-library-details">
-            <h4>分类目录与候选来源</h4>
-            <div id="media-library-categories" class="media-library-categories"></div>
-            <div id="media-library-candidates" class="media-library-candidates"></div>
-          </div>
-          <p class="scene-description">候选来源不等于已导入素材。只有完成授权核验、4K画质检查、完整时间轴和独立音效匹配后，才会标记为可用。</p>
-        </div>
         <div class="control-block">
           <div class="label-row"><label for="firework-preset">程序化烟花预设</label><span class="subtle">用于补充与手绘效果</span></div>
           <select id="firework-preset" aria-label="选择烟花效果"></select>
@@ -229,50 +219,11 @@ root.innerHTML = `
   </main>
 `
 
-const mediaCounts = getFireworkMediaStatusCounts()
-const mediaSummary = document.querySelector<HTMLElement>('#media-library-summary')!
-mediaSummary.innerHTML = '<strong>' + mediaCounts.ready + ' 已验收可用</strong><span>' + mediaCounts['candidate-review'] + ' 个4K候选待逐镜核验</span><span>' + FIREWORK_MEDIA_CATEGORIES.length + ' 个烟花大类</span>'
-const mediaCategories = document.querySelector<HTMLElement>('#media-library-categories')!
-for (const category of FIREWORK_MEDIA_CATEGORIES) {
-  const item = document.createElement('div')
-  item.className = 'media-category'
-  item.innerHTML = '<b></b><small></small>'
-  item.querySelector('b')!.textContent = category.name
-  item.querySelector('small')!.textContent = category.examples.join(' · ')
-  mediaCategories.append(item)
-}
-const aiBriefs = document.createElement('div')
-aiBriefs.className = 'ai-firework-briefs'
-const aiHeading = document.createElement('h4')
-aiHeading.textContent = 'AI写实生成规格（待生成与画质验收）'
-aiBriefs.append(aiHeading)
-for (const brief of AI_FIREWORK_PRODUCTION_BRIEFS) {
-  const item = document.createElement('div')
-  item.className = 'ai-firework-brief'
-  const title = document.createElement('b')
-  title.textContent = brief.title
-  const signature = document.createElement('small')
-  signature.textContent = brief.motionSignature.join(' · ')
-  item.append(title, signature)
-  aiBriefs.append(item)
-}
-document.querySelector('#media-library-categories')!.after(aiBriefs)
-
-const mediaCandidates = document.querySelector<HTMLElement>('#media-library-candidates')!
-for (const asset of FIREWORK_MEDIA_ASSETS) {
-  const item = document.createElement('a')
-  item.className = 'media-candidate'
-  item.href = asset.sourceUrl
-  item.target = '_blank'
-  item.rel = 'noreferrer'
-  item.innerHTML = '<b></b><span></span><small></small>'
-  item.querySelector('b')!.textContent = asset.title
-  item.querySelector('span')!.textContent = asset.resolution + ' · ' + asset.durationSeconds + '秒 · ' + asset.fps + 'fps'
-  item.querySelector('small')!.textContent = '来源：' + asset.creator + ' · 候选待核验'
-  mediaCandidates.append(item)
-}
-
 const stage = document.querySelector<HTMLDivElement>('#stage')!
+// 面板里常用的组合演出、规模和画质放前面，手绘与导入放后面。
+const drawBlock = document.querySelector('#draw-mode')?.closest('.control-block')
+const tuningBlock = document.querySelector('.advanced-tuning')
+if (drawBlock && tuningBlock) tuningBlock.after(drawBlock)
 const IS_TOUCH_DEVICE: boolean = window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 680px)').matches
 const stageHintElement = document.querySelector<HTMLElement>('#stage-hint')!
 let stageHintFadeTimer = window.setTimeout(() => stageHintElement.classList.add('is-faded'), 4000)
@@ -353,21 +304,41 @@ backgroundControls.innerHTML = `
 `
 const backgroundDimmer = document.createElement('div')
 backgroundDimmer.className = 'background-dimmer'
-backgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="70" value="45" />'
+backgroundDimmer.innerHTML = '<label for="background-dimmer-range">背景暗度 <output id="background-dimmer-value">45%</output></label><input id="background-dimmer-range" type="range" min="20" max="80" value="45" />'
 const backgroundMove = document.createElement('div')
 backgroundMove.className = 'background-dimmer'
 backgroundMove.hidden = true
 backgroundMove.innerHTML = '<label for="background-position">照片位置</label><span></span><input id="background-position" type="range" min="0" max="100" value="50" />'
+const backgroundTail = document.createElement('div')
+backgroundTail.className = 'background-dimmer'
+backgroundTail.hidden = true
+backgroundTail.innerHTML = '<label for="tail-start">尾焰从多高开始出现</label><output id="tail-start-value">45%</output><input id="tail-start" type="range" min="0" max="70" step="5" value="45" />'
+const tailRange = backgroundTail.querySelector<HTMLInputElement>('#tail-start')!
+let tailStart = 0.45
+tailRange.addEventListener('input', () => {
+  tailStart = Number(tailRange.value) / 100
+  backgroundTail.querySelector('output')!.value = tailRange.value + '%'
+})
 const backgroundWater = document.createElement('div')
 backgroundWater.className = 'background-dimmer'
 backgroundWater.hidden = true
 backgroundWater.innerHTML = '<label class="background-check"><input id="background-water" type="checkbox" /> 水面倒影</label><output id="background-water-value">25%</output><input id="background-water-height" type="range" min="8" max="45" value="25" aria-label="水面高度" />'
+// 让爆点避开照片里的主体：整体抬高或放低。
+let burstLift = 0
+const liftControl = document.createElement('div')
+liftControl.className = 'background-dimmer'
+liftControl.innerHTML = '<label for="burst-height">烟花高度</label><output id="burst-height-value">默认</output><input id="burst-height" type="range" min="-4" max="12" value="0" />'
+const liftRange = liftControl.querySelector<HTMLInputElement>('#burst-height')!
+liftRange.addEventListener('input', () => {
+  burstLift = Number(liftRange.value)
+  liftControl.querySelector('output')!.value = burstLift === 0 ? '默认' : burstLift > 0 ? '高 ' + burstLift : '低 ' + -burstLift
+})
 // 背景设置放在画面上的浮层里，观赏时也能随时换。
 const backgroundSheet = document.createElement('div')
 backgroundSheet.id = 'background-sheet'
 backgroundSheet.className = 'background-sheet'
 backgroundSheet.hidden = true
-backgroundSheet.append(backgroundControls, backgroundDimmer, backgroundMove, backgroundWater)
+backgroundSheet.append(backgroundControls, liftControl, backgroundTail, backgroundDimmer, backgroundMove, backgroundWater)
 const positionRange = backgroundMove.querySelector<HTMLInputElement>('#background-position')!
 positionRange.addEventListener('input', () => {
   backgroundPosition = Number(positionRange.value) / 100
@@ -384,6 +355,12 @@ function setBackgroundSheet(open: boolean) {
   backgroundOpen.setAttribute('aria-expanded', String(open))
 }
 backgroundOpen.addEventListener('click', () => setBackgroundSheet(backgroundSheet.hidden !== false))
+const backgroundDone = document.createElement('button')
+backgroundDone.type = 'button'
+backgroundDone.className = 'background-done'
+backgroundDone.textContent = '完成'
+backgroundDone.addEventListener('click', () => setBackgroundSheet(false))
+backgroundSheet.append(backgroundDone)
 stage.append(backgroundSheet, backgroundOpen)
 // 点夜空时收起浮层，这一下不发射烟花。
 stage.addEventListener('pointerdown', event => {
@@ -408,6 +385,7 @@ let activeBackgroundTexture: THREE.Texture | null = null
 let backgroundRequestId = 0
 /** 照片比画面宽或高时，决定露出哪一段：0.5 为居中。 */
 let backgroundPosition = 0.5
+let autoDimPending = false
 function fitBackgroundTexture(texture: THREE.Texture) {
   const image = texture.image as HTMLImageElement
   const imageAspect = image.width / Math.max(1, image.height)
@@ -443,6 +421,11 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     texture.minFilter = THREE.LinearMipmapLinearFilter
     texture.magFilter = THREE.LinearFilter
     fitBackgroundTexture(texture)
+    if (autoDimPending) {
+      autoDimPending = false
+      backgroundDimmerRange.value = String(suggestDimming(measureSkyBrightness(texture.image as HTMLImageElement)))
+      backgroundDimmerRange.dispatchEvent(new Event('input'))
+    }
     const material = backgroundMaterial
     const previous = activeBackgroundTexture
     material.map = texture
@@ -453,6 +436,7 @@ function applyRealBackground(url: string, credit: string, objectUrl = false) {
     cinemaPass.uniforms.uPhoto.value = 1
     backgroundWater.hidden = false
     backgroundMove.hidden = false
+    backgroundTail.hidden = false
     previous?.dispose()
     if (objectUrl) {
       if (activeBackgroundObjectUrl) URL.revokeObjectURL(activeBackgroundObjectUrl)
@@ -474,6 +458,7 @@ function selectCinemaBackground() {
   cinemaPass.uniforms.uPhoto.value = 0
   backgroundWater.hidden = true
   backgroundMove.hidden = true
+  backgroundTail.hidden = true
   backgroundCredit.textContent = '程序生成场景 · 均衡/极致画质下显示水面倒影'
 }
 function selectBundledBackground(id: string) {
@@ -500,7 +485,7 @@ function addUserPhotoOption() {
 }
 // 暗度、照片位置和水面设置也记住，下次打开不用重调。
 const SETTINGS_KEY = 'fire-realm-background-settings'
-const rememberedControls = [backgroundDimmerRange, positionRange, waterToggle, waterHeight]
+const rememberedControls = [backgroundDimmerRange, positionRange, waterToggle, waterHeight, liftRange, tailRange]
 function saveBackgroundSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(rememberedControls.map(control => control.type === 'checkbox' ? control.checked : control.value))) } catch { /* 无痕模式下不记忆 */ }
 }
@@ -513,12 +498,13 @@ try {
   const stored: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null')
   if (Array.isArray(stored)) {
     // 拖水面高度会自动勾选倒影，所以勾选框放在最后恢复。
-    for (const index of [0, 1, 3, 2]) setRememberedControl(rememberedControls[index], stored[index])
+    for (const index of [0, 1, 3, 2, 4, 5]) setRememberedControl(rememberedControls[index], stored[index])
   }
 } catch { /* 读不到就用默认 */ }
 for (const control of rememberedControls) control.addEventListener('input', saveBackgroundSettings)
-/** 换了另一张照片时，位置回到居中。 */
+/** 换了另一张照片时，位置回到居中，并按亮度自动调暗度。 */
 function centerBackground() {
+  autoDimPending = true
   setRememberedControl(positionRange, '50')
 }
 backgroundSelect.addEventListener('change', () => {
@@ -1087,7 +1073,7 @@ function createSmokeCloud(origin: THREE.Vector3, burstColor: THREE.Color, isCust
   centerSprite.scale.setScalar(2.2)
   centerSprite.renderOrder = 0
   scene.add(centerSprite)
-  smokeClouds.push({ points, puffs, profile, centerSprite, centerMaterial, centerAge: 0, centerLife: 0.62, centerBaseScale: 2.2, lightColor: burstColor.clone(), flash: 0, flashColor: new THREE.Color(), lightStrength: isCustom ? 0.35 : 1, shader: smokeShader })
+  smokeClouds.push({ points, puffs, profile, centerSprite, centerMaterial, centerAge: 0, centerLife: 0.62, centerBaseScale: 2.2, lightColor: burstColor.clone(), flash: 0, flashColor: new THREE.Color(), lightStrength: (isCustom ? 0.35 : 1) * (cinemaPass.uniforms.uPhoto.value ? 0.35 : 1), shader: smokeShader })
   while (smokeClouds.length > MAX_SMOKE_CLOUDS) {
     const oldest = smokeClouds.shift()!
     scene.remove(oldest.points)
@@ -1303,7 +1289,8 @@ function burst(origin = new THREE.Vector3((random() - 0.5) * 24, 12 + random() *
   groupParticleCounts.set(group, count)
   // 将爆炸星点投射成水面上的短暂倒影：沿观察者方向拉伸、轻微扰动并快速衰减。
   // 倒影与真实粒子分离管理，限制数量，避免长期演出造成显存累积。
-  if (viewingMode && depth === 0 && (!sampler || colorAt)) {
+  // 照片和电影水面场景不画这层假倒影（在照片上会变成彩色方块）。
+  if (viewingMode && !cinemaPass.enabled && depth === 0 && (!sampler || colorAt)) {
     const reflected = particles.slice(-count)
     const stride = Math.max(1, Math.ceil(reflected.length / 150))
     const linePositions: number[] = []
@@ -1430,6 +1417,15 @@ function getHorizontalSpread() {
   return THREE.MathUtils.clamp(camera.aspect / 1.6, 0.3, 1)
 }
 
+/** 画面上某个高度（从底部算起 0 到 1）在纵深 z 处对应的世界高度。 */
+function worldHeightAt(fraction: number, z: number) {
+  camera.updateMatrixWorld()
+  raycaster.setFromCamera(pointer.set(0, fraction * 2 - 1), camera)
+  const { origin, direction } = raycaster.ray
+  const y = origin.y + direction.y * ((z - origin.z) / direction.z)
+  return Number.isFinite(y) ? y : -Infinity
+}
+
 /** 地面烟花的落脚高度：不低于 lowest，并保证底座不被底部按钮挡住。 */
 function groundLevel(z: number, lowest: number) {
   const canvasRect = renderer.domElement.getBoundingClientRect()
@@ -1444,7 +1440,7 @@ function groundLevel(z: number, lowest: number) {
   return Number.isFinite(y) ? THREE.MathUtils.clamp(y, lowest, lowest + 8) : lowest
 }
 
-function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHorizontalSpread(), 14, -12 - random() * 16)) {
+function launchSelected(target = new THREE.Vector3((random() - 0.5) * 24 * getHorizontalSpread(), 14 + burstLift, -12 - random() * 16)) {
   const preset = getFireworkPreset(selectedPresetId)
   if (preset.launchMode === 'rocket') {
     spawnRocket(target, preset.id)
@@ -1614,6 +1610,7 @@ const MAX_FRAME_DELTA_SECONDS = 0.25
 let simulationAccumulator = 0
 let simulationElapsed = 0
 let ratioResizePending = false
+const pinnedPrograms = new WeakSet<object>()
 
 function animate() {
   requestAnimationFrame(animate)
@@ -1750,9 +1747,11 @@ function animate() {
         shown.z += Math.sin(rocket.age * 30) * radius
       }
       rocket.trail.shift(); rocket.trail.push(shown.clone())
+      // 照片背景：尾焰升到设定高度以上才出现，像是从山或楼后面打上来的。
+      rocket.group.visible = !cinemaPass.uniforms.uPhoto.value || tailStart <= 0 || shown.y >= worldHeightAt(tailStart, shown.z)
       // 升空尾焰：不断抛落会闪烁的金色火花。
       const previous = rocket.group.position
-      for (let n = sparkCount(150, dt); n > 0; n--) {
+      for (let n = rocket.group.visible ? sparkCount(150, dt) : 0; n > 0; n--) {
         const along = Math.random()
         emitSpark(shown.x + (previous.x - shown.x) * along, shown.y + (previous.y - shown.y) * along, shown.z,
           (Math.random() - 0.5) * 2.2, -1 - Math.random() * 4, (Math.random() - 0.5) * 1.5,
@@ -2124,6 +2123,7 @@ function animate() {
   }
   if (renderEffects.bloomEnabled) composer.render()
   else renderer.render(scene, camera)
+  pinPrograms(renderer.info.programs, pinnedPrograms)
   // 爆开瞬间只有一团闪光；星体数量创新高后稍等花形展开，再截作品预览图。
   if (fireworkSession && !sessionFinished && particles.length + plumes.count > sessionPeakParticleCount) {
     sessionPeakParticleCount = particles.length + plumes.count
@@ -3092,3 +3092,16 @@ renderer.domElement.addEventListener('wheel', e => {
   cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * 0.025, 16, 70)
   updateCamera()
 }, { passive: true })
+
+// 打开页面时先在后台把烟花要用的着色器编译好，第一发就不会卡一下。
+// 同一轮脚本里生成、编译、清掉，画面上看不到任何东西。
+burst(new THREE.Vector3(0, 14, -16), 0, 'peony', 24, false)
+renderer.setRenderTarget(getVisualEffectsProfile(quality, IS_TOUCH_DEVICE, getCurrentRenderProfile().tier).bloomEnabled ? composer.readBuffer : null)
+renderer.compile(scene, camera)
+renderer.setRenderTarget(null)
+pinPrograms(renderer.info.programs, pinnedPrograms)
+document.querySelector<HTMLButtonElement>('#clear')!.click()
+for (const flash of burstFlashes.splice(0)) {
+  scene.remove(flash.sprite)
+  flash.material.dispose()
+}
