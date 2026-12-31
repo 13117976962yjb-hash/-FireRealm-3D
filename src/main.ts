@@ -2061,25 +2061,28 @@ function animate() {
             const hot = !longTail && TRAIL_VERTEX_TINTS[k] === 1 ? (j === 0 ? 0.5 : j === 1 ? 0.22 : 0) : 0
             trailColorAttr.setXYZ(vertex + k, clampFireworkHdrChannel((displayColor.r + (1 - displayColor.r) * hot) * tint), clampFireworkHdrChannel((displayColor.g + (0.92 - displayColor.g) * hot) * tint), clampFireworkHdrChannel((displayColor.b + (0.8 - displayColor.b) * hot) * tint))
           }
-        } else {
+        } else if (ribbonTrailsEnabled) {
           for (let k = 0; k < 12; k++) {
             trailPositionAttr.setXYZ(vertex + k, 0, -10000, 0)
             trailColorAttr.setXYZ(vertex + k, 0, 0, 0)
           }
         }
-        const lineVertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 2
-        if (valid) {
-          linePositionAttr.setXYZ(lineVertex, a!.x, a!.y, a!.z)
-          linePositionAttr.setXYZ(lineVertex + 1, b!.x, b!.y, b!.z)
-          const hotTint = trailFade * 0.68
-          const coolTint = trailFade * 0.12
-          lineColorAttr.setXYZ(lineVertex, clampFireworkHdrChannel(displayColor.r * hotTint), clampFireworkHdrChannel(displayColor.g * hotTint), clampFireworkHdrChannel(displayColor.b * hotTint))
-          lineColorAttr.setXYZ(lineVertex + 1, clampFireworkHdrChannel(displayColor.r * coolTint), clampFireworkHdrChannel(displayColor.g * coolTint), clampFireworkHdrChannel(displayColor.b * coolTint))
-        } else {
-          linePositionAttr.setXYZ(lineVertex, 0, -10000, 0)
-          linePositionAttr.setXYZ(lineVertex + 1, 0, -10000, 0)
-          lineColorAttr.setXYZ(lineVertex, 0, 0, 0)
-          lineColorAttr.setXYZ(lineVertex + 1, 0, 0, 0)
+        // 只计算屏幕上实际显示的那一套拖尾：光带或细线。
+        if (!ribbonTrailsEnabled) {
+          const lineVertex = (p.index * TRAIL_SEGMENT_COUNT + j) * 2
+          if (valid) {
+            linePositionAttr.setXYZ(lineVertex, a!.x, a!.y, a!.z)
+            linePositionAttr.setXYZ(lineVertex + 1, b!.x, b!.y, b!.z)
+            const hotTint = trailFade * 0.68
+            const coolTint = trailFade * 0.12
+            lineColorAttr.setXYZ(lineVertex, clampFireworkHdrChannel(displayColor.r * hotTint), clampFireworkHdrChannel(displayColor.g * hotTint), clampFireworkHdrChannel(displayColor.b * hotTint))
+            lineColorAttr.setXYZ(lineVertex + 1, clampFireworkHdrChannel(displayColor.r * coolTint), clampFireworkHdrChannel(displayColor.g * coolTint), clampFireworkHdrChannel(displayColor.b * coolTint))
+          } else {
+            linePositionAttr.setXYZ(lineVertex, 0, -10000, 0)
+            linePositionAttr.setXYZ(lineVertex + 1, 0, -10000, 0)
+            lineColorAttr.setXYZ(lineVertex, 0, 0, 0)
+            lineColorAttr.setXYZ(lineVertex + 1, 0, 0, 0)
+          }
         }
       }
       }
