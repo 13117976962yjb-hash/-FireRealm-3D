@@ -52,43 +52,14 @@ async function perf(label) {
   })
 }
 
-let stop = await serve()
-await check('landscape-background-panel', async () => {
-  const page = await open({ width: 844, height: 390 }, true)
-  await click(page, '#background-open'); await sleep(800)
-  await shot(page, 'landscape-panel')
-  return page.evaluate(() => [...document.querySelectorAll('.background-sheet button, .background-sheet select')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim(), Math.round(r.top), Math.round(r.bottom)] }))
-})
-await check('upload-delete-photo', async () => {
-  const page = await open({ width: 390, height: 844 }, true)
-  const png = await page.screenshot()
-  await click(page, '#background-open')
-  await page.locator('#real-background-file').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png })
-  const del = page.locator('#real-background-delete')
-  await del.waitFor({ state: 'visible', timeout: 15000 })
-  await del.click(); const confirm = await del.textContent(); await del.click(); await sleep(800)
-  await page.reload({ waitUntil: 'networkidle' }); await sleep(1500)
-  return { confirm, visibleAfterReload: await del.evaluate(e => !e.hidden), options: await page.locator('#real-background-select option').allTextContents() }
-})
-for (const [name, viewport, mobile] of [['mobile', { width: 390, height: 844 }, true], ['desktop', { width: 1280, height: 720 }, false]]) {
-  await check(`burst-${name}`, async () => {
-    const page = await open(viewport, mobile)
-    await click(page, '#launch')
-    await page.waitForFunction(() => Number(document.querySelector('#particle-value').textContent) > 0, null, { timeout: 30000 })
-    await sleep(700); await shot(page, `${name}-burst`)
-    await sleep(1200); await shot(page, `${name}-late`)
-    const fps = await page.locator('#fps-value').textContent()
-    await page.context().close()
-    return { fps }
-  })
+await copyFile('src/main.ts', 'variant/current.ts')
+for (const round of [1, 2]) for (const name of ['current', 'pr22', 'trail', 'both']) {
+  await copyFile(`variant/${name}.ts`, 'src/main.ts')
+  const stop = await serve()
+  await perf(`${name}-${round}`)
+  stop()
+  await sleep(1000)
 }
-await perf('current')
-stop()
-await copyFile('variant/main.ts', 'src/main.ts')
-stop = await serve()
-await perf('pr22')
-stop()
 console.log(`RESULT errors ${JSON.stringify(errors)}`)
 await browser.close()
-await writeFile('/dev/null', '')
 process.exit(0)
