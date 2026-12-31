@@ -559,7 +559,7 @@ function exitViewingMode() {
 }
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500)
 camera.position.set(0, 8, 34)
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true })
+const renderer = new THREE.WebGLRenderer({ antialias: !IS_TOUCH_DEVICE, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: !IS_TOUCH_DEVICE })
 renderer.autoClear = true
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH_DEVICE ? 1.5 : 1.8))
 // 第三个参数 false：画布显示尺寸交给 CSS，否则会停在打开页面时的大小。
@@ -1607,7 +1607,8 @@ new ResizeObserver(() => {
 resize()
 
 const SIMULATION_STEP_SECONDS = 1 / 120
-const MAX_FRAME_DELTA_SECONDS = 0.25
+// 手机掉帧时宁可略微放慢，也不一帧补算几十步（越补越卡）。
+const MAX_FRAME_DELTA_SECONDS = IS_TOUCH_DEVICE ? 0.08 : 0.25
 let simulationAccumulator = 0
 let simulationElapsed = 0
 let ratioResizePending = false
@@ -1627,6 +1628,8 @@ function animate() {
       const dt = SIMULATION_STEP_SECONDS
       simulationAccumulator -= SIMULATION_STEP_SECONDS
       simulationElapsed += dt
+      // 一帧内可能模拟多步，但屏幕只显示最后一步：图形数据只在最后一步写入。
+      const writeGeometry = simulationAccumulator < SIMULATION_STEP_SECONDS
       plumes.step(dt)
       sparks.step(dt)
       if (cinemaPass.uniforms.uLinger.value > 0) cinemaPass.uniforms.uLinger.value *= Math.exp(-dt / 1.5)
@@ -1812,6 +1815,7 @@ function animate() {
         }
         const visual = getSmokePuffVisual(puff.age, puff.life, puff.sizeScale, puff.opacityScale, smokeVisualScratch)
         if (alive) aliveCount++
+        if (!writeGeometry) continue
         for (let layer = 0; layer < SMOKE_LAYER_COUNT; layer++) {
           const index = j * SMOKE_LAYER_COUNT + layer
           const layerVisual = getSmokeLayerVisual(puff.age, puff.turbulencePhase, layer, smokeLayerScratch)
@@ -1965,6 +1969,7 @@ function animate() {
         burst(p.position.clone(), 1, p.presetId)
       }
 
+      if (writeGeometry) {
       positionAttr.setXYZ(p.index, safeFinite(p.position.x), safeFinite(p.position.y, -10000), safeFinite(p.position.z))
       sparkSizeAttr.setX(p.index, safeFinite(p.baseSizeScale * getFireworkStarLifeSizeScale(p.pattern, p.age, p.maxLife), 0))
       // 星体燃烧时保持明亮，熄灭前才明显变暗（平方根曲线），尾迹仍按原曲线衰减。
@@ -2033,6 +2038,7 @@ function animate() {
           lineColorAttr.setXYZ(lineVertex, 0, 0, 0)
           lineColorAttr.setXYZ(lineVertex + 1, 0, 0, 0)
         }
+      }
       }
       if (p.life <= 0) {
         const group = p.group

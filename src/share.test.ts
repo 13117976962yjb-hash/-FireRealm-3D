@@ -12,7 +12,8 @@ function rawShareCode(strokes: unknown): string {
   const payload = {
     v: 1, k: 'custom', t: '边界测试', p: 'peony', c: '#ffbd65', w: 1, q: '均衡', s: strokes,
   }
-  return 'j' + btoa(JSON.stringify(payload))
+  // btoa 只接受单字节字符，中文标题要先转成 UTF-8。
+  return 'j' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payload))))
 }
 
 describe('share links', () => {
