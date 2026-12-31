@@ -1644,6 +1644,7 @@ new ResizeObserver(() => {
 resize()
 
 const SIMULATION_STEP_SECONDS = 1 / 120
+const MOBILE_MAX_STEP_SECONDS = 1 / 50
 // 手机掉帧时宁可略微放慢，也不一帧补算几十步（越补越卡）。
 const MAX_FRAME_DELTA_SECONDS = IS_TOUCH_DEVICE ? 0.08 : 0.25
 let simulationAccumulator = 0
@@ -1661,12 +1662,17 @@ function animate() {
   if (!paused) simulationAccumulator += frameDelta
   if (!paused) {
     persistencePass.damp = Math.exp(-frameDelta / PERSISTENCE_SECONDS)
-    while (simulationAccumulator >= SIMULATION_STEP_SECONDS) {
-      const dt = SIMULATION_STEP_SECONDS
-      simulationAccumulator -= SIMULATION_STEP_SECONDS
+    // 电脑按固定步长模拟。手机每帧按实际经过的时间算一次（低于 50 帧时拆成几步），
+    // 计算量约减半，也不会因为步长与屏幕刷新对不齐而一顿一顿。
+    const step = IS_TOUCH_DEVICE
+      ? simulationAccumulator / Math.max(1, Math.ceil(simulationAccumulator / MOBILE_MAX_STEP_SECONDS - 1e-3))
+      : SIMULATION_STEP_SECONDS
+    while (step > 0 && simulationAccumulator >= step - 1e-9) {
+      const dt = step
+      simulationAccumulator -= step
       simulationElapsed += dt
       // 一帧内可能模拟多步，但屏幕只显示最后一步：图形数据只在最后一步写入。
-      const writeGeometry = simulationAccumulator < SIMULATION_STEP_SECONDS
+      const writeGeometry = simulationAccumulator < step - 1e-9
       plumes.step(dt)
       sparks.step(dt)
       if (cinemaPass.uniforms.uLinger.value > 0) cinemaPass.uniforms.uLinger.value *= Math.exp(-dt / 1.5)
