@@ -51,6 +51,10 @@ export async function saveUserBackground(photo: UserBackground): Promise<void> {
   await withStore('readwrite', store => store.put(photo, KEY))
 }
 
+export async function deleteUserBackground(): Promise<void> {
+  await withStore('readwrite', store => store.delete(KEY))
+}
+
 export async function loadUserBackground(): Promise<UserBackground | null> {
   const value = await withStore<UserBackground | undefined>('readonly', store => store.get(KEY))
   return value?.blob instanceof Blob ? value : null
