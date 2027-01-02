@@ -91,6 +91,7 @@ root.innerHTML = `
     </header>
     <section class="stage-wrap">
       <div id="stage" class="stage">
+        <a class="cinema-entry" href="./cinema.html">✦ 电影级烟花</a>
         <div class="stage-hint" id="stage-hint">拖动旋转 · 双指缩放 · 点击夜空发射</div>
         <button id="return-create" class="return-create" type="button">返回创作</button>
         <div class="perf-monitor" aria-live="polite" aria-label="实时渲染性能">
