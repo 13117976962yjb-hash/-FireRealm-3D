@@ -26,13 +26,15 @@ const activeVoices: HTMLAudioElement[] = []
 const MAX_OVERLAPPING_VOICES = 10
 let launchCount = 0
 const pendingSounds = new Set<ReturnType<typeof setTimeout>>()
-let lastEcho = 0
 let lastLaunchSound = 0
 let lastBurstSound = 0
 
-/** 场景单位换算成声音延迟：越远越晚到达，最多约 1.4 秒。 */
-export function getSoundDelay(distance: number): number {
-  return Number.isFinite(distance) ? Math.min(1.4, Math.max(0, distance - 10) * 0.018) : 0
+/**
+ * 爆炸声与开花画面同时响起。按距离延迟虽然符合物理，但连续发射时
+ * 声音会被听成下一发的，所以固定为 0；距离只影响音量。
+ */
+export function getSoundDelay(_distance: number): number {
+  return 0
 }
 
 export function getDistanceGain(distance: number): number {
@@ -177,7 +179,7 @@ export function playRocketLaunchSound(whistling = false) {
 
 const CRACKLING = new Set(['crackle', 'glitter', 'golden-brocade', 'kamuro', 'finale-barrage', 'crossette'])
 
-/** 绽放声按距离延迟到达；随后叠加一次压低的回声，噼啪型再接噼啪录音。 */
+/** 绽放声与画面同步；噼啪型随后接噼啪录音。不叠加回声，避免听成多炸了一次。 */
 export function playBurstSound(presetId = 'peony', distance = 35) {
   const file = getBurstSoundFile(presetId, lastByFamily.get(presetId) ?? 0)
   if (!file || !enabled || Date.now() - lastBurstSound < 90) return
@@ -190,10 +192,6 @@ export function playBurstSound(presetId = 'peony', distance = 35) {
     // 雷鸣弹：音量更大、音调压低。
     if (presetId === 'salute') playClip(file, Math.min(1, gain), folder, 0.82)
     else playClip(file, (presetId === 'crackle' ? 0.42 : 0.6) * gain, folder, tone)
-    // 分裂子爆会在瞬间连续触发，回声限流以免占满声道。
-    if (Date.now() - lastEcho < 500) return
-    lastEcho = Date.now()
-    later(0.45, () => playClip(file, 0.16 * gain, folder, 0.72 * tone))
     if (CRACKLING.has(presetId) && presetId !== 'crackle') later(0.8, () => playClip('750682-firework-crackle.ogg', 0.3 * gain))
   })
 }
