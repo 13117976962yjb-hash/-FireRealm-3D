@@ -12,6 +12,7 @@ body{background:var(--bg);color:var(--fg);font:13px/1.4 "PingFang SC","Microsoft
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
 .bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 button{font:inherit;color:var(--fg);background:#0b0f1ecc;border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 12px;cursor:pointer}
+input{font:inherit;color:var(--fg);background:#0b0f1ecc;border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 14px;width:130px;box-sizing:border-box;font-size:16px}
 button.main{background:var(--gold);border-color:var(--gold);color:#1d1200;font-weight:700}
 button:focus-visible{outline:2px solid #fff}
 #info{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:16px;color:#c9bd9f;font-variant-numeric:tabular-nums;pointer-events:none}
@@ -22,7 +23,7 @@ button:focus-visible{outline:2px solid #fff}
 <a class="back" href="./">← 返回焰界</a>
 <canvas id="c" aria-label="夜空，点击发射烟花"></canvas>
 <div id="info">准备中…</div>
-<div class="bar"><button class="main" id="go">发射</button><button id="q">画质：自动</button><button id="kind">种类：千轮</button><button id="view">视角：中景</button><button id="size">尺寸：混合</button><button id="auto">连续：开</button><button id="snd">声音：关</button></div>
+<div class="bar"><button class="main" id="go">发射</button><button id="q">画质：自动</button><button id="kind">种类：文字</button><button id="view">视角：中景</button><button id="size">尺寸：混合</button><button id="auto">连续：开</button><button id="snd">声音：关</button><input id="txt" maxlength="8" placeholder="输入文字或符号" aria-label="烟花文字"><button id="say">放文字</button></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('c');
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
@@ -33,7 +34,7 @@ let mode='auto',tier=TIERS.high,hdr=false;
 const VIEWS=[{name:'近景',z:1.35,hz:.1,city:1.7,delay:0},{name:'中景',z:1,hz:.22,city:1,delay:0},{name:'远景',z:.55,hz:.3,city:.55,delay:0}];
 /* 尺寸：花径比例、升空秒数、开花高度（参考真实号数，为适应手机屏幕压缩了比例） */
 const SIZES=[{name:'3号',k:.5,rise:3.5,y:2},{name:'5号',k:.72,rise:4.5,y:10},{name:'10号',k:1,rise:6,y:17}];
-let view=1,sizeMode=-1,kindMode=5;
+let view=1,sizeMode=-1,kindMode=6;
 /* 种类：vel 扩散范围，drag 空气阻力，g 下坠，life 燃烧秒数，trail 尾迹秒数，cool 尾迹变暗速度，
    stars 星数比例，segs 尾迹分段比例，sparks 金屑比例，w 粗细，I 亮度 */
 const KINDS=[
@@ -44,23 +45,26 @@ const KINDS=[
  /* 椰树：少数几束粗大的拖尾星 + 粗树干；arms 叶片数，trunk 树干粗细 */
  {name:'椰树',vel:1,drag:1.7,g:9,life:2.4,trail:2.4,cool:.75,stars:.15,segs:1.4,sparks:0,w:3,I:.17,color:false,arms:12,trunk:1},
  /* 千轮：先开一朵很小的母花，随后许多小花陆续绽放；many 小花数量 */
- {name:'千轮',vel:1,drag:3.2,g:3.5,life:1.25,trail:.22,cool:2.5,stars:.13,segs:.25,sparks:0,w:1.7,I:1.3,color:true,many:16}];
+ {name:'千轮',vel:1,drag:3.2,g:3.5,life:1.25,trail:.22,cool:2.5,stars:.13,segs:.25,sparks:0,w:1.7,I:1.3,color:true,many:16},
+ /* 文字/图案：星体按字形排列；放在最后，“混合”不会随机抽到 */
+ {name:'文字',vel:1,drag:3.4,g:2,life:2.9,trail:.16,cool:2,stars:1,segs:.2,sparks:0,w:1.5,I:1.25,color:true,shape:true}];
 const COLORS=[[1,.07,.05],[.08,1,.3],[.1,.28,1],[.65,.12,1],[.75,.82,1],[1,.5,.06]];
 
 const HEAD='#version 300 es\nprecision highp float;precision highp int;\n';
 const QUAD=HEAD+`out vec2 uv;void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0,1);}`;
 /* 所有星体的运动都在显卡里用公式算出，处理器每帧只传几个数字 */
 const MOTION=`
-uniform vec3 uO;uniform float uArms,uT,uR,uSeed,uAspect,uZ,uG,uVel,uDrag,uGrav,uLife,uColorOn;uniform vec3 uC1,uC2;
+uniform highp sampler2D uPts;uniform float uShape;uniform vec3 uO;uniform float uArms,uT,uR,uSeed,uAspect,uZ,uG,uVel,uDrag,uGrav,uLife,uColorOn;uniform vec3 uC1,uC2;
 const float TAU=6.2831853;
 float h(float n){return fract(sin(n*12.9898+uSeed)*43758.5453);}
 vec3 dirOf(float i,float n){
+ if(uShape>.5)return vec3(texelFetch(uPts,ivec2(int(i),0),0).xy,0.);
  if(uArms>0.){float k=mod(i,uArms),a=1.5708+((k+.5)/uArms-.5)*4.7+(h(k+31.)-.5)*.3;
   vec3 d=normalize(vec3(cos(a),sin(a)+.3,(h(k+13.)-.5)*.7));
   return d+(vec3(h(i+101.),h(i+211.),h(i+307.))-.5)*.02;}
  float z=1.-2.*(i+.5)/n,q=sqrt(max(0.,1.-z*z)),a=i*2.39996+uSeed;return vec3(cos(a)*q,sin(a)*q,z);}
 vec3 starPos(float i,float n,float t){
- vec3 v=dirOf(i,n)*uR*uVel*uDrag*(.93+.12*h(i))*(uArms>0.?.62+.55*h(mod(i,uArms)+41.):1.);vec3 vt=vec3(0,-uGrav/uDrag,0);
+ vec3 v=dirOf(i,n)*uR*uVel*uDrag*(uShape>.5?.99+.02*h(i):.93+.12*h(i))*(uArms>0.?.62+.55*h(mod(i,uArms)+41.):1.);vec3 vt=vec3(0,-uGrav/uDrag,0);
  vec3 p=uO+(v-vt)*(1.-exp(-uDrag*t))/uDrag+vt*t;p.x+=t*t*.12;return p;}
 float lifeOf(float i){return uLife*(.86+.3*h(i+7.));}
 vec2 proj(vec3 p){float s=170./(170.+p.z);vec2 c=vec2(p.x*s/(50.*uAspect),(p.y*s-50.*(1.-s)*.1)/50.);return vec2(c.x*uZ,uG+(c.y-uG)*uZ);}
@@ -177,15 +181,30 @@ function drawCity(){const c=document.createElement('canvas');c.width=W;c.height=
  gl.bindTexture(gl.TEXTURE_2D,city);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)}
 
 let shells=[],clock=0,nextAuto=0,autoOn=true;
-function pick(S){const K=KINDS[kindMode<0?Math.floor(Math.random()*KINDS.length):kindMode],i=Math.floor(Math.random()*COLORS.length),j=(i+1+Math.floor(Math.random()*(COLORS.length-1)))%COLORS.length;
+function pick(S){const K=KINDS[kindMode<0?Math.floor(Math.random()*(KINDS.length-1)):kindMode],i=Math.floor(Math.random()*COLORS.length),j=(i+1+Math.floor(Math.random()*(COLORS.length-1)))%COLORS.length;
  return{K,label:K.name+' '+S.name,c1:COLORS[i],c2:COLORS[j],tint:K.color?COLORS[j].map((v,n)=>(v+COLORS[i][n])*.4+.1):[1,.55,.18],life:K.life*(.75+.25*S.k)}}
 const panOf=ox=>Math.max(-.85,Math.min(.85,ox*VIEWS[view].z/(50*innerWidth/innerHeight)));
+let shape=null;
+/* 把文字画到小画布上取点；最多 4 个字，3–4 个字排两行 */
+function makeShape(str){const ch=[...str.trim()].slice(0,4);if(!ch.length)return null;
+ const cols=ch.length<3?ch.length:2,rows=Math.ceil(ch.length/cols),c=document.createElement('canvas');c.width=cols*100;c.height=rows*100;const x=c.getContext('2d',{willReadFrequently:true});
+ x.font='bold 88px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
+ ch.forEach((t,i)=>x.fillText(t,(i%cols)*100+50,Math.floor(i/cols)*100+54));
+ const d=x.getImageData(0,0,c.width,c.height).data;let pts,step=3;
+ do{pts=[];for(let py=1;py<c.height;py+=step)for(let px=1;px<c.width;px+=step)if(d[(py*c.width+px)*4+3]>128)pts.push(px,py);step++}while(pts.length/2>520);
+ const n=pts.length/2;if(!n)return null;const half=Math.max(c.width,c.height)/2,k=(cols>1?1.12:.9)/half,data=new Float32Array(n*2);
+ for(let i=0;i<n;i++){data[i*2]=(pts[i*2]-c.width/2+rnd(-.8,.8))*k;data[i*2+1]=-(pts[i*2+1]-c.height/2+rnd(-.8,.8))*k}
+ const t=gl.createTexture();gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,n,1,0,gl.RG,gl.FLOAT,data);return{tex:t,n,str}}
 function launch(x,y){/* 超过上限时整发移除（椰树三层算一发） */
  while(shells.filter(x=>!x.sub).length>=4){shells.shift();while(shells.length&&shells[0].sub)shells.shift()}const a=innerWidth/innerHeight,V=VIEWS[view],S=SIZES[sizeMode<0?Math.floor(Math.random()*3):sizeMode];
  const base=Math.min(30,50*a*.86),R=base*S.k*rnd(.93,1.05),g=-50+100*HZ;
  const sx=x??rnd(-1,1)*Math.max(0,50*a-R*V.z)*.8,sy=y??S.y+rnd(-2,4);
  const ox=sx/V.z,oy=g+(sy-g)/V.z;
  shells.push({t0:clock,rise:S.rise*rnd(.95,1.05),o:[ox,oy,rnd(-8,8)],from:[ox+rnd(-4,4),g,0],R,k:S.k,seed:rnd(1,90),boomed:false,...pick(S)});const top=shells[shells.length-1];
+ if(top.K.shape){const str=$('txt').value.trim()||'♥';if(!shape||shape.str!==str)shape=makeShape(str)||makeShape('♥');
+  const R1=base*1.02;Object.assign(top,{tex:shape.tex,n:shape.n,R:R1,k:1,label:'文字',c2:top.c1,tint:top.c1.map(v=>v*.6+.2),life:top.K.life});
+  top.o=[0,g+(14-g)/V.z,0];top.from=[rnd(-3,3),g,0]}
  if(top.K.many){const R0=top.R;top.R=R0*.3;
   for(let i=0;i<top.K.many;i++){const a=i*2.39996+rnd(-.3,.3),r=Math.sqrt((i+.7)/top.K.many)*R0,c=Math.floor(Math.random()*COLORS.length),c2=(c+1+Math.floor(Math.random()*5))%6;
    shells.push({...top,t0:clock+.85+rnd(0,1),o:[top.o[0]+Math.cos(a)*r,top.o[1]+Math.sin(a)*r*.9,top.o[2]+rnd(-6,6)],from:[...top.from],R:R0*rnd(.2,.27),seed:rnd(1,90),c1:COLORS[c],c2:COLORS[c2],tint:COLORS[c2].map(v=>v*.6+.2),sub:true})}}
@@ -197,7 +216,7 @@ const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3
 const quad=()=>gl.drawArrays(gl.TRIANGLES,0,3);
 function pass(p,to){gl.useProgram(p.p);gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);gl.viewport(0,0,to?to.w:W,to?to.h:H)}
 function bind(i,t){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t)}
-function common(p,s,t){gl.uniform3fv(p.u.uO,s.o);gl.uniform1f(p.u.uT,t);gl.uniform1f(p.u.uArms,s.K.arms||0);gl.uniform1f(p.u.uR,s.R);gl.uniform1f(p.u.uSeed,s.seed);gl.uniform1f(p.u.uAspect,W/H);gl.uniform1f(p.u.uZ,VIEWS[view].z);gl.uniform1f(p.u.uG,2*HZ-1);
+function common(p,s,t){gl.uniform3fv(p.u.uO,s.o);gl.uniform1f(p.u.uT,t);gl.uniform1f(p.u.uArms,s.K.arms||0);gl.uniform1f(p.u.uShape,s.n?1:0);gl.uniform1i(p.u.uPts,4);if(s.tex)bind(4,s.tex);gl.uniform1f(p.u.uR,s.R);gl.uniform1f(p.u.uSeed,s.seed);gl.uniform1f(p.u.uAspect,W/H);gl.uniform1f(p.u.uZ,VIEWS[view].z);gl.uniform1f(p.u.uG,2*HZ-1);
  const K=s.K;gl.uniform1f(p.u.uVel,K.vel*(K.arms&&view===0?.8:1));gl.uniform1f(p.u.uDrag,K.drag);gl.uniform1f(p.u.uGrav,K.g);gl.uniform1f(p.u.uLife,s.life);gl.uniform1f(p.u.uColorOn,K.color?1:0);gl.uniform3fv(p.u.uC1,s.c1);gl.uniform3fv(p.u.uC2,s.c2)}
 function render(){
  let light=0,tint=[1,.55,.18];for(const s of shells){const t=clock-s.t0-s.rise;if(t>0){const L=(Math.exp(-t*2.4)*1.6+.35*Math.exp(-t*.55))*s.k*Math.sqrt(VIEWS[view].z)*smooth(s.life+.6,s.life-1,t)*(s.K.arms?.3:1);if(L>light){light=L;tint=s.tint}}}
@@ -207,7 +226,7 @@ function render(){
   if(t<0){if(s.sub)continue;pass(P.spark,scene);const p=P.spark;common(p,s,clock-s.t0);gl.uniform1i(p.u.uMode,1);gl.uniform3fv(p.u.uFrom,s.from);gl.uniform1f(p.u.uRise,s.rise-.18);gl.uniform1f(p.u.uPx,H);gl.uniform1f(p.u.uTime,clock);const tr=s.K.trunk||0;gl.uniform1f(p.u.uTrunk,tr);gl.drawArrays(gl.POINTS,0,tr?Math.round(tier.stars*30*s.k):1600);continue}
   if(s.K.trunk&&!s.sub&&t<3){const p=P.spark;pass(p,scene);common(p,s,clock-s.t0);gl.uniform1i(p.u.uMode,1);gl.uniform3fv(p.u.uFrom,s.from);gl.uniform1f(p.u.uRise,s.rise-.18);gl.uniform1f(p.u.uTrunk,s.K.trunk);gl.uniform1f(p.u.uPx,H);gl.uniform1f(p.u.uTime,clock);gl.drawArrays(gl.POINTS,0,Math.round(tier.stars*30*s.k))}
   pass(P.smoke,smokeT);common(P.smoke,s,t);gl.uniform1f(P.smoke.u.uLight,(Math.exp(-t*2)+.3*Math.exp(-t*.5))*(s.K.arms?.12:1));gl.uniform3fv(P.smoke.u.uTint,s.tint);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,14);
-  const K=s.K,stars=K.arms?K.arms*3:Math.round(tier.stars*K.stars),segs=Math.max(3,Math.round(tier.segs*K.segs)),per=Math.round(tier.sparks*K.sparks),T=P.trail;
+  const K=s.K,stars=s.n?s.n:K.arms?K.arms*3:Math.round(tier.stars*K.stars),segs=Math.max(3,Math.round(tier.segs*K.segs)),per=Math.round(tier.sparks*K.sparks),T=P.trail;
   pass(T,scene);common(T,s,t);gl.uniform1f(T.u.uStars,stars);gl.uniform1f(T.u.uSegs,segs);gl.uniform1f(T.u.uPx,H);gl.uniform1f(T.u.uTrail,K.trail);gl.uniform1f(T.u.uCool,K.cool);gl.uniform1f(T.u.uW,K.w);gl.uniform1f(T.u.uI,K.I*(s.sub?.55:1));gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,stars*segs);
   if(K.arms){const F=P.fringe;pass(F,scene);common(F,s,t);gl.uniform1f(F.u.uStars,stars);gl.uniform1f(F.u.uPx,H);gl.uniform1f(F.u.uDim,s.sub?.5:1);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,stars*Math.round(tier.stars*.42))}
   if(per){pass(P.spark,scene);common(P.spark,s,t);gl.uniform1i(P.spark.u.uMode,0);gl.uniform1f(P.spark.u.uStars,stars);gl.uniform1f(P.spark.u.uPer,per);gl.uniform1f(P.spark.u.uPx,H);gl.uniform1f(P.spark.u.uTime,clock);gl.drawArrays(gl.POINTS,0,stars*per)}}
@@ -281,6 +300,8 @@ function openAudio(){if(!ac){try{navigator.audioSession.type='playback'}catch(e)
 const label=()=>$('snd').textContent='声音：'+(on?'开':'关');
 $('snd').onclick=async()=>{on=!on;label();if(on){openAudio();await loadBank();sndBoom(.7,'菊',0)}};
 $('go').onclick=()=>launch();
+$('say').onclick=()=>{kindMode=KINDS.length-1;$('kind').textContent='种类：文字';shells=[];$('txt').blur();launch();nextAuto=clock+7};
+$('txt').onkeydown=e=>{if(e.key==='Enter')$('say').click()};
 $('kind').onclick=()=>{kindMode=kindMode<KINDS.length-1?kindMode+1:-1;$('kind').textContent='种类：'+(kindMode<0?'混合':KINDS[kindMode].name);shells=[];launch();nextAuto=clock+7};
 $('view').onclick=()=>{view=(view+1)%3;shells=[];nextAuto=clock+.3;$('view').textContent='视角：'+VIEWS[view].name;resize()};
 $('size').onclick=()=>{sizeMode=sizeMode<2?sizeMode+1:-1;$('size').textContent='尺寸：'+(sizeMode<0?'混合':SIZES[sizeMode].name)};
